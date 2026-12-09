@@ -1,13 +1,11 @@
 <script>
+import { getDefaultIndexTab } from "~/utils/anime-index-default";
 
 export default {
   data() {
     return {
       searchValue: "",
-      selectedTab: {
-        year: "2026年",
-        type: "1月冬",
-      },
+      selectedTab: getDefaultIndexTab(),
       tabs: { year: [], type: [] },
       animes: null,
       loading: {

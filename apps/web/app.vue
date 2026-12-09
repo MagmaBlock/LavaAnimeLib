@@ -10,12 +10,39 @@
 </template>
 
 <script setup lang="ts">
+import { DEFAULT_SITE_INFO, normalizeSiteInfo } from "~/utils/site-info";
+
+// 站点名与描述来自 settings，读取前先使用原硬编码值，保证无设置时与改动前一致。
+const siteInfo = ref({ ...DEFAULT_SITE_INFO });
+const runtimeConfig = useRuntimeConfig();
+
 useHead({
   titleTemplate: (titleChunk) => {
     return titleChunk
-      ? `${titleChunk} - 熔岩番剧库 LavaAnimeLib`
-      : "熔岩番剧库 LavaAnimeLib";
+      ? `${titleChunk} - ${siteInfo.value.name}`
+      : siteInfo.value.name;
   },
+  meta: [
+    {
+      name: "description",
+      content: computed(() => siteInfo.value.description),
+    },
+  ],
+});
+
+onMounted(async () => {
+  try {
+    const response = await $fetch<{ data?: unknown }>(
+      "/v2/site/setting/get",
+      {
+        baseURL: runtimeConfig.public.apiBaseUrl || undefined,
+        query: { key: "siteInfo" },
+      },
+    );
+    siteInfo.value = normalizeSiteInfo(response.data);
+  } catch {
+    // 读取失败时保留缺省站点信息。
+  }
 });
 
 import dayjs from "dayjs";
