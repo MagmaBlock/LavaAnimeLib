@@ -43,19 +43,29 @@ LavaAnimeLibServerV2/
 
 ```bash
 pnpm install          # 安装所有包依赖
-pnpm dev              # 启动后端（tsx watch，端口 8090）
+pnpm dev              # 启动后端（tsx watch，默认端口 8090，可用 PORT 修改）
 pnpm dev:web          # 启动前端（Nuxt dev，端口 3000）
 ```
 
 两个端口同时启动后，前端 `http://localhost:3000` 通过 `SERVER_BASE_URL=http://localhost:8090` 环境变量调用后端 API。
 
-开发时复制配置模板：
+开发/生产配置统一放在 `apps/server/.env`：
 
 ```bash
-cp packages/server/common/configTemplate.ts packages/server/common/config.ts
+cp apps/server/.env.example apps/server/.env
 ```
 
-然后将 `packages/server/common/config.ts` 里的 MariaDB 配置改为相应值。
+至少填写 `MYSQL_URL`，其余按需修改。与部署相关的常用变量：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8090` | 服务监听端口 |
+| `CORS_ALLOWED_ORIGINS` | 不设置（允许任何来源） | 逗号分隔的完整 Origin；设置后仅名单内来源会收到 CORS 放行头 |
+| `BOOTSTRAP_ADMIN_EMAIL` | `admin@lavaanime.local` | 首次启动创建的默认管理员邮箱 |
+| `BOOTSTRAP_ADMIN_NAME` | `admin` | 默认管理员用户名 |
+| `BOOTSTRAP_ADMIN_PASSWORD` | 不设置 | 默认管理员初始密码；不设置时随机生成强口令，并且只在创建账号的那次启动日志中打印一次 |
+
+默认管理员只在 `user` 表为空时创建一次。
 
 也可以使用 Docker Compose 只启动开发数据库：
 
@@ -82,7 +92,7 @@ Nuxt 前端构建为纯静态文件，Express 同时托管 API 和前端：
 
 ```bash
 pnpm build:prod        # shared → web（nuxt generate） → server（tsc）
-pnpm start             # 启动 Express :8090，同时提供 API + 前端静态文件
+pnpm start             # 启动 Express（默认 :8090，可用 PORT 修改），同时提供 API + 前端静态文件
 ```
 
 不需要设置 `SERVER_BASE_URL`，前端自动使用同源请求。

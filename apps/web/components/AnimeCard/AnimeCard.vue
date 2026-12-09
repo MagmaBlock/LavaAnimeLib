@@ -14,12 +14,12 @@ const handleMenu = (event) => {
 
 const posterUrl = computed(() => {
   if (props.anime?.deleted) {
-    return "https://bangumi-app-img.5t5.top/assets/noposter.png";
+    return "/poster-placeholder-deleted.svg";
   } else {
     return (
       props.anime?.images?.poster ??
       props.anime?.images?.medium ??
-      "https://bangumi-app-img.5t5.top/assets/PosterLoading.jpg"
+      "/poster-placeholder-loading.svg"
     );
   }
 });

@@ -1,17 +1,19 @@
+import { randomBytes } from "node:crypto";
 import { count, sql } from "drizzle-orm";
 import { db } from "../../common/database/connection.js";
+import config from "../../common/env.js";
 import { user } from "../../common/database/schema/user.js";
 import { log } from "../../common/tools/logger.js";
 import { getFormattedPassword } from "../../services/v2/user/password.js";
-
-const DEFAULT_ADMIN_EMAIL = "admin@lavaanime.local";
-const DEFAULT_ADMIN_NAME = "admin";
-const DEFAULT_ADMIN_PASSWORD = "adminadmin";
 
 export interface BootstrapResult {
   bootstrapped: boolean;
   email: string;
   name: string;
+}
+
+function generatePassword(): string {
+  return `Lava-${randomBytes(18).toString("base64url")}`;
 }
 
 export async function bootstrapFirstAdmin(): Promise<BootstrapResult> {
@@ -21,18 +23,27 @@ export async function bootstrapFirstAdmin(): Promise<BootstrapResult> {
     return { bootstrapped: false, email: "", name: "" };
   }
 
-  const passwordHash = getFormattedPassword(DEFAULT_ADMIN_PASSWORD);
+  const { email, name, password: configuredPassword } = config.bootstrapAdmin;
+  const password = configuredPassword ?? generatePassword();
+  const passwordHash = getFormattedPassword(password);
   const adminData = JSON.stringify({ permission: { admin: true } });
   await db.execute(
-    sql`INSERT INTO \`user\` (email, name, password, data) VALUES (${DEFAULT_ADMIN_EMAIL}, ${DEFAULT_ADMIN_NAME}, ${passwordHash}, ${adminData})`
+    sql`INSERT INTO \`user\` (email, name, password, data) VALUES (${email}, ${name}, ${passwordHash}, ${adminData})`
   );
 
-  log.warn(
-    { email: DEFAULT_ADMIN_EMAIL, name: DEFAULT_ADMIN_NAME },
-    `首次启动：已创建默认管理员 | 账号: ${DEFAULT_ADMIN_EMAIL} | 密码: ${DEFAULT_ADMIN_PASSWORD} | 请登录后立即修改密码！`
-  );
+  if (configuredPassword) {
+    log.warn(
+      { email, name },
+      `首次启动：已创建默认管理员 | 账号: ${email} | 用户名: ${name} | 初始密码来自 BOOTSTRAP_ADMIN_PASSWORD | 请登录后立即修改密码！`
+    );
+  } else {
+    log.warn(
+      { email, name },
+      `首次启动：已创建默认管理员 | 账号: ${email} | 用户名: ${name} | 随机初始密码: ${password} | 此密码只在本次创建时打印，请立即保存并登录后修改！`
+    );
+  }
 
-  return { bootstrapped: true, email: DEFAULT_ADMIN_EMAIL, name: DEFAULT_ADMIN_NAME };
+  return { bootstrapped: true, email, name };
 }
 
 export default bootstrapFirstAdmin;

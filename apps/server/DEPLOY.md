@@ -16,25 +16,33 @@ pnpm install
 
 ## 3. 配置
 
-复制配置模板（路径相对于仓库根目录）：
+复制环境变量模板（路径相对于仓库根目录）：
 
 ```bash
-cp apps/server/common/configTemplate.ts apps/server/common/config.ts
+cp apps/server/.env.example apps/server/.env
 ```
 
-编辑 `apps/server/common/config.ts`，修改 MariaDB 配置部分：
+编辑 `apps/server/.env`，至少填写 MariaDB 连接和 Bangumi 地址：
 
-```ts
-mysql: {
-    host: "localhost",
-    port: 3306,
-    user: "root",          // 改为你的 MariaDB 用户名
-    database: "lavaanime", // 库名，可自定义
-    password: "your_pwd",  // 改为你的密码
-},
+```dotenv
+MYSQL_URL=mysql://root:your_pwd@localhost:3306/lavaanime
+BANGUMI_API_HOST=https://api.bgm.tv
+BANGUMI_IMAGE_HOST=https://lain.bgm.tv
 ```
 
-> 配置中的 `drive`（AList 存储）、`bangumi`（番组计划 API）等可后续再配，不影响数据库初始化测试。
+与部署相关的可选变量：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8090` | 服务监听端口 |
+| `CORS_ALLOWED_ORIGINS` | 不设置（允许任何来源） | 逗号分隔的完整 Origin，例如 `https://lavaanime.example.com`；设置后仅名单内来源会收到 CORS 放行头 |
+| `BOOTSTRAP_ADMIN_EMAIL` | `admin@lavaanime.local` | 首次启动创建的默认管理员邮箱 |
+| `BOOTSTRAP_ADMIN_NAME` | `admin` | 默认管理员用户名 |
+| `BOOTSTRAP_ADMIN_PASSWORD` | 不设置 | 默认管理员初始密码；不设置时随机生成强口令，并且只在创建账号的那次启动日志中打印一次 |
+
+默认管理员只在 `user` 表为空时创建一次。请保存首次启动日志里的随机密码，并在登录后立即修改。
+
+> `drive`（AList 存储）已改为在后台「存储节点」中配置；Bangumi 缓存参数在后台设置页配置。
 
 ## 4. 启动 & 验证自动建表
 
@@ -58,7 +66,7 @@ pnpm build:prod
 pnpm start
 ```
 
-`pnpm start` 实际运行的是编译产物 `apps/server/dist/main.js`。启动后如果检测到前端已构建（`apps/web/.output/public/`），Express 会自动托管前端静态文件，实现前后端同端口（:8090）服务。
+`pnpm start` 实际运行的是编译产物 `apps/server/dist/main.js`。启动后如果检测到前端已构建（`apps/web/.output/public/`），Express 会自动托管前端静态文件，实现前后端同端口（默认 `:8090`，可用 `PORT` 修改）服务。
 
 启动后，程序会自动执行以下操作：
 1. **创建数据库** `CREATE DATABASE IF NOT EXISTS lavaanime`
@@ -112,7 +120,7 @@ upload_message
 
 | 现象 | 原因 | 解决 |
 |---|---|---|
-| `Access denied` | 用户名或密码错误 | 检查 `config.mysql.user` 和 `config.mysql.password` |
+| `Access denied` | 用户名或密码错误 | 检查 `.env` 中的 `MYSQL_URL` |
 | 数据库迁移失败 | 用户没有 CREATE DATABASE 权限 | `GRANT ALL ON *.* TO 'your_user'@'localhost';` |
 | `Unknown collation: 'utf8mb4_uca1400_as_ci'` | MariaDB 版本过旧，或正在连接 MySQL | 使用支持 UCA 14.0 collation 的 MariaDB 版本 |
 
@@ -151,22 +159,16 @@ docker compose -f compose.dev.yml up
 pnpm dev
 ```
 
-服务地址：
+服务地址（默认端口，可用 `PORT` 修改）：
 
 ```text
 http://localhost:8090
 ```
 
-将 `apps/server/common/config.ts` 里的 MariaDB 配置改为：
+将 `apps/server/.env` 里的 `MYSQL_URL` 改为：
 
-```ts
-mysql: {
-  host: "localhost",
-  port: 3306,
-  user: "LavaAnime",
-  database: "lavaanime",
-  password: "password",
-},
+```dotenv
+MYSQL_URL=mysql://LavaAnime:password@localhost:3306/lavaanime
 ```
 
 该 Compose 只负责 MariaDB，不运行 app。停止数据库服务：

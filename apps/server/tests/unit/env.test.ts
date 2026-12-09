@@ -29,6 +29,11 @@ beforeEach(() => {
   vi.resetModules();
   mockReadFileSync.mockReset();
   process.env = { ...SNAPSHOT_ENV };
+  delete process.env.PORT;
+  delete process.env.CORS_ALLOWED_ORIGINS;
+  delete process.env.BOOTSTRAP_ADMIN_EMAIL;
+  delete process.env.BOOTSTRAP_ADMIN_NAME;
+  delete process.env.BOOTSTRAP_ADMIN_PASSWORD;
 });
 
 describe("env config", () => {
@@ -61,6 +66,59 @@ describe("env config", () => {
         banWaitTime: 1,
         tokenExpirationTime: 30,
       });
+      expect(config.server.port).toBe(8090);
+      expect(config.cors.allowedOrigins).toEqual(["*"]);
+      expect(config.bootstrapAdmin).toEqual({
+        email: "admin@lavaanime.local",
+        name: "admin",
+        password: undefined,
+      });
+    });
+
+    it("parses PORT, CORS_ALLOWED_ORIGINS and bootstrap admin overrides", async () => {
+      mockReadFileSync.mockImplementation(() => {
+        throw new Error("no .env");
+      });
+      Object.assign(process.env, FULL_ENV, {
+        PORT: "9123",
+        CORS_ALLOWED_ORIGINS: " https://A.example.com/, https://b.example.com ",
+        BOOTSTRAP_ADMIN_EMAIL: "root@example.com",
+        BOOTSTRAP_ADMIN_NAME: "boss",
+        BOOTSTRAP_ADMIN_PASSWORD: "pass1234",
+      });
+
+      const { default: config } = await import("../../common/env.js");
+
+      expect(config.server.port).toBe(9123);
+      expect(config.cors.allowedOrigins).toEqual([
+        "https://a.example.com",
+        "https://b.example.com",
+      ]);
+      expect(config.bootstrapAdmin).toEqual({
+        email: "root@example.com",
+        name: "boss",
+        password: "pass1234",
+      });
+    });
+
+    it("treats an empty CORS_ALLOWED_ORIGINS as allow-all", async () => {
+      mockReadFileSync.mockImplementation(() => {
+        throw new Error("no .env");
+      });
+      Object.assign(process.env, FULL_ENV, { CORS_ALLOWED_ORIGINS: " , " });
+
+      const { default: config } = await import("../../common/env.js");
+
+      expect(config.cors.allowedOrigins).toEqual(["*"]);
+    });
+
+    it("rejects an out-of-range PORT", async () => {
+      mockReadFileSync.mockImplementation(() => {
+        throw new Error("no .env");
+      });
+      Object.assign(process.env, FULL_ENV, { PORT: "70000" });
+
+      await expect(() => import("../../common/env.js")).rejects.toThrow(ZodError);
     });
 
     it("applies default values for optional fields", async () => {

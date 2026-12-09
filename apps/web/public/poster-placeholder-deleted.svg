@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="封面已删除">
+  <rect width="400" height="600" fill="#1f2937"/>
+  <rect x="96" y="152" width="208" height="266" rx="14" fill="#374151" stroke="#6b7280" stroke-width="4"/>
+  <circle cx="158" cy="220" r="20" fill="#6b7280"/>
+  <path d="M118 372l74-86 54 60 30-34 26 30v32H118z" fill="#6b7280"/>
+  <line x1="82" y1="128" x2="318" y2="442" stroke="#ef4444" stroke-width="18" stroke-linecap="round"/>
+  <text x="200" y="502" text-anchor="middle" fill="#e5e7eb" font-size="34" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-weight="600">已删除</text>
+</svg>

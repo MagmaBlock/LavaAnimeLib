@@ -19,7 +19,23 @@ try {
   /* .env not found, use system env vars */
 }
 
+function parseOriginList(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((origin) => origin.trim().toLowerCase().replace(/\/+$/, ""))
+    .filter(Boolean);
+}
+
 const envSchema = z.object({
+  PORT: z
+    .string()
+    .default("8090")
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(65535)),
+  CORS_ALLOWED_ORIGINS: z.string().optional().transform(parseOriginList),
+  BOOTSTRAP_ADMIN_EMAIL: z.string().email().default("admin@lavaanime.local"),
+  BOOTSTRAP_ADMIN_NAME: z.string().min(1).default("admin"),
+  BOOTSTRAP_ADMIN_PASSWORD: z.string().min(1).optional(),
   MYSQL_URL: z.string().url().refine(
     (url) => url.startsWith("mysql://"),
     { message: "MYSQL_URL must start with mysql://" }
@@ -53,6 +69,17 @@ function parseMysqlUrl(mysqlUrl: string) {
 const raw = envSchema.parse(process.env);
 
 const config = {
+  server: {
+    port: raw.PORT,
+  },
+  cors: {
+    allowedOrigins: raw.CORS_ALLOWED_ORIGINS.length > 0 ? raw.CORS_ALLOWED_ORIGINS : ["*"],
+  },
+  bootstrapAdmin: {
+    email: raw.BOOTSTRAP_ADMIN_EMAIL,
+    name: raw.BOOTSTRAP_ADMIN_NAME,
+    password: raw.BOOTSTRAP_ADMIN_PASSWORD,
+  },
   mysql: parseMysqlUrl(raw.MYSQL_URL),
   bangumi: {
     host: raw.BANGUMI_API_HOST,
