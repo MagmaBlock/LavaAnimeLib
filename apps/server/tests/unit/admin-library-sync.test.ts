@@ -20,8 +20,25 @@ function createResponse() {
 }
 
 describe("adminAnimeLibrarySync", () => {
-  it("markMissing=true 应返回 400", async () => {
-    const req = { body: { markMissing: true } } as unknown as Request;
+  it("缺少 jobId 时应返回 400", async () => {
+    const req = { body: { selection: {} } } as unknown as Request;
+    const res = createResponse();
+
+    await adminAnimeLibrarySync(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.send).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 400 }),
+    );
+  });
+
+  it("jobId 不存在时应返回 400 且提示重新扫描", async () => {
+    const req = {
+      body: {
+        jobId: "not-exists",
+        selection: { discovered: [], restorable: [], missing: [] },
+      },
+    } as unknown as Request;
     const res = createResponse();
 
     await adminAnimeLibrarySync(req, res);
@@ -30,7 +47,7 @@ describe("adminAnimeLibrarySync", () => {
     expect(res.send).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 400,
-        message: expect.stringContaining("缺失标记暂未开放"),
+        message: expect.stringContaining("重新扫描"),
       }),
     );
   });

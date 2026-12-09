@@ -68,12 +68,18 @@ export async function doAll(
   try {
     const result = await deps.applySync();
     log.info(
-      `番剧识别完成: 新增 ${result.inserted}, 恢复 ${result.restored}`,
+      `番剧识别完成: 新增 ${result.inserted}, 恢复 ${result.restored}, 标记缺失 ${result.markedMissing}`,
     );
     if (result.preview.missing.length > 0) {
-      log.warn(
-        `发现 ${result.preview.missing.length} 部库内番剧在文件索引中未见（仅诊断，未删除；缺失标记暂未开放）。`,
-      );
+      if (result.missingSkippedReason) {
+        log.info(
+          `发现 ${result.preview.missing.length} 部库内番剧在文件索引中未见，${result.missingSkippedReason}，未标记删除。`,
+        );
+      } else if (result.markedMissing < result.preview.missing.length) {
+        log.warn(
+          `发现 ${result.preview.missing.length} 部库内番剧在文件索引中未见，实际标记 ${result.markedMissing} 部（其余可能已被更新）。`,
+        );
+      }
     }
     if (result.preview.unmatched.length > 0) {
       log.warn(

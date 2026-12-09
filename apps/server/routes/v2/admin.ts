@@ -34,6 +34,14 @@ import { getAnimeAdminController } from "../../controllers/v2/admin/anime/get-an
 import { updateAnimeController } from "../../controllers/v2/admin/anime/update-anime.js";
 import { adminAnimeLibraryPreview } from "../../controllers/v2/admin/anime/library-preview.js";
 import { adminAnimeLibrarySync } from "../../controllers/v2/admin/anime/library-sync.js";
+import {
+  adminAnimeLibraryRulesGet,
+  adminAnimeLibraryRulesUpdate,
+} from "../../controllers/v2/admin/anime/library-rules.js";
+import {
+  adminAnimeLibraryScan,
+  adminAnimeLibraryScanStatus,
+} from "../../controllers/v2/admin/anime/library-scan.js";
 import { requireAdmin } from "../../middleware/auth/require-auth.js";
 
 const router = Router();
@@ -83,6 +91,10 @@ router.post("/anime/episode-start", requireAdmin, setEpisodeStart);
 router.get("/anime/list", requireAdmin, listAnimeAdminController);
 router.get("/anime", requireAdmin, getAnimeAdminController);
 router.get("/anime/library/preview", requireAdmin, adminAnimeLibraryPreview);
+router.get("/anime/library/rules", requireAdmin, adminAnimeLibraryRulesGet);
+router.post("/anime/library/rules", requireAdmin, adminAnimeLibraryRulesUpdate);
+router.post("/anime/library/scan", requireAdmin, adminAnimeLibraryScan);
+router.get("/anime/library/scan/status", requireAdmin, adminAnimeLibraryScanStatus);
 router.post("/anime/library/sync", requireAdmin, adminAnimeLibrarySync);
 router.post("/anime/update", requireAdmin, updateAnimeController);
 

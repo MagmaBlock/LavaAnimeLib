@@ -7,10 +7,12 @@ import { subjects } from "../../common/database/schema/bangumi-subjects.js";
 import * as fileIndexService from "../../services/v2/anime/file-index.js";
 import {
   applyLibrarySync,
+  applyLibrarySyncSelection,
   LibrarySyncRejectedError,
   parseAnimeDirectory,
   previewLibrarySync,
 } from "../../services/v2/anime/library-sync.js";
+import { updateAnimeLibraryRules } from "../../services/v2/anime/library-rules.js";
 
 const DRIVE = "1A";
 const SECOND_DRIVE = "2B";
@@ -33,6 +35,9 @@ async function cleanup() {
     sql.raw(
       "UPDATE drives SET enabled = IF(id = '1A', 1, 0), library_sync = 1, last_scan_at = NULL, last_scan_ok = NULL, last_scan_rows = NULL WHERE id IN ('1A', '2B')"
     )
+  );
+  await db.execute(
+    sql.raw("DELETE FROM settings WHERE `key` = 'anime_library_rules'")
   );
 }
 
@@ -98,6 +103,15 @@ async function seedIndexDir(path: string, driveId = DRIVE) {
   await fileIndexService.upsertEntries([
     { driveId, path, name, type: "dir" },
   ]);
+}
+
+async function getAnimeByBgmid(bgmid: string) {
+  const [row] = await db
+    .select()
+    .from(anime)
+    .where(eq(anime.bgmid, bgmid))
+    .limit(1);
+  return row;
 }
 
 async function countAnime(year = TEST_YEAR): Promise<number> {
@@ -265,7 +279,7 @@ describe("previewLibrarySync", () => {
     ]);
     expect(preview.unmatched[0].driveIds).toEqual([DRIVE]);
     expect(preview.directoryCount).toBe(4);
-    expect(preview.canMarkMissing).toBe(false);
+    expect(preview.canMarkMissing).toBe(true);
     expect(preview.scanHealthy).toBe(true);
     expect(preview.blockedReason).toBeNull();
     expect(preview.canApply).toBe(true);
@@ -436,7 +450,7 @@ describe("previewLibrarySync", () => {
 
     expect(preview.missing).toEqual([]);
     expect(preview.directoryCount).toBe(0);
-    expect(preview.canMarkMissing).toBe(false);
+    expect(preview.canMarkMissing).toBe(true);
   });
 
   it("多节点中任一节点缺少该分类时不应判定缺失", async () => {
@@ -453,10 +467,10 @@ describe("previewLibrarySync", () => {
     const preview = await previewLibrarySync();
 
     expect(preview.missing).toEqual([]);
-    expect(preview.canMarkMissing).toBe(false);
+    expect(preview.canMarkMissing).toBe(true);
   });
 
-  it("所有库节点都覆盖同一分类时才判定缺失（但标记删除仍关闭）", async () => {
+  it("所有库节点都覆盖同一分类时才判定缺失", async () => {
     await enableLibraryDrive(SECOND_DRIVE);
     await seedIndex();
     await fileIndexService.upsertEntries([
@@ -478,7 +492,34 @@ describe("previewLibrarySync", () => {
     const preview = await previewLibrarySync();
 
     expect(preview.missing.map((row) => row.bgmid)).toEqual(["990004"]);
-    expect(preview.canMarkMissing).toBe(false);
+    expect(preview.canMarkMissing).toBe(true);
+  });
+
+  it("手动只选部分节点时只按所选节点识别与判定缺失", async () => {
+    await enableLibraryDrive(SECOND_DRIVE);
+    await seedIndex();
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "已消失番剧 990070",
+      bgmid: "990070",
+      title: "已消失番剧",
+    });
+
+    const all = await previewLibrarySync();
+    expect(all.missing.map((row) => row.bgmid)).toEqual([]);
+    expect(all.discovered.some((item) => item.bgmid === "990003")).toBe(true);
+
+    const onlyPrimary = await previewLibrarySync({ driveIds: [DRIVE] });
+    expect(onlyPrimary.missing.map((row) => row.bgmid)).toEqual(["990070"]);
+    expect(onlyPrimary.discovered.some((item) => item.bgmid === "990003")).toBe(
+      false,
+    );
+
+    const onlySecond = await previewLibrarySync({ driveIds: [SECOND_DRIVE] });
+    expect(onlySecond.discovered.map((item) => item.bgmid)).toEqual([
+      "990003",
+    ]);
   });
 
   it("扫描失败时 canApply=false，但 missing 仍用于诊断", async () => {
@@ -620,17 +661,6 @@ describe("applyLibrarySync", () => {
     expect(rows.find((row) => row.bgmid === "990002")?.deleted).toBe(1);
   });
 
-  it("markMissing=true 应始终拒绝且不产生任何写入", async () => {
-    await seedIndex();
-    const before = await countAnime();
-
-    await expect(
-      applyLibrarySync({ markMissing: true })
-    ).rejects.toThrow("缺失标记暂未开放");
-
-    expect(await countAnime()).toBe(before);
-  });
-
   it("应按 bgmid 批量读取 Bangumi 缓存并使用中文标题与 nsfw", async () => {
     await seedIndexDir(`/${TEST_YEAR}/1月冬/目录名 [BDRip] 990020`);
     await seedIndexDir(`/${TEST_YEAR}/1月冬/第二部 990021`);
@@ -708,5 +738,370 @@ describe("applyLibrarySync", () => {
       .where(eq(anime.year, TEST_YEAR))) as Array<typeof anime.$inferSelect>;
     expect(row.bgmid).toBe("000000");
     expect(row.title).toBe("星际穿越 Interstellar");
+  });
+});
+
+describe("自动规则与手动勾选", () => {
+  it("关闭自动新增时只恢复、不新增", async () => {
+    await seedIndex();
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "恢复番剧 990002",
+      bgmid: "990002",
+      title: "恢复番剧",
+      deleted: 1,
+    });
+    await updateAnimeLibraryRules({
+      autoAdd: false,
+      autoRestore: true,
+      autoMarkMissing: false,
+    });
+
+    const result = await applyLibrarySync();
+
+    expect(result.inserted).toBe(0);
+    expect(result.restored).toBe(1);
+    expect(await getAnimeByBgmid("990001")).toBeUndefined();
+    expect((await getAnimeByBgmid("990002"))?.deleted).toBe(0);
+  });
+
+  it("关闭自动恢复时只新增、不恢复", async () => {
+    await seedIndex();
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "恢复番剧 990002",
+      bgmid: "990002",
+      title: "恢复番剧",
+      deleted: 1,
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "已存在番剧 990005",
+      bgmid: "990005",
+      title: "已存在番剧",
+    });
+    await updateAnimeLibraryRules({
+      autoAdd: true,
+      autoRestore: false,
+      autoMarkMissing: false,
+    });
+
+    const result = await applyLibrarySync();
+
+    expect(result.inserted).toBe(1);
+    expect(result.restored).toBe(0);
+    expect((await getAnimeByBgmid("990001"))?.deleted).toBe(0);
+    expect((await getAnimeByBgmid("990002"))?.deleted).toBe(1);
+  });
+
+  it("三条规则全关时不产生任何写库", async () => {
+    await seedIndex();
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "恢复番剧 990002",
+      bgmid: "990002",
+      title: "恢复番剧",
+      deleted: 1,
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "已消失番剧 990004",
+      bgmid: "990004",
+      title: "已消失番剧",
+    });
+    await updateAnimeLibraryRules({
+      autoAdd: false,
+      autoRestore: false,
+      autoMarkMissing: false,
+    });
+    const before = await countAnime();
+
+    const result = await applyLibrarySync();
+
+    expect(result.inserted).toBe(0);
+    expect(result.restored).toBe(0);
+    expect(result.markedMissing).toBe(0);
+    expect(result.missingSkippedReason).toContain("缺失");
+    expect(await countAnime()).toBe(before);
+    expect((await getAnimeByBgmid("990001"))).toBeUndefined();
+    expect((await getAnimeByBgmid("990002"))?.deleted).toBe(1);
+    expect((await getAnimeByBgmid("990004"))?.deleted).toBe(0);
+  });
+
+  it("开启自动标记缺失时只标记缺失的番剧", async () => {
+    await seedIndex();
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "恢复番剧 990002",
+      bgmid: "990002",
+      title: "恢复番剧",
+      deleted: 1,
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "已消失番剧 990004",
+      bgmid: "990004",
+      title: "已消失番剧",
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "已存在番剧 990005",
+      bgmid: "990005",
+      title: "已存在番剧",
+    });
+    await updateAnimeLibraryRules({ autoMarkMissing: true });
+
+    const result = await applyLibrarySync();
+
+    expect(result.inserted).toBe(1);
+    expect(result.restored).toBe(1);
+    expect(result.markedMissing).toBe(1);
+    expect(result.missingSkippedReason).toBeNull();
+    expect((await getAnimeByBgmid("990004"))?.deleted).toBe(1);
+  });
+
+  it("自动标记缺失在扫描不健康时拒绝写入并给出原因", async () => {
+    await seedIndex();
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "已消失番剧 990004",
+      bgmid: "990004",
+      title: "已消失番剧",
+    });
+    await updateAnimeLibraryRules({ autoMarkMissing: true });
+    await markScanHealthy(DRIVE, { ok: 0, rows: 0 });
+
+    await expect(applyLibrarySync()).rejects.toThrow(/扫描失败/);
+
+    expect((await getAnimeByBgmid("990001"))).toBeUndefined();
+    expect((await getAnimeByBgmid("990004"))?.deleted).toBe(0);
+  });
+
+  it("排除范围内的目录不参与新增、恢复、缺失与无法识别", async () => {
+    await fileIndexService.upsertEntries([
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/1月冬/正常新番 990030`,
+        name: "正常新番 990030",
+        type: "dir",
+      },
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/4月春/排除新番 990031`,
+        name: "排除新番 990031",
+        type: "dir",
+      },
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/4月春/恢复排除 990032`,
+        name: "恢复排除 990032",
+        type: "dir",
+      },
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/4月春/无法识别`,
+        name: "无法识别",
+        type: "dir",
+      },
+    ]);
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "4月春",
+      name: "恢复排除 990032",
+      bgmid: "990032",
+      title: "恢复排除",
+      deleted: 1,
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "4月春",
+      name: "排除缺失 990033",
+      bgmid: "990033",
+      title: "排除缺失",
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "正常缺失 990034",
+      bgmid: "990034",
+      title: "正常缺失",
+    });
+    await updateAnimeLibraryRules({
+      excludedScopes: [`${TEST_YEAR}/4月春`],
+    });
+
+    const preview = await previewLibrarySync();
+
+    expect(preview.discovered.map((item) => item.bgmid)).toEqual(["990030"]);
+    expect(preview.restorable).toEqual([]);
+    expect(preview.missing.map((row) => row.bgmid)).toEqual(["990034"]);
+    expect(preview.unmatched).toEqual([]);
+
+    await applyLibrarySync();
+
+    expect((await getAnimeByBgmid("990031"))).toBeUndefined();
+    expect((await getAnimeByBgmid("990032"))?.deleted).toBe(1);
+    expect((await getAnimeByBgmid("990033"))?.deleted).toBe(0);
+  });
+
+  it("手动执行只处理勾选的新增与恢复条目", async () => {
+    await fileIndexService.upsertEntries([
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/1月冬/勾选新番 990040`,
+        name: "勾选新番 990040",
+        type: "dir",
+      },
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/1月冬/未勾选新番 990041`,
+        name: "未勾选新番 990041",
+        type: "dir",
+      },
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/1月冬/勾选恢复 990042`,
+        name: "勾选恢复 990042",
+        type: "dir",
+      },
+    ]);
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "勾选恢复 990042",
+      bgmid: "990042",
+      title: "勾选恢复",
+      deleted: 1,
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "未勾选恢复 990043",
+      bgmid: "990043",
+      title: "未勾选恢复",
+      deleted: 1,
+    });
+    const preview = await previewLibrarySync();
+    const selectedPath = `/${TEST_YEAR}/1月冬/勾选新番 990040`;
+    const selectedRestore = preview.restorable.find(
+      (row) => row.bgmid === "990042",
+    )!.id;
+
+    const result = await applyLibrarySyncSelection(preview, {
+      discovered: [selectedPath],
+      restorable: [selectedRestore],
+    });
+
+    expect(result.inserted).toBe(1);
+    expect(result.restored).toBe(1);
+    expect((await getAnimeByBgmid("990040"))?.deleted).toBe(0);
+    expect((await getAnimeByBgmid("990041"))).toBeUndefined();
+    expect((await getAnimeByBgmid("990042"))?.deleted).toBe(0);
+    expect((await getAnimeByBgmid("990043"))?.deleted).toBe(1);
+  });
+
+  it("提交不在本次结果中的条目应整次拒绝且不写库", async () => {
+    await fileIndexService.upsertEntries([
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/1月冬/结果内番剧 990044`,
+        name: "结果内番剧 990044",
+        type: "dir",
+      },
+    ]);
+    const preview = await previewLibrarySync();
+
+    await expect(
+      applyLibrarySyncSelection(preview, {
+        discovered: [`/${TEST_YEAR}/1月冬/不存在 999999`],
+        restorable: [999999],
+      }),
+    ).rejects.toThrow(/不在本次识别结果中/);
+
+    expect((await getAnimeByBgmid("990044"))).toBeUndefined();
+  });
+
+  it("手动只勾选缺失时只标记勾选的番剧", async () => {
+    await fileIndexService.upsertEntries([
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/1月冬/存在番剧 990050`,
+        name: "存在番剧 990050",
+        type: "dir",
+      },
+    ]);
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "存在番剧 990050",
+      bgmid: "990050",
+      title: "存在番剧",
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "勾选缺失 990051",
+      bgmid: "990051",
+      title: "勾选缺失",
+    });
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "未勾选缺失 990052",
+      bgmid: "990052",
+      title: "未勾选缺失",
+    });
+    const preview = await previewLibrarySync();
+    const selectedId = preview.missing.find(
+      (row) => row.bgmid === "990051",
+    )!.id;
+
+    const result = await applyLibrarySyncSelection(preview, {
+      missing: [selectedId],
+    });
+
+    expect(result.inserted).toBe(0);
+    expect(result.restored).toBe(0);
+    expect(result.markedMissing).toBe(1);
+    expect((await getAnimeByBgmid("990051"))?.deleted).toBe(1);
+    expect((await getAnimeByBgmid("990052"))?.deleted).toBe(0);
+  });
+
+  it("扫描不健康时手动也不能标记缺失", async () => {
+    await fileIndexService.upsertEntries([
+      {
+        driveId: DRIVE,
+        path: `/${TEST_YEAR}/1月冬/存在番剧 990060`,
+        name: "存在番剧 990060",
+        type: "dir",
+      },
+    ]);
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "勾选缺失 990061",
+      bgmid: "990061",
+      title: "勾选缺失",
+    });
+    await markScanHealthy(DRIVE, { ok: 0, rows: 0 });
+    const preview = await previewLibrarySync();
+    expect(preview.canApply).toBe(false);
+
+    await expect(
+      applyLibrarySyncSelection(preview, {
+        missing: [preview.missing.find((row) => row.bgmid === "990061")!.id],
+      }),
+    ).rejects.toBeInstanceOf(LibrarySyncRejectedError);
+
+    expect((await getAnimeByBgmid("990061"))?.deleted).toBe(0);
   });
 });

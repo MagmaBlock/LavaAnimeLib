@@ -35,6 +35,7 @@ function syncResult(): LibrarySyncApplyResult {
     inserted: 0,
     restored: 0,
     markedMissing: 0,
+    missingSkippedReason: null,
     preview: {
       discovered: [],
       restorable: [],
