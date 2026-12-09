@@ -30,6 +30,7 @@ import { getBangumiCacheStatusController } from "../../controllers/v2/admin/bang
 import { setEpisodeStart } from "../../controllers/v2/admin/anime/episode-start.js";
 import { getEpisodeStart } from "../../controllers/v2/admin/anime/get-episode-start.js";
 import { listAnimeAdminController } from "../../controllers/v2/admin/anime/list.js";
+import { getAnimesAdminByIdsController } from "../../controllers/v2/admin/anime/by-ids.js";
 import { getAnimeAdminController } from "../../controllers/v2/admin/anime/get-anime.js";
 import { updateAnimeController } from "../../controllers/v2/admin/anime/update-anime.js";
 import { adminAnimeLibraryPreview } from "../../controllers/v2/admin/anime/library-preview.js";
@@ -89,6 +90,7 @@ router.post("/bangumi-cache/refresh-expired", requireAdmin, refreshExpiredBangum
 router.get("/anime/episode-start", requireAdmin, getEpisodeStart);
 router.post("/anime/episode-start", requireAdmin, setEpisodeStart);
 router.get("/anime/list", requireAdmin, listAnimeAdminController);
+router.post("/anime/by-ids", requireAdmin, getAnimesAdminByIdsController);
 router.get("/anime", requireAdmin, getAnimeAdminController);
 router.get("/anime/library/preview", requireAdmin, adminAnimeLibraryPreview);
 router.get("/anime/library/rules", requireAdmin, adminAnimeLibraryRulesGet);

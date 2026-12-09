@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../../common/database/connection.js";
 import { anime } from "../../../common/database/schema/anime.js";
 import { computeEpisodeStart } from "../bangumi/episode-start.js";
-import { and, like, or, sql, desc, asc } from "drizzle-orm";
+import { and, like, or, sql, desc, asc, inArray } from "drizzle-orm";
 
 export interface ListAnimeAdminOptions {
   page: number;
@@ -154,6 +154,23 @@ export async function getAnimeAdmin(
   };
 }
 
+function toAnimeListItem(row: typeof anime.$inferSelect): AnimeListItem {
+  return {
+    id: row.id,
+    year: row.year,
+    type: row.type,
+    name: row.name,
+    views: row.views,
+    bgmid: row.bgmid,
+    nsfw: row.nsfw,
+    title: row.title,
+    deleted: row.deleted,
+    poster: row.poster,
+    episode_start: row.episode_start,
+    episode_start_manual: row.episode_start_manual === 1 ? 1 : 0,
+  };
+}
+
 /**
  * 分页列表, 供后台浏览定位。search 为纯数字时按 laID 精确 + bgmid 模糊;
  * 否则按 name / title 模糊匹配。deleted 不传则含全部。
@@ -197,22 +214,21 @@ export async function listAnimeAdmin(
       .then((r) => Number(r[0].count)),
   ]);
 
-  const list: AnimeListItem[] = rows.map((row) => ({
-    id: row.id,
-    year: row.year,
-    type: row.type,
-    name: row.name,
-    views: row.views,
-    bgmid: row.bgmid,
-    nsfw: row.nsfw,
-    title: row.title,
-    deleted: row.deleted,
-    poster: row.poster,
-    episode_start: row.episode_start,
-    episode_start_manual: row.episode_start_manual === 1 ? 1 : 0,
-  }));
+  return { list: rows.map(toAnimeListItem), total: countResult };
+}
 
-  return { list, total: countResult };
+/**
+ * 按 laID 批量查询后台列表字段; 用于番剧选择器回填标题。
+ * 返回顺序与请求 ids 一致, 不存在的 ID 会被跳过。
+ */
+export async function getAnimeAdminByIds(ids: number[]): Promise<AnimeListItem[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.select().from(anime).where(inArray(anime.id, ids));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [toAnimeListItem(row)] : [];
+  });
 }
 
 /**

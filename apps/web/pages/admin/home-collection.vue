@@ -135,13 +135,9 @@
               </div>
 
               <div class="mt-2">
-                <NDynamicTags
-                  :value="group.anime.map(String)"
-                  :input-props="{ placeholder: '输入番剧 ID 后回车' }"
-                  @update:value="(tags: string[]) => (group.anime = parseAnimeIds(tags))"
-                />
+                <AdminAnimeSelector v-model="group.anime" />
                 <div class="mt-1 text-xs text-gray-400 dark:text-gray-500">
-                  共 {{ group.anime.length }} 部番剧；只接受数字 ID，回车添加。
+                  共 {{ group.anime.length }} 部番剧；点击「添加番剧」按标题搜索后点选。
                 </div>
               </div>
             </div>
