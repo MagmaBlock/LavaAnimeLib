@@ -27,7 +27,7 @@ api.interceptors.response.use(
   // !2xx
   function (error) {
     // 请求可以在 config 中添加 noCatch 字段禁止错误处理
-    if ((error.config as Record<string, unknown>)?.noCatch) return Promise.reject(error);
+    if (error.config?.noCatch) return Promise.reject(error);
     // 未登录处理
     if (error?.response?.status == 401) {
       localStorage.removeItem("token");
