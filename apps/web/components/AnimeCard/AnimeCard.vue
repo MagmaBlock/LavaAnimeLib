@@ -13,15 +13,7 @@ const handleMenu = (event) => {
 };
 
 const posterUrl = computed(() => {
-  if (props.anime?.deleted) {
-    return "https://bangumi-app-img.5t5.top/assets/noposter.png";
-  } else {
-    return (
-      props.anime?.images?.poster ??
-      props.anime?.images?.medium ??
-      "https://bangumi-app-img.5t5.top/assets/PosterLoading.jpg"
-    );
-  }
+  return props.anime?.images?.poster ?? props.anime?.images?.medium ?? null;
 });
 </script>
 
@@ -38,7 +30,30 @@ const posterUrl = computed(() => {
       <NuxtLink :to="{ name: 'anime-la', params: { la: anime?.id } }">
         <!-- 图片容器 -->
         <div class="aspect-w-2 aspect-h-3 overflow-hidden">
-          <img :src="posterUrl" class="absolute object-cover" alt="封面图片" />
+          <img
+            v-if="posterUrl"
+            :src="posterUrl"
+            class="absolute object-cover"
+            alt="封面图片"
+          />
+          <!-- 已删除：纯色 + 文字标识 -->
+          <div
+            v-else-if="anime?.deleted"
+            class="absolute inset-0 grid place-items-center bg-gray-300 dark:bg-zinc-600"
+            role="img"
+            aria-label="封面已删除"
+          >
+            <span class="text-xs font-medium text-gray-500 dark:text-gray-200">
+              已删除
+            </span>
+          </div>
+          <!-- 加载中 / 无封面：纯色骨架屏 -->
+          <div
+            v-else
+            class="absolute inset-0 bg-gray-200 dark:bg-zinc-700"
+            role="img"
+            aria-label="封面加载中"
+          ></div>
         </div>
         <!-- 标题 -->
         <div

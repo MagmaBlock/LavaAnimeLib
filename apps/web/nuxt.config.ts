@@ -1,6 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  devtools: { enabled: true },
+  devtools: { enabled: process.env.NODE_ENV === "development" },
   modules: [
     "@nuxtjs/tailwindcss",
     "@bg-dev/nuxt-naiveui",
@@ -564,7 +564,7 @@ export default defineNuxtConfig({
   vite: {
     build: {
       target: ["chrome71"],
-      sourcemap: true,
+      sourcemap: process.env.NODE_ENV === "development",
     },
   },
 });
