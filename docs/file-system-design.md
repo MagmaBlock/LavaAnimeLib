@@ -189,6 +189,7 @@ drives              — 存储节点，内嵌完整连接配置（type / host / 
 | `password` | VARCHAR | AList 密码 |
 | `description` | VARCHAR | 描述 |
 | `banNSFW` | TINYINT | 是否禁止 NSFW 内容 |
+| `librarySync` | TINYINT | 是否参与番剧库识别/覆盖判定，默认 1；测试/归档节点设 0 |
 | `enabled` | TINYINT | 是否启用 |
 | `isDefault` | TINYINT | 是否默认节点 |
 | `sortOrder` | INT | 排序 |
@@ -265,9 +266,60 @@ GET /v2/anime/file?id=1&drive=tky1&endpoint=1
 
 ## 三、核心流程
 
-### 3.1 扫盘任务（仅管理 file_index 生命周期）
+### 3.1 扫盘任务与番剧识别
 
-扫盘不负责番剧发现或创建。番剧创建是手动操作（由管理员选择目录关联），不在本设计范围内。扫盘只维护 file_index 与真实文件系统的一致性。
+扫盘本身只维护 file_index 与真实文件系统的一致性。`pnpm sync` 在扫盘完成后按管理员规则执行一次番剧识别：从 `enabled=1 AND library_sync=1` 的 drive 活跃索引中提取 `/年/分类/番剧名+末尾数字` 三层目录，与 anime 表对比后自动新增番剧、恢复此前软删除的番剧；缺失标记由规则单独控制，默认关闭。无法解析的目录只报告，不写入。
+
+**库范围（library scope）**：`drives.library_sync` 区分「番剧库镜像节点」与「测试/归档节点」。`library_sync=0` 的节点仍会正常扫盘并服务文件列表/下载，但不参与新增识别、恢复与缺失覆盖判定。生产中的 `r2-test` 这类测试节点应设为 0，避免其少量测试数据把 `completeGroups` 拉成恒空，或反过来在停用其他节点后错误放行缺失判定。
+
+**扫描健康闸门**：识别只信任已落库的扫描健康字段，不读取 API 进程内的 `ScanReport`。每个 `enabled=1 AND library_sync=1` 节点必须同时满足：
+
+- `drives.last_scan_ok = 1`；
+- `drives.last_scan_at` 非空且距今不超过 24 小时；
+- `drives.last_scan_rows >= 0`。
+
+`previewLibrarySync()` 返回 `scanHealthy`、`blockedReason`、`canApply`。任一节点扫描失败、尚未扫描或索引过期时 `canApply=false`，`missing` 仍会计算用于诊断，但 `canMarkMissing` 恒为 false；`applyLibrarySync()` 在写入任何数据前以 `LibrarySyncRejectedError` 拒绝（管理端返回 400）。cron 同样只在库节点扫描 `report.libraryOk=true` 后调用 apply。
+
+**自动规则**：规则保存在 `settings` 表，key 为 `anime_library_rules`，无需新增表。字段如下：
+
+| 字段 | 默认 | 说明 |
+|------|------|------|
+| `autoAdd` | `true` | 扫描到新出现的番剧目录时自动新增 |
+| `autoRestore` | `true` | 之前删除、现在又出现的番剧自动恢复 |
+| `autoMarkMissing` | `false` | 当前缺失的番剧自动标记删除 |
+| `excludedScopes` | `[]` | 不参与识别的范围，元素为 `2026` 或 `2026/10月秋` |
+
+`excludedScopes` 统一规范化为「四位年份」或「年份/分类」，因此 `2026年/10月秋`、`2026/10月秋` 等价。排除范围只跳过新增、恢复、缺失与无法识别报告，**不影响**这些目录的正常扫描、文件索引、文件列表与播放。
+
+`pnpm sync` 在库节点扫描全部成功后读取规则执行自动流程。`autoMarkMissing` 为 `true` 时仍必须通过扫描健康闸门；不健康时不产生任何写入，并在日志中写明阻断原因。规则全部关闭时自动流程不写库。
+
+**手动扫描与勾选执行**：
+
+- `POST /v2/admin/anime/library/scan` 启动后台扫描，body 可带 `driveIds` 只扫描部分「参与番剧库同步」的节点，不传则扫描全部库节点；
+- `GET /v2/admin/anime/library/scan/status` 返回扫描阶段、逐节点进度与识别结果快照；
+- 扫描完成后，管理员在后台逐条勾选新增 / 恢复 / 缺失结果（默认全选），无法识别目录只展示；
+- `POST /v2/admin/anime/library/sync` 必须携带本次扫描的 `jobId` 与 `selection`（`discovered` 使用目录 path，`restorable` / `missing` 使用 `anime.id`）。服务端用该 `jobId` 对应的扫描结果快照逐项核对，提交了不在结果中的条目、结果已过期或扫描不健康时整次拒绝，且不写库；
+- 自动流程与手动流程复用同一套识别与写库逻辑，手动执行只处理勾选条目。
+
+手动只选部分节点时，缺失判断只按**本次选中的节点**做覆盖判定：某个 `年/分类` 只有在所有选中节点都覆盖到它时，才会把其中未出现在索引里的番剧列为缺失。扫描不健康时手动也不能标记缺失。
+
+**管理 API**：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/v2/admin/anime/library/rules` | 读取自动规则与排除范围 |
+| POST | `/v2/admin/anime/library/rules` | 保存自动规则与排除范围 |
+| GET | `/v2/admin/anime/library/preview` | 按当前规则预览自动识别结果（不写库） |
+| POST | `/v2/admin/anime/library/scan` | 触发后台扫描，可指定 `driveIds` |
+| GET | `/v2/admin/anime/library/scan/status` | 查询扫描进度与结果快照 |
+| POST | `/v2/admin/anime/library/sync` | 执行本次扫描中勾选的条目 |
+
+**当前阶段的行为边界**：
+
+- 自动流程的新增、恢复、缺失标记均可由管理员独立开关；
+- 缺失列表只包含被本次参与识别节点完整覆盖的 `年/分类`；
+- 扫描健康检查不通过时，自动与手动流程都不会写库；
+- 手动扫描结果保留 1 小时，超过后需重新扫描。
 
 ```
 ┌─────────────────────────────────────────────────────────────┐

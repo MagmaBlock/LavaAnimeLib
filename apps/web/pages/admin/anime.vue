@@ -35,6 +35,9 @@
         <NButton type="primary" :loading="listLoading" @click="onSearch"
           >查询</NButton
         >
+        <NButton :loading="libraryLoading" @click="openLibrarySync"
+          >识别入库</NButton
+        >
       </div>
     </NCard>
 
@@ -53,6 +56,239 @@
         @update:page-size="handlePageSizeChange"
       />
     </NCard>
+
+    <!-- 从文件索引识别番剧 -->
+    <NModal
+      v-model:show="libraryModal"
+      preset="card"
+      title="识别入库"
+      style="width: 860px"
+      :mask-closable="!libraryApplying && !libraryScanning"
+    >
+      <div class="space-y-4">
+        <!-- 自动规则 -->
+        <section class="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">自动规则</div>
+              <div class="text-xs text-gray-400">每日扫描完成后按规则自动执行；手动执行不受这三个开关限制。</div>
+            </div>
+            <NButton size="small" :loading="libraryRulesSaving" @click="saveLibraryRules">保存规则</NButton>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm">自动新增</div>
+                <div class="text-xs text-gray-400">新出现的番剧自动入库</div>
+              </div>
+              <NSwitch v-model:value="libraryRules.autoAdd" />
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm">自动恢复</div>
+                <div class="text-xs text-gray-400">删过又出现的番剧自动恢复</div>
+              </div>
+              <NSwitch v-model:value="libraryRules.autoRestore" />
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm">自动标记缺失</div>
+                <div class="text-xs text-gray-400">扫描健康时才标记为删除</div>
+              </div>
+              <NSwitch v-model:value="libraryRules.autoMarkMissing" />
+            </div>
+          </div>
+          <div class="mt-3">
+            <div class="text-sm mb-1">不参与识别的范围</div>
+            <NInput
+              v-model:value="libraryRules.scopeText"
+              type="textarea"
+              :autosize="{ minRows: 2, maxRows: 4 }"
+              placeholder="每行一个，例如：&#10;2026年/10月秋&#10;2019年"
+            />
+            <div class="text-xs text-gray-400 mt-1">
+              只影响识别、恢复与缺失判断；这些目录仍会正常扫描、列出文件与播放。
+            </div>
+          </div>
+        </section>
+
+        <!-- 扫描 -->
+        <section class="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="flex-1 min-w-[240px] space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">扫描节点</div>
+              <NSelect
+                v-model:value="libraryScanDriveIds"
+                multiple
+                clearable
+                :options="libraryDriveOptions"
+                :disabled="libraryScanning"
+                placeholder="默认全部参与库同步的节点"
+              />
+            </div>
+            <NButton
+              type="primary"
+              :loading="libraryScanning"
+              :disabled="libraryScanning"
+              @click="startLibraryScan"
+            >
+              {{ libraryScanning ? "扫描中..." : "开始扫描" }}
+            </NButton>
+          </div>
+          <div class="mt-2 text-xs">
+            <span v-if="libraryScanStatus.phase === 'idle'" class="text-gray-400">
+              尚未扫描。扫描只读取文件系统并更新索引，不会改动番剧表。
+            </span>
+            <span v-else-if="libraryScanning" class="text-blue-600 dark:text-blue-400">
+              正在扫描 {{ libraryScanStatus.driveIds.length }} 个节点（已完成 {{ libraryScanStatus.drives.length }}）...
+            </span>
+            <span
+              v-else-if="libraryScanStatus.phase === 'done'"
+              :class="libraryScanStatus.expired ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'"
+            >
+              {{
+                libraryScanStatus.expired
+                  ? "扫描结果已超过 1 小时，请重新扫描。"
+                  : `扫描完成，用时 ${libraryScanDuration}。请核对结果并勾选要执行的条目。`
+              }}
+            </span>
+            <span v-else class="text-red-600 dark:text-red-400">
+              {{ libraryScanStatus.error ?? "扫描失败" }}
+            </span>
+          </div>
+          <div v-if="libraryScanStatus.drives.length" class="mt-2 flex flex-wrap gap-2">
+            <NTag
+              v-for="drive in libraryScanStatus.drives"
+              :key="drive.driveId"
+              size="small"
+              :type="drive.ok ? 'success' : 'error'"
+              :bordered="false"
+            >
+              {{ drive.driveId }} · {{ drive.ok ? `${drive.rows} 条` : "失败" }}
+            </NTag>
+          </div>
+        </section>
+
+        <div
+          v-if="libraryPreview && !libraryPreview.canApply"
+          class="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+        >
+          <div class="font-medium mb-0.5">扫描健康检查未通过，暂不允许执行</div>
+          <div>{{ libraryPreview.blockedReason ?? "请先完成一次成功的全量扫描" }}</div>
+        </div>
+
+        <div v-if="libraryPreview" class="max-h-[42vh] overflow-y-auto space-y-4 pr-1">
+          <section>
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                新增（已选 {{ selectedCounts.discovered }} / {{ libraryPreview.discovered.length }}）
+              </div>
+              <NButton size="tiny" quaternary @click="selectAll('discovered', true)">全选</NButton>
+            </div>
+            <div
+              v-for="item in libraryPreview.discovered"
+              :key="item.path"
+              class="flex items-center gap-2 py-1 text-sm border-b border-gray-100 dark:border-gray-800 last:border-0"
+            >
+              <NCheckbox v-model:checked="librarySelection.discovered[item.path]" />
+              <span class="flex-1 min-w-0 truncate text-gray-700 dark:text-gray-300">
+                {{ item.year }} / {{ item.type }} / {{ item.name }}
+              </span>
+              <NTag size="small" type="success" :bordered="false">bgm{{ item.bgmid }}</NTag>
+            </div>
+            <div v-if="!libraryPreview.discovered.length" class="text-xs text-gray-400">无新增</div>
+          </section>
+
+          <section>
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                恢复（已选 {{ selectedCounts.restorable }} / {{ libraryPreview.restorable.length }}）
+              </div>
+              <NButton size="tiny" quaternary @click="selectAll('restorable', true)">全选</NButton>
+            </div>
+            <div
+              v-for="row in libraryPreview.restorable"
+              :key="row.id"
+              class="flex items-center gap-2 py-1 text-sm border-b border-gray-100 dark:border-gray-800 last:border-0"
+            >
+              <NCheckbox v-model:checked="librarySelection.restorable[row.id]" />
+              <span class="flex-1 min-w-0 truncate text-gray-700 dark:text-gray-300">
+                {{ row.year }} / {{ row.type }} / {{ row.name }}
+              </span>
+              <span class="text-xs text-gray-400 font-mono">laID {{ row.id }}</span>
+            </div>
+            <div v-if="!libraryPreview.restorable.length" class="text-xs text-gray-400">无待恢复</div>
+          </section>
+
+          <section>
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                缺失（已选 {{ selectedCounts.missing }} / {{ libraryPreview.missing.length }}）
+              </div>
+              <NButton size="tiny" quaternary @click="selectAll('missing', true)">全选</NButton>
+            </div>
+            <div class="text-xs text-gray-400 mb-1">
+              勾选后会把番剧标记为删除；只在相关分类被本次扫描节点完整覆盖时才会列出。
+            </div>
+            <div
+              v-for="row in libraryPreview.missing"
+              :key="row.id"
+              class="flex items-center gap-2 py-1 text-sm border-b border-gray-100 dark:border-gray-800 last:border-0"
+            >
+              <NCheckbox v-model:checked="librarySelection.missing[row.id]" />
+              <span class="flex-1 min-w-0 truncate text-gray-700 dark:text-gray-300">
+                {{ row.year }} / {{ row.type }} / {{ row.name }}
+              </span>
+              <span class="text-xs text-gray-400 font-mono">laID {{ row.id }}</span>
+            </div>
+            <div v-if="!libraryPreview.missing.length" class="text-xs text-gray-400">无缺失</div>
+          </section>
+
+          <section v-if="libraryPreview.unmatched.length">
+            <div class="text-sm font-medium text-gray-800 dark:text-gray-200 mb-1.5">
+              无法识别（{{ libraryPreview.unmatched.length }}，仅供核对）
+            </div>
+            <div
+              v-for="item in libraryPreview.unmatched"
+              :key="item.path"
+              class="py-1 text-sm border-b border-gray-100 dark:border-gray-800 last:border-0"
+            >
+              <div class="text-gray-700 dark:text-gray-300 truncate">{{ item.path }}</div>
+              <div class="text-xs text-gray-400">
+                {{ item.reason }}
+                <span v-if="item.driveIds.length">· {{ item.driveIds.join(" / ") }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div
+          v-else-if="!libraryLoading"
+          class="py-8 text-center text-sm text-gray-400"
+        >
+          选择扫描节点后点击「开始扫描」，识别结果会显示在这里。
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-gray-400">
+            执行只处理勾选条目；无法识别的目录不会写入。
+          </div>
+          <div class="flex gap-2">
+            <NButton :disabled="libraryApplying" @click="libraryModal = false">关闭</NButton>
+            <NButton
+              type="primary"
+              :loading="libraryApplying"
+              :disabled="!canExecuteLibrarySync"
+              @click="executeLibrarySync"
+            >
+              执行勾选（{{ totalSelected }}）
+            </NButton>
+          </div>
+        </div>
+      </template>
+    </NModal>
 
     <!-- 编辑 drawer -->
     <NDrawer v-model:show="editDrawer" :width="520" placement="right">
@@ -257,6 +493,72 @@ interface AnimeListItem {
   episode_start_manual: 0 | 1;
 }
 
+interface LibraryDirectoryItem {
+  path: string;
+  year: string;
+  type: string;
+  name: string;
+  bgmid: string;
+  title: string;
+  nsfw: number;
+}
+
+interface LibraryAnimeRow {
+  id: number;
+  year: string;
+  type: string;
+  name: string;
+  bgmid: string | null;
+  title: string | null;
+  deleted: number;
+}
+
+interface LibrarySyncPreview {
+  discovered: LibraryDirectoryItem[];
+  restorable: LibraryAnimeRow[];
+  missing: LibraryAnimeRow[];
+  unmatched: { path: string; reason: string; driveIds: string[] }[];
+  directoryCount: number;
+  canMarkMissing: boolean;
+  scanHealthy: boolean;
+  blockedReason: string | null;
+  canApply: boolean;
+}
+
+interface LibraryRules {
+  autoAdd: boolean;
+  autoRestore: boolean;
+  autoMarkMissing: boolean;
+  excludedScopes: string[];
+}
+
+interface LibraryScanDriveResult {
+  driveId: string;
+  ok: boolean;
+  rows: number;
+  error?: string;
+}
+
+interface LibraryScanStatus {
+  jobId: string | null;
+  running: boolean;
+  phase: "idle" | "scanning" | "previewing" | "done" | "failed";
+  startedAt: number | null;
+  finishedAt: number | null;
+  driveIds: string[];
+  drives: LibraryScanDriveResult[];
+  preview: LibrarySyncPreview | null;
+  error: string | null;
+  expired: boolean;
+}
+
+interface LibraryDriveOption {
+  id: string;
+  name: string;
+  enabled: boolean;
+  librarySync: boolean;
+}
+
 const searchValue = ref("");
 const filterDeleted = ref<"" | "0" | "1">("");
 const list = ref<AnimeListItem[]>([]);
@@ -399,6 +701,308 @@ function handlePageSizeChange(pageSize: number) {
   pagination.page = 1;
   loadList();
 }
+
+// ---- 识别入库 ----
+const libraryModal = ref(false);
+const libraryLoading = ref(false);
+const libraryApplying = ref(false);
+const libraryRulesSaving = ref(false);
+
+const libraryRules = reactive({
+  autoAdd: true,
+  autoRestore: true,
+  autoMarkMissing: false,
+  scopeText: "",
+});
+
+const libraryDrives = ref<LibraryDriveOption[]>([]);
+const libraryScanDriveIds = ref<string[] | null>([]);
+const libraryScanStatus = ref<LibraryScanStatus>({
+  jobId: null,
+  running: false,
+  phase: "idle",
+  startedAt: null,
+  finishedAt: null,
+  driveIds: [],
+  drives: [],
+  preview: null,
+  error: null,
+  expired: false,
+});
+const librarySelection = reactive({
+  discovered: {} as Record<string, boolean>,
+  restorable: {} as Record<string, boolean>,
+  missing: {} as Record<string, boolean>,
+});
+const librarySelectionJobId = ref<string | null>(null);
+
+const libraryPreview = computed(() => libraryScanStatus.value.preview);
+const libraryScanning = computed(() => libraryScanStatus.value.running);
+const libraryDriveOptions = computed(() =>
+  libraryDrives.value.map((drive) => ({
+    label: `${drive.name}（${drive.id}）`,
+    value: drive.id,
+  })),
+);
+const libraryScanDuration = computed(() => {
+  const { startedAt, finishedAt } = libraryScanStatus.value;
+  if (!startedAt || !finishedAt) return "";
+  return `${Math.max(1, Math.round((finishedAt - startedAt) / 1000))} 秒`;
+});
+const selectedCounts = computed(() => {
+  const preview = libraryPreview.value;
+  return {
+    discovered:
+      preview?.discovered.filter(
+        (item) => librarySelection.discovered[item.path],
+      ).length ?? 0,
+    restorable:
+      preview?.restorable.filter((row) => librarySelection.restorable[row.id])
+        .length ?? 0,
+    missing:
+      preview?.missing.filter((row) => librarySelection.missing[row.id])
+        .length ?? 0,
+  };
+});
+const totalSelected = computed(
+  () =>
+    selectedCounts.value.discovered +
+    selectedCounts.value.restorable +
+    selectedCounts.value.missing,
+);
+const canExecuteLibrarySync = computed(
+  () =>
+    !!libraryPreview.value?.canApply &&
+    !libraryScanning.value &&
+    !libraryApplying.value &&
+    !libraryScanStatus.value.expired &&
+    totalSelected.value > 0,
+);
+
+let libraryPollTimer: ReturnType<typeof setInterval> | null = null;
+
+function stopLibraryPolling() {
+  if (libraryPollTimer) {
+    clearInterval(libraryPollTimer);
+    libraryPollTimer = null;
+  }
+}
+
+function initLibrarySelection(preview: LibrarySyncPreview) {
+  for (const key of Object.keys(librarySelection.discovered)) {
+    delete librarySelection.discovered[key];
+  }
+  for (const key of Object.keys(librarySelection.restorable)) {
+    delete librarySelection.restorable[key];
+  }
+  for (const key of Object.keys(librarySelection.missing)) {
+    delete librarySelection.missing[key];
+  }
+  for (const item of preview.discovered) {
+    librarySelection.discovered[item.path] = true;
+  }
+  for (const row of preview.restorable) {
+    librarySelection.restorable[row.id] = true;
+  }
+  for (const row of preview.missing) {
+    librarySelection.missing[row.id] = true;
+  }
+}
+
+function selectAll(
+  kind: "discovered" | "restorable" | "missing",
+  checked: boolean,
+) {
+  const preview = libraryPreview.value;
+  if (!preview) return;
+  if (kind === "discovered") {
+    for (const item of preview.discovered) {
+      librarySelection.discovered[item.path] = checked;
+    }
+  } else if (kind === "restorable") {
+    for (const row of preview.restorable) {
+      librarySelection.restorable[row.id] = checked;
+    }
+  } else {
+    for (const row of preview.missing) {
+      librarySelection.missing[row.id] = checked;
+    }
+  }
+}
+
+function applyLibraryScanStatus(status: LibraryScanStatus) {
+  libraryScanStatus.value = status;
+  if (
+    status.preview &&
+    status.jobId &&
+    status.jobId !== librarySelectionJobId.value
+  ) {
+    librarySelectionJobId.value = status.jobId;
+    initLibrarySelection(status.preview);
+  }
+}
+
+function startLibraryPolling() {
+  stopLibraryPolling();
+  libraryPollTimer = setInterval(pollLibraryScanStatus, 2000);
+}
+
+async function pollLibraryScanStatus() {
+  try {
+    const result = await api.get("/v2/admin/anime/library/scan/status", {
+      noCatch: true,
+    } as any);
+    if (result.data?.code !== 200) return;
+    const status = result.data.data as LibraryScanStatus;
+    applyLibraryScanStatus(status);
+    if (!status.running) stopLibraryPolling();
+  } catch (_error) {
+    // 轮询失败时保持当前状态，下一次继续
+  }
+}
+
+async function loadLibraryRules() {
+  try {
+    const result = await api.get("/v2/admin/anime/library/rules");
+    if (result.data?.code !== 200) return;
+    const rules = result.data.data as LibraryRules;
+    libraryRules.autoAdd = rules.autoAdd;
+    libraryRules.autoRestore = rules.autoRestore;
+    libraryRules.autoMarkMissing = rules.autoMarkMissing;
+    libraryRules.scopeText = rules.excludedScopes.join("\n");
+  } catch (_error) {
+    // 拦截器已提示
+  }
+}
+
+async function saveLibraryRules() {
+  libraryRulesSaving.value = true;
+  try {
+    const excludedScopes = libraryRules.scopeText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const result = await api.post("/v2/admin/anime/library/rules", {
+      autoAdd: libraryRules.autoAdd,
+      autoRestore: libraryRules.autoRestore,
+      autoMarkMissing: libraryRules.autoMarkMissing,
+      excludedScopes,
+    });
+    if (result.data?.code === 200) {
+      const rules = result.data.data as LibraryRules;
+      libraryRules.scopeText = rules.excludedScopes.join("\n");
+      window.$message?.success("规则已保存，下次扫描生效");
+    }
+  } catch (_error) {
+    // 拦截器已提示
+  } finally {
+    libraryRulesSaving.value = false;
+  }
+}
+
+async function loadLibraryDrives() {
+  try {
+    const result = await api.get("/v2/admin/drive/all");
+    if (result.data?.code !== 200) return;
+    const drives = result.data.data as LibraryDriveOption[];
+    libraryDrives.value = drives.filter(
+      (drive) => drive.enabled && drive.librarySync,
+    );
+  } catch (_error) {
+    // 拦截器已提示
+  }
+}
+
+async function openLibrarySync() {
+  libraryModal.value = true;
+  libraryLoading.value = true;
+  try {
+    await Promise.all([
+      loadLibraryRules(),
+      loadLibraryDrives(),
+      pollLibraryScanStatus(),
+    ]);
+    if (libraryScanning.value) startLibraryPolling();
+  } finally {
+    libraryLoading.value = false;
+  }
+}
+
+async function startLibraryScan() {
+  try {
+    const result = await api.post("/v2/admin/anime/library/scan", {
+      driveIds:
+        (libraryScanDriveIds.value?.length ?? 0) > 0
+          ? libraryScanDriveIds.value
+          : undefined,
+    });
+    if (result.data?.code !== 200) return;
+    librarySelectionJobId.value = null;
+    libraryScanStatus.value = {
+      jobId: result.data.data?.jobId ?? null,
+      running: true,
+      phase: "scanning",
+      startedAt: Date.now(),
+      finishedAt: null,
+      driveIds:
+        (libraryScanDriveIds.value?.length ?? 0) > 0
+          ? [...libraryScanDriveIds.value!]
+          : libraryDrives.value.map((drive) => drive.id),
+      drives: [],
+      preview: null,
+      error: null,
+      expired: false,
+    };
+    window.$message?.success("扫描已开始");
+    startLibraryPolling();
+    await pollLibraryScanStatus();
+  } catch (_error) {
+    // 拦截器已提示
+  }
+}
+
+async function executeLibrarySync() {
+  const preview = libraryPreview.value;
+  const jobId = libraryScanStatus.value.jobId;
+  if (!preview || !jobId) return;
+
+  libraryApplying.value = true;
+  try {
+    const selection = {
+      discovered: preview.discovered
+        .filter((item) => librarySelection.discovered[item.path])
+        .map((item) => item.path),
+      restorable: preview.restorable
+        .filter((row) => librarySelection.restorable[row.id])
+        .map((row) => row.id),
+      missing: preview.missing
+        .filter((row) => librarySelection.missing[row.id])
+        .map((row) => row.id),
+    };
+    const result = await api.post("/v2/admin/anime/library/sync", {
+      jobId,
+      selection,
+    });
+    if (result.data?.code === 200) {
+      window.$message?.success(result.data?.message ?? "执行完成");
+      libraryModal.value = false;
+      librarySelectionJobId.value = null;
+      stopLibraryPolling();
+      pagination.page = 1;
+      await loadList();
+    }
+  } catch (_error) {
+    // 拦截器已提示
+  } finally {
+    libraryApplying.value = false;
+  }
+}
+
+watch(libraryModal, (visible) => {
+  if (!visible) stopLibraryPolling();
+});
+
+onBeforeUnmount(stopLibraryPolling);
 
 // ---- 编辑 drawer ----
 const editDrawer = ref(false);
