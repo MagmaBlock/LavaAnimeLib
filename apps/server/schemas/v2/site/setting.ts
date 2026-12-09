@@ -9,6 +9,8 @@ export const siteSettingKeys = [
   "siteCustomHtml",
   "indexActivityCard",
   "headerData",
+  "homeCollections",
+  "siteInfo",
 ] as const;
 
 export const setSiteSettingBodySchema = z.object({

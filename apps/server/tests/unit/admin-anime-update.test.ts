@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   getAnimeAdmin,
+  getAnimeAdminByIds,
   updateAnime,
   listAnimeAdmin,
 } from "../../services/v2/admin/anime.js";
@@ -120,5 +121,23 @@ describe("listAnimeAdmin", () => {
 
     const onlyDeleted = await listAnimeAdmin({ page: 1, pageSize: 100, deleted: 1 });
     expect(onlyDeleted.list.every((r) => r.deleted === 1)).toBe(true);
+  });
+});
+
+describe("getAnimeAdminByIds", () => {
+  it("按请求顺序返回, 并保留已删除条目供后台选择器展示", async () => {
+    const rows = await getAnimeAdminByIds([4, 1, 2]);
+    expect(rows.map((r) => r.id)).toEqual([4, 1, 2]);
+    expect(rows[0].deleted).toBe(1);
+    expect(rows[1]).toHaveProperty("title");
+  });
+
+  it("不存在的 ID 会被跳过", async () => {
+    const rows = await getAnimeAdminByIds([1, 99999]);
+    expect(rows.map((r) => r.id)).toEqual([1]);
+  });
+
+  it("空数组不查库", async () => {
+    expect(await getAnimeAdminByIds([])).toEqual([]);
   });
 });

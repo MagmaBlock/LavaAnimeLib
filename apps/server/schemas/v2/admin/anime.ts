@@ -20,6 +20,10 @@ export const getAnimeAdminQuerySchema = z.object({
   laID: z.coerce.number().int().positive(),
 });
 
+export const getAnimesAdminByIdsBodySchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(500),
+});
+
 export const listAnimeAdminQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional().default(1),
   pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
