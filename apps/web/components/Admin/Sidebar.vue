@@ -58,6 +58,7 @@ const menuOptions = [
     children: [
       { label: "主页头图", key: "admin-header" },
       { label: "索引页活动", key: "admin-index-activity" },
+      { label: "站点代码", key: "admin-site-code" },
       { label: "存储节点", key: "admin-drive" },
       { label: "文件索引", key: "admin-file-index" },
       { label: "Bangumi 缓存", key: "admin-bangumi-cache" },

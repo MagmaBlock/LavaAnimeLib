@@ -1,24 +1,48 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import supertest from "supertest";
 import app from "../../app.js";
+import { db } from "../../common/database/connection.js";
+import { inviteCode } from "../../common/database/schema/invite-code.js";
+import { updateUserData } from "../../services/v2/user/profile.js";
 
 const request = supertest(app);
 const TS = Date.now();
 
 let token: string;
+let adminToken: string;
 
 beforeAll(async () => {
+  const plainCode = `REM_PLAIN_${TS}`;
+  const adminCode = `REM_ADMIN_${TS}`;
+  await db.insert(inviteCode).values([
+    { code: plainCode, code_creator: 1, expiration_time: null },
+    { code: adminCode, code_creator: 1, expiration_time: null },
+  ]);
+
   await request.post("/v2/user/register").send({
     email: `rem_${TS}@t.com`,
     password: "RemTest11",
     name: `rem_${TS}`,
-    inviteCode: "TESTCODE001",
+    inviteCode: plainCode,
   });
   const loginRes = await request.post("/v2/user/login").send({
     account: `rem_${TS}`,
     password: "RemTest11",
   });
   token = loginRes.body.data.token.value;
+
+  await request.post("/v2/user/register").send({
+    email: `rem_admin_${TS}@t.com`,
+    password: "RemAdmin11",
+    name: `rem_admin_${TS}`,
+    inviteCode: adminCode,
+  });
+  const adminLoginRes = await request.post("/v2/user/login").send({
+    account: `rem_admin_${TS}`,
+    password: "RemAdmin11",
+  });
+  adminToken = adminLoginRes.body.data.token.value;
+  await updateUserData({ permission: { admin: true } }, adminLoginRes.body.data.user.id);
 });
 
 describe("GET /v2/index/info", () => {
@@ -137,27 +161,59 @@ describe("GET /v2/site/setting/get", () => {
 });
 
 describe("POST /v2/site/setting/set", () => {
-  it("未登录应返回 401", async () => {
+  it("未登录应返回 403", async () => {
     const res = await request
       .post("/v2/site/setting/set")
-      .send({ key: "test_key", value: "test_value" });
-    expect(res.status).toBe(401);
+      .send({ key: "siteCustomHtml", value: "<script></script>" });
+    expect(res.status).toBe(403);
   });
 
-  it("设置值应返回 200", async () => {
+  it("普通登录用户 (无 admin 权限) 应返回 403", async () => {
     const res = await request
       .post("/v2/site/setting/set")
       .set("Authorization", token)
+      .send({ key: "siteCustomHtml", value: "<script></script>" });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe(403);
+  });
+
+  it("白名单之外的 key 应返回 400", async () => {
+    const res = await request
+      .post("/v2/site/setting/set")
+      .set("Authorization", adminToken)
       .send({ key: "test_key", value: "test_value" });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe(400);
+  });
+
+  it("管理员写入 siteCustomHtml 应返回 200", async () => {
+    const res = await request
+      .post("/v2/site/setting/set")
+      .set("Authorization", adminToken)
+      .send({ key: "siteCustomHtml", value: "<script>window.__test = 1</script>" });
     expect(res.status).toBe(200);
   });
 
-  it("设置后可通过 get 查询到", async () => {
+  it("写入后可通过 get 查询到", async () => {
     const res = await request
       .get("/v2/site/setting/get")
-      .query({ key: "test_key" });
+      .query({ key: "siteCustomHtml" });
     expect(res.status).toBe(200);
-    expect(res.body.data).toBe("test_value");
+    expect(res.body.data).toBe("<script>window.__test = 1</script>");
+  });
+
+  it("白名单内的 indexActivityCard 仍可写入", async () => {
+    const value = { enable: false, link: { enable: false, url: "" }, image: "" };
+    const res = await request
+      .post("/v2/site/setting/set")
+      .set("Authorization", adminToken)
+      .send({ key: "indexActivityCard", value });
+    expect(res.status).toBe(200);
+
+    const getRes = await request
+      .get("/v2/site/setting/get")
+      .query({ key: "indexActivityCard" });
+    expect(getRes.body.data).toEqual(value);
   });
 });
 

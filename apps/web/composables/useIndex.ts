@@ -13,7 +13,7 @@ export function useIndex() {
       const data = await api.get("/v2/site/setting/get", {
         params: { key: "indexActivityCard" },
         noCatch: true,
-      } as any);
+      });
       activityCard.value = data.data?.data;
     } catch (error) {}
   }

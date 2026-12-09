@@ -51,17 +51,6 @@ export default defineNuxtConfig({
           href: "/manifest.webmanifest",
         },
       ],
-      script: [
-        {
-          async: true,
-          src: "https://umami.magma.ink/script.js",
-          "data-website-id": "bcf9db29-ac5a-449c-a35d-259655934be1",
-        },
-        {
-          async: true,
-          src: "https://hm.baidu.com/hm.js?c3b6ee9c2eff1642f7465f8e97766227",
-        },
-      ],
     },
   },
   css: ["~/assets/css/scrollbar.css", "~/assets/css/transition.css"],
