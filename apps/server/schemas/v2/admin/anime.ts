@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeAnimeScope } from "../../../common/tools/anime-scope.js";
 
 export const setEpisodeStartBodySchema = z.object({
   laID: z.number().int().positive(),
@@ -28,13 +29,48 @@ export const listAnimeAdminQuerySchema = z.object({
   deleted: z.coerce.number().int().min(0).max(1).optional(),
 });
 
-export const librarySyncBodySchema = z.object({
-  /**
-   * 兼容旧管理端请求。当前阶段固定关闭：传 true 会被服务端拒绝。
-   * 缺失列表仅用于诊断，不会自动标记删除。
-   */
-  markMissing: z.boolean().optional().default(false),
+export const librarySelectionSchema = z.object({
+  /** 新增条目: 目录 path */
+  discovered: z.array(z.string().trim().min(1).max(2000)).max(5000).optional().default([]),
+  /** 恢复条目: anime.id */
+  restorable: z.array(z.number().int().positive()).max(5000).optional().default([]),
+  /** 标记缺失条目: anime.id */
+  missing: z.array(z.number().int().positive()).max(5000).optional().default([]),
 });
+
+/** 手动执行：必须携带本次扫描的 jobId 与管理员勾选的条目。 */
+export const librarySyncBodySchema = z.object({
+  jobId: z.string().trim().min(1).max(100),
+  selection: librarySelectionSchema,
+});
+
+export const libraryScanBodySchema = z.object({
+  /** 不传 = 扫描全部参与番剧库同步的节点 */
+  driveIds: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+});
+
+export const libraryRulesBodySchema = z
+  .object({
+    autoAdd: z.boolean().optional(),
+    autoRestore: z.boolean().optional(),
+    autoMarkMissing: z.boolean().optional(),
+    excludedScopes: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(120)
+          .refine((value) => normalizeAnimeScope(value) !== null, {
+            message: "范围格式应为 2026 或 2026年/10月秋",
+          }),
+      )
+      .max(200)
+      .optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "至少需要提供一个设置项",
+  });
 
 /** 管理员可编辑字段; 全部 optional 以支持 PATCH 语义 */
 export const updateAnimeBodySchema = z.object({

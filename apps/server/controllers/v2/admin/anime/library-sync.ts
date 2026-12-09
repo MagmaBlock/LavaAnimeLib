@@ -6,27 +6,25 @@ import badRequest from "../../../../common/response/bad-request.js";
 import serverError from "../../../../common/response/server-error.js";
 import { log } from "../../../../common/tools/logger.js";
 import {
-  applyLibrarySync,
+  applyLibrarySyncSelection,
   LibrarySyncRejectedError,
 } from "../../../../services/v2/anime/library-sync.js";
+import { requireLibraryScanPreview } from "../../../../services/v2/anime/library-scan.js";
 
 export async function adminAnimeLibrarySync(
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> {
   const body = parseBody(librarySyncBodySchema, req, res);
   if (!body) return;
 
   try {
-    const result = await applyLibrarySync(body);
-    const missingSuffix =
-      result.preview.missing.length > 0
-        ? `；索引中未见 ${result.preview.missing.length} 部（仅诊断，未删除）`
-        : "";
+    const preview = await requireLibraryScanPreview(body.jobId);
+    const result = await applyLibrarySyncSelection(preview, body.selection);
     success(
       res,
       result,
-      `识别完成：新增 ${result.inserted}，恢复 ${result.restored}${missingSuffix}`
+      `执行完成：新增 ${result.inserted}，恢复 ${result.restored}，标记缺失 ${result.markedMissing}`,
     );
   } catch (error) {
     if (error instanceof LibrarySyncRejectedError) {

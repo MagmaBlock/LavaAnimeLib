@@ -4,7 +4,9 @@ import { anime } from "../../../common/database/schema/anime.js";
 import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { drives } from "../../../common/database/schema/drive.js";
 import { subjects } from "../../../common/database/schema/bangumi-subjects.js";
+import { isAnimeScopeExcluded } from "../../../common/tools/anime-scope.js";
 import { log } from "../../../common/tools/logger.js";
+import { getAnimeLibraryRules } from "./library-rules.js";
 
 /** 年目录: 2024 / 2024年 */
 const YEAR_PATTERN = /^\d{4}(?:年)?$/;
@@ -69,16 +71,16 @@ export interface LibrarySyncPreview {
   restorable: AnimeRowRef[];
   /**
    * anime 表中有效、但索引中找不到目录的番剧（仅诊断）。
-   * 仅当该番剧所属的 年/分类 被所有 enabled + library_sync 节点覆盖时才纳入。
+   * 仅当该番剧所属的 年/分类 被本次参与识别的节点覆盖时才纳入。
    */
   missing: AnimeRowRef[];
   /** 年目录下无法自动解析、或同 bgmid 冲突的目录（按 path 跨节点去重） */
   unmatched: UnmatchedDirectory[];
   /** 参与识别的有效目录总数（跨 drive 去重） */
   directoryCount: number;
-  /** 预留字段: 当前阶段缺失标记始终关闭 */
+  /** 是否允许标记缺失（与 scanHealthy 同步） */
   canMarkMissing: boolean;
-  /** 所有 enabled + library_sync 节点最近一次扫描是否成功且新鲜 */
+  /** 本次参与识别的节点最近一次扫描是否成功且新鲜 */
   scanHealthy: boolean;
   /** scanHealthy=false 时的人类可读原因 */
   blockedReason: string | null;
@@ -86,17 +88,29 @@ export interface LibrarySyncPreview {
   canApply: boolean;
 }
 
-export interface LibrarySyncApplyOptions {
-  /**
-   * 兼容旧管理端请求。当前阶段固定关闭：传 true 会直接拒绝，不产生任何写入。
-   */
-  markMissing?: boolean;
+export interface LibrarySyncPreviewOptions {
+  /** 只识别这些存储节点（仍需 enabled=1 且 library_sync=1）；不传 = 全部库节点 */
+  driveIds?: string[];
+  /** 覆盖规则中的排除范围；不传则读取管理员规则 */
+  excludedScopes?: string[];
+}
+
+/** 管理端勾选的条目；服务端会对照本次识别结果逐项核对。 */
+export interface LibrarySyncSelection {
+  /** 新增条目使用目录 path */
+  discovered?: string[];
+  /** 恢复条目使用 anime.id */
+  restorable?: number[];
+  /** 标记缺失条目使用 anime.id */
+  missing?: number[];
 }
 
 export interface LibrarySyncApplyResult {
   inserted: number;
   restored: number;
   markedMissing: number;
+  /** 自动流程未执行缺失标记时的原因 */
+  missingSkippedReason: string | null;
   preview: LibrarySyncPreview;
 }
 
@@ -119,6 +133,12 @@ interface UnmatchedAccumulator {
   path: string;
   reason: string;
   driveIds: Set<string>;
+}
+
+interface ResolvedSelection {
+  discovered: AnimeDirectory[];
+  restorable: AnimeRowRef[];
+  missing: AnimeRowRef[];
 }
 
 let applying = false;
@@ -178,12 +198,23 @@ export function parseAnimeDirectory(path: string): AnimeDirectory | null {
  * 对比 file_index 中的番剧目录与 anime 表, 生成识别结果。
  * 只使用 enabled=1 且 library_sync=1 的 drive; 不写库。
  */
-export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
-  const libraryDrives = await listLibraryDrives();
+export async function previewLibrarySync(
+  options: LibrarySyncPreviewOptions = {},
+): Promise<LibrarySyncPreview> {
+  const excludedScopes =
+    options.excludedScopes ??
+    (await getAnimeLibraryRules()).excludedScopes;
+
+  const libraryDrives = await listLibraryDrives(options.driveIds);
   const libraryDriveIDs = libraryDrives.map((drive) => drive.id);
   const { scanHealthy, blockedReason } = evaluateScanHealth(libraryDrives);
+  const isExcluded = (year: string, type: string): boolean =>
+    isAnimeScopeExcluded(year, type, excludedScopes);
 
-  const indexRows = await listIndexedAnimeDirectories();
+  const indexRows =
+    libraryDriveIDs.length === 0
+      ? []
+      : await listIndexedAnimeDirectories(libraryDriveIDs);
   const pathSet = new Set<string>();
   const pathDriveIds = new Map<string, Set<string>>();
   const groupDrives = new Map<string, Set<string>>();
@@ -217,6 +248,7 @@ export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
     if (segments.length !== ANIME_DIR_DEPTH) continue;
 
     const [year, type, name] = segments;
+    const excluded = isExcluded(year, type);
     const group = buildGroupKey(year, type);
     let driveSet = groupDrives.get(group);
     if (!driveSet) {
@@ -225,6 +257,8 @@ export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
     }
     driveSet.add(row.driveId);
     directoryKeys.add(buildAnimeKey(year, type, name));
+
+    if (excluded) continue;
 
     const candidate = parseAnimeDirectory(row.path);
     if (candidate) {
@@ -235,21 +269,20 @@ export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
 
     // 只报告看起来像年份目录下的问题目录, 避免根目录其他分类产生噪音
     if (YEAR_PATTERN.test(year)) {
-      addUnmatched(
-        row.path,
-        explainUnmatchedDirectory(name),
-        [row.driveId],
-      );
+      addUnmatched(row.path, explainUnmatchedDirectory(name), [row.driveId]);
     }
   }
 
   /**
-   * 只有所有启用且参与库同步的节点都覆盖到的 年/分类 才适合判定缺失。
-   * 测试/归档节点（library_sync=0）不参与覆盖判定。
+   * 只有本次参与识别的节点都覆盖到的 年/分类 才适合判定缺失。
+   * 手动只选部分节点时，未选中的节点不参与覆盖判定。
    */
   const completeGroups = new Set<string>();
   for (const [group, driveSet] of groupDrives) {
-    if (libraryDriveIDs.length > 0 && driveSet.size >= libraryDriveIDs.length) {
+    if (
+      libraryDriveIDs.length > 0 &&
+      driveSet.size >= libraryDriveIDs.length
+    ) {
       completeGroups.add(group);
     }
   }
@@ -314,7 +347,12 @@ export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
     const key = buildAnimeKey(row.year, row.type, row.name);
     if (directoryKeys.has(key)) {
       // 同一 key 已有有效行时, 不自动恢复历史重复行
-      if (row.deleted === 1 && !activeKeys.has(key) && !restorableKeys.has(key)) {
+      if (
+        row.deleted === 1 &&
+        !activeKeys.has(key) &&
+        !restorableKeys.has(key) &&
+        !isExcluded(row.year, row.type)
+      ) {
         restorable.push(row);
         restorableKeys.add(key);
       }
@@ -325,7 +363,8 @@ export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
     if (
       row.deleted === 0 &&
       completeGroups.has(group) &&
-      !missingKeys.has(key)
+      !missingKeys.has(key) &&
+      !isExcluded(row.year, row.type)
     ) {
       missing.push(row);
       missingKeys.add(key);
@@ -350,8 +389,7 @@ export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
     missing,
     unmatched,
     directoryCount: pathSet.size,
-    // 缺失标记在本阶段固定关闭, 待扫描链路与覆盖判定稳定后再开放
-    canMarkMissing: false,
+    canMarkMissing: scanHealthy,
     scanHealthy,
     blockedReason,
     canApply: scanHealthy,
@@ -359,85 +397,202 @@ export async function previewLibrarySync(): Promise<LibrarySyncPreview> {
 }
 
 /**
- * 执行识别结果: 新建番剧、恢复软删除番剧。
- * 扫描健康检查未通过时拒绝任何写入; 缺失标记固定关闭。
+ * 自动流程：读取管理员规则，按开关新增 / 恢复 / 标记缺失。
+ * 扫描健康检查未通过时拒绝任何写入。
  */
-export async function applyLibrarySync(
-  options: LibrarySyncApplyOptions = {},
-): Promise<LibrarySyncApplyResult> {
-  if (options.markMissing === true) {
-    throw new LibrarySyncRejectedError(
-      "缺失标记暂未开放：需扫描链路与覆盖判定稳定后再启用",
-    );
-  }
+export async function applyLibrarySync(): Promise<LibrarySyncApplyResult> {
+  const rules = await getAnimeLibraryRules();
 
-  if (applying) {
-    throw new LibrarySyncRejectedError("已有识别任务正在执行");
-  }
+  return withApplyLock(async () => {
+    const preview = await previewLibrarySync({
+      excludedScopes: rules.excludedScopes,
+    });
+    assertCanApply(preview);
 
-  applying = true;
-  try {
-    const preview = await previewLibrarySync();
+    const result = await writeSelection(preview, {
+      discovered: rules.autoAdd
+        ? preview.discovered.map((item) => item.path)
+        : [],
+      restorable: rules.autoRestore
+        ? preview.restorable.map((row) => row.id)
+        : [],
+      missing: rules.autoMarkMissing
+        ? preview.missing.map((row) => row.id)
+        : [],
+    });
 
-    if (!preview.canApply) {
-      throw new LibrarySyncRejectedError(
-        preview.blockedReason ?? "扫描健康检查未通过，暂不允许入库",
+    const missingSkippedReason = rules.autoMarkMissing
+      ? null
+      : "管理员未开启「缺失自动标记」";
+    if (!rules.autoMarkMissing && preview.missing.length > 0) {
+      log.info(
+        `[番剧识别] 缺失自动标记未开启, 跳过 ${preview.missing.length} 部`,
       );
     }
 
-    let inserted = 0;
-    const pending: Array<typeof anime.$inferInsert> = [];
+    return { ...result, missingSkippedReason, preview };
+  });
+}
 
-    const flush = async (): Promise<void> => {
-      if (pending.length === 0) return;
-      const batch = pending.splice(0, pending.length);
-      await db.insert(anime).values(batch);
-      inserted += batch.length;
-      for (const row of batch) {
-        log.info(
-          `[番剧识别] 新入库 ${row.year}/${row.type}/${row.name} (bgm${row.bgmid})`,
-        );
-      }
-    };
+/**
+ * 手动流程：只写入管理员勾选的条目。
+ * 勾选项必须存在于本次扫描结果中，否则整次请求拒绝且不写库。
+ */
+export async function applyLibrarySyncSelection(
+  preview: LibrarySyncPreview,
+  selection: LibrarySyncSelection,
+): Promise<LibrarySyncApplyResult> {
+  return withApplyLock(async () => {
+    assertCanApply(preview);
+    const result = await writeSelection(preview, selection);
+    return { ...result, missingSkippedReason: null, preview };
+  });
+}
 
-    for (const directory of preview.discovered) {
-      // 再次确认, 避免并发任务在 preview 后插入相同目录
-      const existing = await findAnimeRow(directory);
-      if (existing) continue;
-
-      pending.push({
-        year: directory.year,
-        type: directory.type,
-        name: directory.name,
-        bgmid: directory.bgmid,
-        title: directory.title,
-        nsfw: directory.nsfw,
-        deleted: 0,
-      });
-
-      if (pending.length >= INSERT_BATCH_SIZE) await flush();
-    }
-    await flush();
-
-    let restored = 0;
-    for (const row of preview.restorable) {
-      await db.update(anime).set({ deleted: 0 }).where(eq(anime.id, row.id));
-      restored++;
-      log.info(`[番剧识别] 恢复番剧 ${row.name} (laID ${row.id})`);
-    }
-
-    const markedMissing = 0;
-
-    if (inserted || restored) {
-      log.info(`[番剧识别] 完成: 新增 ${inserted}, 恢复 ${restored}`);
-    } else {
-      log.info("[番剧识别] 完成: 无变更");
-    }
-
-    return { inserted, restored, markedMissing, preview };
+async function withApplyLock<T>(run: () => Promise<T>): Promise<T> {
+  if (applying) {
+    throw new LibrarySyncRejectedError("已有识别任务正在执行");
+  }
+  applying = true;
+  try {
+    return await run();
   } finally {
     applying = false;
   }
+}
+
+function assertCanApply(preview: LibrarySyncPreview): void {
+  if (!preview.canApply) {
+    throw new LibrarySyncRejectedError(
+      preview.blockedReason ?? "扫描健康检查未通过，暂不允许入库",
+    );
+  }
+}
+
+function resolveSelection(
+  preview: LibrarySyncPreview,
+  selection: LibrarySyncSelection,
+): ResolvedSelection {
+  const discoveredByPath = new Map(
+    preview.discovered.map((item) => [item.path, item]),
+  );
+  const restorableById = new Map(
+    preview.restorable.map((row) => [row.id, row]),
+  );
+  const missingById = new Map(preview.missing.map((row) => [row.id, row]));
+
+  const requestedDiscovered = [...new Set(selection.discovered ?? [])];
+  const requestedRestorable = [...new Set(selection.restorable ?? [])];
+  const requestedMissing = [...new Set(selection.missing ?? [])];
+
+  const unknown = [
+    ...requestedDiscovered.filter((path) => !discoveredByPath.has(path)),
+    ...requestedRestorable
+      .filter((id) => !restorableById.has(id))
+      .map((id) => String(id)),
+    ...requestedMissing
+      .filter((id) => !missingById.has(id))
+      .map((id) => String(id)),
+  ];
+  if (unknown.length > 0) {
+    const sample = unknown.slice(0, 5).join(", ");
+    throw new LibrarySyncRejectedError(
+      `提交的条目不在本次识别结果中: ${sample}${unknown.length > 5 ? " 等" : ""}，请重新扫描`,
+    );
+  }
+
+  if (requestedMissing.length > 0 && !preview.canMarkMissing) {
+    throw new LibrarySyncRejectedError(
+      "本次扫描未通过健康检查，不能标记缺失",
+    );
+  }
+
+  return {
+    discovered: requestedDiscovered.map(
+      (path) => discoveredByPath.get(path)!,
+    ),
+    restorable: requestedRestorable.map((id) => restorableById.get(id)!),
+    missing: requestedMissing.map((id) => missingById.get(id)!),
+  };
+}
+
+async function writeSelection(
+  preview: LibrarySyncPreview,
+  selection: LibrarySyncSelection,
+): Promise<{
+  inserted: number;
+  restored: number;
+  markedMissing: number;
+}> {
+  const resolved = resolveSelection(preview, selection);
+
+  let inserted = 0;
+  const pending: Array<typeof anime.$inferInsert> = [];
+
+  const flush = async (): Promise<void> => {
+    if (pending.length === 0) return;
+    const batch = pending.splice(0, pending.length);
+    await db.insert(anime).values(batch);
+    inserted += batch.length;
+    for (const row of batch) {
+      log.info(
+        `[番剧识别] 新入库 ${row.year}/${row.type}/${row.name} (bgm${row.bgmid})`,
+      );
+    }
+  };
+
+  for (const directory of resolved.discovered) {
+    // 再次确认, 避免并发任务在 preview 后插入相同目录
+    const existing = await findAnimeRow(directory);
+    if (existing) continue;
+
+    pending.push({
+      year: directory.year,
+      type: directory.type,
+      name: directory.name,
+      bgmid: directory.bgmid,
+      title: directory.title,
+      nsfw: directory.nsfw,
+      deleted: 0,
+    });
+
+    if (pending.length >= INSERT_BATCH_SIZE) await flush();
+  }
+  await flush();
+
+  let restored = 0;
+  for (const row of resolved.restorable) {
+    const [result] = await db
+      .update(anime)
+      .set({ deleted: 0 })
+      .where(and(eq(anime.id, row.id), eq(anime.deleted, 1)));
+    if (result.affectedRows > 0) {
+      restored++;
+      log.info(`[番剧识别] 恢复番剧 ${row.name} (laID ${row.id})`);
+    }
+  }
+
+  let markedMissing = 0;
+  for (const row of resolved.missing) {
+    const [result] = await db
+      .update(anime)
+      .set({ deleted: 1 })
+      .where(and(eq(anime.id, row.id), eq(anime.deleted, 0)));
+    if (result.affectedRows > 0) {
+      markedMissing++;
+      log.info(`[番剧识别] 标记缺失 ${row.name} (laID ${row.id})`);
+    }
+  }
+
+  if (inserted || restored || markedMissing) {
+    log.info(
+      `[番剧识别] 完成: 新增 ${inserted}, 恢复 ${restored}, 标记缺失 ${markedMissing}`,
+    );
+  } else {
+    log.info("[番剧识别] 完成: 无变更");
+  }
+
+  return { inserted, restored, markedMissing };
 }
 
 function evaluateScanHealth(drives: LibraryDriveHealthRow[]): {
@@ -483,8 +638,7 @@ function enrichCandidate(
   const subject = subjectsByBgmid.get(candidate.bgmid);
   const title =
     subject?.nameCn?.trim() || subject?.name?.trim() || candidate.title;
-  const nsfw =
-    candidate.nsfw === 1 || subject?.nsfw === 1 ? 1 : 0;
+  const nsfw = candidate.nsfw === 1 || subject?.nsfw === 1 ? 1 : 0;
 
   return { ...candidate, title, nsfw };
 }
@@ -521,7 +675,14 @@ async function loadSubjectMetadata(
   );
 }
 
-async function listLibraryDrives(): Promise<LibraryDriveHealthRow[]> {
+async function listLibraryDrives(
+  driveIds?: string[],
+): Promise<LibraryDriveHealthRow[]> {
+  if (driveIds && driveIds.length === 0) return [];
+
+  const conditions = [eq(drives.enabled, 1), eq(drives.librarySync, 1)];
+  if (driveIds) conditions.push(inArray(drives.id, driveIds));
+
   return db
     .select({
       id: drives.id,
@@ -530,12 +691,14 @@ async function listLibraryDrives(): Promise<LibraryDriveHealthRow[]> {
       lastScanRows: drives.lastScanRows,
     })
     .from(drives)
-    .where(and(eq(drives.enabled, 1), eq(drives.librarySync, 1)));
+    .where(and(...conditions));
 }
 
-async function listIndexedAnimeDirectories(): Promise<
-  Array<{ driveId: string; path: string }>
-> {
+async function listIndexedAnimeDirectories(
+  driveIds: string[],
+): Promise<Array<{ driveId: string; path: string }>> {
+  if (driveIds.length === 0) return [];
+
   const rows = await db
     .select({ driveId: fileIndex.driveId, path: fileIndex.path })
     .from(fileIndex)
@@ -546,6 +709,7 @@ async function listIndexedAnimeDirectories(): Promise<
         eq(fileIndex.deleted, 0),
         eq(drives.enabled, 1),
         eq(drives.librarySync, 1),
+        inArray(fileIndex.driveId, driveIds),
         sql`CHAR_LENGTH(${fileIndex.path}) - CHAR_LENGTH(REPLACE(${fileIndex.path}, '/', '')) = ${ANIME_DIR_DEPTH}`,
       ),
     );
@@ -569,9 +733,8 @@ async function findAnimeRow(
 
   const key = buildAnimeKey(directory.year, directory.type, directory.name);
   return (
-    rows.find(
-      (row) => buildAnimeKey(row.year, row.type, row.name) === key,
-    ) ?? null
+    rows.find((row) => buildAnimeKey(row.year, row.type, row.name) === key) ??
+    null
   );
 }
 

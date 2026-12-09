@@ -2,7 +2,7 @@ import pLimit from "p-limit";
 import type { LimitFunction } from "p-limit";
 import { db } from "../../common/database/connection.js";
 import { drives } from "../../common/database/schema/drive.js";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createDriver } from "../../common/filesystem/factory.js";
 import type { FileSystemDriver, FileSystemEntry } from "../../common/filesystem/types.js";
 import * as fileIndexService from "../../services/v2/anime/file-index.js";
@@ -55,6 +55,24 @@ interface ScanContext {
 }
 
 export default async function scanAllDrives(): Promise<ScanReport> {
+  return scanDrives();
+}
+
+/**
+ * 扫描指定存储节点；不传 driveIds 时扫描全部 enabled 节点。
+ * onDriveFinished 在每个节点结束（成功或失败）后立即回调，用于管理端展示进度。
+ */
+export async function scanDrives(
+  driveIds?: string[],
+  onDriveFinished?: (result: ScanDriveResult) => void,
+): Promise<ScanReport> {
+  if (driveIds && driveIds.length === 0) {
+    return { ok: false, libraryOk: false, drives: [] };
+  }
+
+  const conditions = [eq(drives.enabled, 1)];
+  if (driveIds) conditions.push(inArray(drives.id, driveIds));
+
   const driveRows = await db
     .select({
       id: drives.id,
@@ -63,11 +81,17 @@ export default async function scanAllDrives(): Promise<ScanReport> {
       librarySync: drives.librarySync,
     })
     .from(drives)
-    .where(eq(drives.enabled, 1));
+    .where(and(...conditions));
 
   log.info(`共 ${driveRows.length} 个存储节点待扫描`);
 
-  const results = await Promise.all(driveRows.map((row) => scanSingleDrive(row)));
+  const results = await Promise.all(
+    driveRows.map(async (row) => {
+      const result = await scanSingleDrive(row);
+      onDriveFinished?.(result);
+      return result;
+    }),
+  );
   const ok = results.length > 0 && results.every((result) => result.ok);
   const libraryDrives = results.filter((result) => result.librarySync);
   const libraryOk =
