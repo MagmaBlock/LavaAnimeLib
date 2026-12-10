@@ -1,6 +1,6 @@
 <template>
   <div
-    class="grid grid-cols-1 gap-2 bg-zinc-50 dark:bg-zinc-900 lg:rounded-md"
+    class="grid grid-cols-1 gap-2 bg-[#F4F5F7] dark:bg-zinc-900 lg:rounded-md"
     :class="border ? 'px-4 py-2' : ''"
   >
     <NSpace vertical size="large">

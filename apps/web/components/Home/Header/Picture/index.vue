@@ -6,7 +6,6 @@
     :space-between="20"
     :on-update:current-index="handleSwitch"
     dot-type="line"
-    class="shadow-lg"
     ref="carousel"
   >
     <template v-for="pic in headerPic">

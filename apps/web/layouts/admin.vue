@@ -6,7 +6,6 @@
         <!-- 桌面端侧边栏 -->
         <NLayoutSider
           v-if="!isMobile && canAccessAdmin"
-          bordered
           collapse-mode="transform"
           :collapsed-width="0"
           :width="240"

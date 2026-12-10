@@ -53,7 +53,11 @@ export default defineNuxtConfig({
       ],
     },
   },
-  css: ["~/assets/css/scrollbar.css", "~/assets/css/transition.css"],
+  css: [
+    "~/assets/css/scrollbar.css",
+    "~/assets/css/transition.css",
+    "~/assets/css/surface.css",
+  ],
   typescript: {
     shim: false,
   },

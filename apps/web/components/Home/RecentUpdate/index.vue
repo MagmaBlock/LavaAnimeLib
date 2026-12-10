@@ -46,7 +46,7 @@
         "
       >
         <div
-          class="flex h-full flex-col gap-2 rounded-xl bg-white p-2 transition-colors hover:bg-zinc-100 dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:grid-cols-3"
+          class="flex h-full flex-col gap-2 rounded-xl bg-[#F4F5F7] p-2 transition hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:grid-cols-3"
         >
           <!-- 海报：独立圆角，四角一致 -->
           <div

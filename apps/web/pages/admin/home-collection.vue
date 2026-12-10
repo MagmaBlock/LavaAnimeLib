@@ -94,7 +94,7 @@
             <div
               v-for="(group, groupIndex) in collection.content"
               :key="groupIndex"
-              class="rounded-lg bg-gray-50 dark:bg-zinc-800 px-4 py-3"
+              class="surface-inset rounded-lg bg-gray-200/60 dark:bg-zinc-800 px-4 py-3"
             >
               <div class="flex items-start gap-2">
                 <NInput
@@ -142,7 +142,7 @@
               </div>
             </div>
 
-            <NButton dashed block @click="addGroup(collection)">
+            <NButton secondary block @click="addGroup(collection)">
               <template #icon>
                 <Icon icon="fluent:add-24-regular" width="16" height="16" />
               </template>
@@ -153,7 +153,7 @@
       </div>
     </NSpin>
 
-    <NButton dashed block class="mt-4" @click="addCollection">
+    <NButton secondary block class="mt-4" @click="addCollection">
       <template #icon>
         <Icon icon="fluent:add-24-regular" width="16" height="16" />
       </template>
