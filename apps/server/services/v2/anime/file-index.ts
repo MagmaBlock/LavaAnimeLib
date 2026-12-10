@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, like, lt, notLike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, like, lt, notLike, or, sql } from "drizzle-orm";
 import { db } from "../../../common/database/connection.js";
 import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { withDeadlockRetry } from "../../../common/database/retry.js";
@@ -16,6 +16,7 @@ export interface FileIndexRecord {
   type: string;
   deleted: number;
   modified: Date | null;
+  firstSeenAt: Date | null;
   indexedAt: Date;
 }
 
@@ -29,8 +30,26 @@ export interface FileIndexUpsert {
   modified?: Date | null;
 }
 
+export interface UpsertEntriesOptions {
+  /**
+   * 是否在“新插入”时记录 first_seen_at。
+   * 节点第一次全量导入时传 false，避免把整库老文件当成最近更新；
+   * 日常扫描、按需刷新、软删除恢复都使用默认 true。
+   */
+  recordFirstSeen?: boolean;
+}
+
 function mapRow(row: typeof fileIndex.$inferSelect): FileIndexRecord {
   return { ...row };
+}
+
+/** 某个节点当前索引了多少行（含软删除），用于判断是否属于首次导入。 */
+export async function countByDrive(driveId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(fileIndex)
+    .where(eq(fileIndex.driveId, driveId));
+  return Number(row?.value ?? 0);
 }
 
 function dirPrefix(dirPath: string): string {
@@ -84,8 +103,12 @@ export async function findActiveByDrive(
 }
 
 export async function upsertEntries(
-  entries: FileIndexUpsert[]
+  entries: FileIndexUpsert[],
+  options: UpsertEntriesOptions = {}
 ): Promise<void> {
+  const recordFirstSeen = options.recordFirstSeen !== false;
+  const firstSeenAt = recordFirstSeen ? new Date() : null;
+
   for (let offset = 0; offset < entries.length; offset += UPSERT_BATCH_SIZE) {
     const batch = entries.slice(offset, offset + UPSERT_BATCH_SIZE);
     const values = batch.map((entry) => ({
@@ -96,6 +119,7 @@ export async function upsertEntries(
       size: entry.size ?? 0,
       type: entry.type,
       modified: entry.modified ?? null,
+      firstSeenAt,
       deleted: 0,
     }));
 
@@ -113,6 +137,7 @@ export async function upsertEntries(
               deleted: 0,
               indexedAt: sql`NOW()`,
               animeId: sql`VALUES(\`anime_id\`)`,
+              // first_seen_at 不在这里更新：只有第一次 INSERT 才记录
             },
           }),
       { label: `file_index.upsert:${batch[0]?.driveId ?? "unknown"}` },

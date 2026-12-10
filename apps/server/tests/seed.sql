@@ -45,12 +45,6 @@ VALUES
   (2, 234567, 2, 'Test Anime B', '测试番剧B', 'Test Anime B Summary', 0, 'TV', '2024-04', 24, 24, '7.8', 500, 'https://example.com/large_b.jpg', 'https://example.com/common_b.jpg', 'https://example.com/medium_b.jpg', 'https://example.com/small_b.jpg', 'https://example.com/grid_b.jpg', 100, 300),
   (3, 345678, 2, 'Test Anime C', '测试番剧C', 'Test Anime C Summary', 0, 'WEB', '2024-07', 13, 13, '9.0', 2000, 'https://example.com/large_c.jpg', 'https://example.com/common_c.jpg', 'https://example.com/medium_c.jpg', 'https://example.com/small_c.jpg', 'https://example.com/grid_c.jpg', 500, 1000);
 
--- 测试上报消息（用于 recent-update 测试）
-REPLACE INTO `upload_message` (`id`, `index`, `animeID`, `bangumiID`, `fileName`, `uploadTime`, `messageSentStatus`, `messageSkiped`)
-VALUES
-  (1, '2026年/1月冬/测试番剧A 123456', 1, 123456, 'ep01.mp4', NOW(), 0, false),
-  (2, '2026年/1月冬/测试番剧B 234567', 2, 234567, '[组] 测试番剧B - 01.mkv', NOW(), 1, false);
-
 REPLACE INTO `bangumi_subject_aliases` (`id`, `subject_id`, `alias`) VALUES
   (1, 1, 'テストA'),
   (2, 1, '测试番剧A'),

@@ -21,6 +21,8 @@ export const fileIndex = mysqlTable(
     type: varchar({ length: 4 }).notNull(),
     deleted: tinyint().notNull().default(0),
     modified: timestamp({ mode: "date" }),
+    /** 该行第一次被写入索引的时间；后续扫盘/恢复/按需刷新都不改它 */
+    firstSeenAt: timestamp("first_seen_at", { mode: "date" }),
     indexedAt: timestamp("indexed_at", { mode: "date" }).notNull().defaultNow(),
   },
   (table) => ({
@@ -28,5 +30,6 @@ export const fileIndex = mysqlTable(
     animeIdIdx: index("idx_anime_id").on(table.animeId),
     driveTypeIdx: index("idx_drive_type").on(table.driveId, table.type),
     deletedIndexedIdx: index("idx_deleted_indexed").on(table.deleted, table.indexedAt),
+    deletedFirstSeenIdx: index("idx_deleted_first_seen").on(table.deleted, table.firstSeenAt),
   }),
 );

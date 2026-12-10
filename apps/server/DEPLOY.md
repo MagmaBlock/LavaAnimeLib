@@ -113,7 +113,7 @@ token
 user
 view_history
 views
-upload_message
+upload_message             # 已停用，仅保留历史数据
 ```
 
 ## 5. 遇到问题？
@@ -135,6 +135,20 @@ pnpm db:generate
 生成后可通过以下方式执行迁移：
 - 重启应用（启动时自动执行迁移）
 - 手动执行：`pnpm db:migrate`
+
+### 6.1 首次上线：给「最近更新」铺底
+
+`file_index.first_seen_at` 只在新行插入时记录；存量行的历史时间用一次性脚本从 `modified` 铺底。迁移本身只加可空列和索引，不改写数据。
+
+```bash
+# 1. 先 dry-run：检查是否有单节点单日大量文件共用一个修改时间的尖峰
+pnpm --filter @lavaanime/server seed:first-seen -- --dry-run
+
+# 2. 确认后执行；若尖峰经人工确认无误，可加 --force
+pnpm --filter @lavaanime/server seed:first-seen -- --apply
+```
+
+脚本应在本地/测试库或经批准的维护窗口执行，不要直接连生产库试跑。铺底后首页「最近更新」会开始显示最近 30 天内修改过的视频文件，之后由现有扫盘和按需刷新维护。旧的 `POST /v2/report/upload-message` 接口已删除；`upload_message` 表仅保留历史数据，不再被读写。
 
 也可以直接推送 schema 到数据库（跳过生成迁移文件）：
 

@@ -71,6 +71,69 @@ describe("upsertEntries", () => {
     expect(rows[0].deleted).toBe(0);
   });
 
+  it("新插入时应记录 firstSeenAt，重复 upsert 不应改写", async () => {
+    await s.upsertEntries([
+      { driveId: DRIVE, path: "/root/first.mkv", name: "first.mkv", size: 100, type: "file" },
+    ]);
+
+    const [first] = await s.findActiveByDrive(DRIVE, "/root");
+    expect(first.firstSeenAt).toBeInstanceOf(Date);
+
+    await db.execute(
+      sql.raw(
+        "UPDATE file_index SET first_seen_at = '2024-01-01 00:00:00' WHERE drive_id = 'test-drive' AND path = '/root/first.mkv'",
+      ),
+    );
+    const [beforeUpdate] = await s.findActiveByDrive(DRIVE, "/root");
+    const expected = beforeUpdate.firstSeenAt!.getTime();
+
+    await s.upsertEntries([
+      { driveId: DRIVE, path: "/root/first.mkv", name: "first.mkv", size: 200, type: "file" },
+    ]);
+
+    const [again] = await s.findActiveByDrive(DRIVE, "/root");
+    expect(again.size).toBe(200);
+    expect(again.firstSeenAt!.getTime()).toBe(expected);
+  });
+
+  it("软删除后恢复不应改写 firstSeenAt", async () => {
+    await s.upsertEntries([
+      { driveId: DRIVE, path: "/root/restore.mkv", name: "restore.mkv", size: 100, type: "file" },
+    ]);
+    await db.execute(
+      sql.raw(
+        "UPDATE file_index SET deleted = 1, first_seen_at = '2024-02-02 00:00:00' WHERE drive_id = 'test-drive' AND path = '/root/restore.mkv'",
+      ),
+    );
+
+    const [beforeRestore] = await db
+      .select()
+      .from(fileIndexTable)
+      .where(eq(fileIndexTable.driveId, DRIVE));
+    const expected = beforeRestore.firstSeenAt!.getTime();
+
+    await s.upsertEntries([
+      { driveId: DRIVE, path: "/root/restore.mkv", name: "restore.mkv", size: 999, type: "file" },
+    ]);
+
+    const [restored] = await s.findActiveByDrive(DRIVE, "/root");
+    expect(restored.deleted).toBe(0);
+    expect(restored.size).toBe(999);
+    expect(restored.firstSeenAt!.getTime()).toBe(expected);
+  });
+
+  it("首次导入模式不应记录 firstSeenAt", async () => {
+    await s.upsertEntries(
+      [
+        { driveId: DRIVE, path: "/root/imported.mkv", name: "imported.mkv", size: 100, type: "file" },
+      ],
+      { recordFirstSeen: false },
+    );
+
+    const [row] = await s.findActiveByDrive(DRIVE, "/root");
+    expect(row.firstSeenAt).toBeNull();
+  });
+
   it("批量 upsert 应正确处理混合新增和更新", async () => {
     await s.upsertEntries([
       { driveId: DRIVE, path: "/root/existing.mkv", name: "existing.mkv", size: 100, type: "file" },

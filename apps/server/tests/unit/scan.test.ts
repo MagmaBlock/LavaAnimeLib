@@ -114,6 +114,36 @@ describe("scanAllDrives", () => {
     expect(health.at).toBeInstanceOf(Date);
   });
 
+  it("首次扫描不记录 first_seen_at，后续扫描发现的新文件才记录", async () => {
+    mockListing({ "/": [file("/old.mkv", "old.mkv")] });
+    await scanAllDrives();
+
+    const firstRows = await fileIndexService.findActiveByDrive("1A", "/");
+    expect(firstRows.find((row) => row.name === "old.mkv")!.firstSeenAt).toBeNull();
+
+    mockListing({
+      "/": [file("/old.mkv", "old.mkv"), file("/new.mkv", "new.mkv")],
+    });
+    await scanAllDrives();
+
+    const secondRows = await fileIndexService.findActiveByDrive("1A", "/");
+    const oldRow = secondRows.find((row) => row.name === "old.mkv")!;
+    const newRow = secondRows.find((row) => row.name === "new.mkv")!;
+    expect(oldRow.firstSeenAt).toBeNull();
+    expect(newRow.firstSeenAt).toBeInstanceOf(Date);
+    const recorded = newRow.firstSeenAt!.getTime();
+
+    // 只重扫、不改文件：first_seen_at 不能被刷新
+    mockListing({
+      "/": [file("/old.mkv", "old.mkv"), file("/new.mkv", "new.mkv")],
+    });
+    await scanAllDrives();
+    const thirdRows = await fileIndexService.findActiveByDrive("1A", "/");
+    expect(
+      thirdRows.find((row) => row.name === "new.mkv")!.firstSeenAt!.getTime(),
+    ).toBe(recorded);
+  });
+
   it("deleted 标记的文件重新出现时应恢复", async () => {
     mockListing({
       "/": [file("/ghost.mkv", "ghost.mkv"), file("/alive.mkv", "alive.mkv")],
