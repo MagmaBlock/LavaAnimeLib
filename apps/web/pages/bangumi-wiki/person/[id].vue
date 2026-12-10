@@ -6,7 +6,7 @@
 
     <main class="mx-auto w-full max-w-5xl px-4 py-6">
       <template v-if="loading">
-        <div class="flex gap-4 rounded-md bg-gray-100 p-4 dark:bg-zinc-900">
+        <div class="surface-card flex gap-4 rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
           <NSkeleton :width="112" :height="112" :circle="true" />
           <div class="flex-1 space-y-3">
             <NSkeleton :width="220" :height="28" />
@@ -20,7 +20,7 @@
       </template>
 
       <template v-else-if="person">
-        <section class="rounded-md bg-gray-100 p-4 dark:bg-zinc-900">
+        <section class="surface-card rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
           <div class="flex flex-col gap-4 sm:flex-row">
             <div class="h-28 w-28 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-700">
               <img
@@ -64,7 +64,7 @@
           </div>
         </section>
 
-        <section class="mt-4 rounded-md bg-gray-100 p-4 dark:bg-zinc-900">
+        <section class="surface-card mt-4 rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
           <div class="mb-3 flex items-center justify-between gap-3">
             <h2 class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-zinc-400">
               <Icon name="material-symbols:record-voice-over-outline-rounded" />

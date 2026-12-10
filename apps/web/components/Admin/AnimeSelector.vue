@@ -7,7 +7,7 @@
         class="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 dark:bg-zinc-800"
       >
         <div
-          class="h-10 w-7 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-zinc-800"
+          class="surface-placeholder h-10 w-7 shrink-0 overflow-hidden rounded dark:bg-zinc-800"
         >
           <UniLazyImage :src="item.poster" :icon-size="14" />
         </div>
@@ -86,7 +86,7 @@
           @click="toggle(item)"
         >
           <div
-            class="h-14 w-10 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-zinc-800"
+            class="surface-placeholder h-14 w-10 shrink-0 overflow-hidden rounded dark:bg-zinc-800"
           >
             <UniLazyImage :src="item.poster" :icon-size="16" />
           </div>

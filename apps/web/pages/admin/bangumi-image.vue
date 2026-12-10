@@ -59,13 +59,13 @@
           <div class="space-y-3 text-sm">
             <div>
               <div class="mb-1 text-xs text-gray-400">Bangumi 原站地址</div>
-              <div class="break-all rounded-lg bg-gray-50 p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
+              <div class="surface-raised break-all rounded-lg p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
                 {{ sampleOriginal }}
               </div>
             </div>
             <div>
               <div class="mb-1 text-xs text-gray-400">保存后前端拿到的地址</div>
-              <div class="break-all rounded-lg bg-gray-50 p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
+              <div class="surface-raised break-all rounded-lg p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
                 {{ sampleResult }}
               </div>
             </div>

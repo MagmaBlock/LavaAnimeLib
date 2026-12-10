@@ -87,6 +87,19 @@ const lightThemeOverrides = {
     color: "#FFFFFF",
     colorActive: "#FFFFFF",
   },
+  // 普通（无类型）标签在浅灰卡面上改成纯白小块，彩色语义标签沿用各 type 自己的底色
+  Tag: {
+    color: "#FFFFFF",
+    colorBordered: "#FFFFFF",
+  },
+  // 分段控件的底槽要比卡片深一档，白色选中块才浮得起来
+  Tabs: {
+    colorSegment: "#ECEEF1",
+  },
+  // 骨架块同理：比卡面深一档，避免和浅灰卡片融平
+  Skeleton: {
+    color: "#E6E8EC",
+  },
   DataTable: {
     tdColor: "#F4F5F7",
     thColor: "#ECEEF1",

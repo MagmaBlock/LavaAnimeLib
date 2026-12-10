@@ -73,7 +73,7 @@
           <img
             v-if="header.pic"
             :src="header.pic"
-            class="w-full h-28 object-cover rounded-lg mb-3 bg-gray-100 dark:bg-zinc-800"
+            class="surface-placeholder mb-3 h-28 w-full rounded-lg object-cover dark:bg-zinc-800"
             @error="($event.target as HTMLImageElement).style.display = 'none'"
           />
 

@@ -167,7 +167,8 @@ function driveBarClass(d: DriveInfo): string[] {
   if (props.preferredDrive?.id === d.id) {
     c.push("bg-blue-600", "text-white");
   } else {
-    c.push("bg-zinc-100", "dark:bg-zinc-800", "hover:bg-zinc-200", "dark:hover:bg-zinc-700");
+    // 卡片内是纯白小块（见 surface.css），未选中的线路条不再和卡片融平
+    c.push("surface-control");
   }
   if (epCount(d) === 0) {
     c.push("opacity-50", "brightness-75");
@@ -183,11 +184,10 @@ function activeEpId(d: DriveInfo): number | null {
 }
 
 function epRadioBg(d: DriveInfo, ep: EndpointInfo): string {
-  if (props.preferredDrive?.id !== d.id) return "";
   const activeId = props.preferredEndpointId ?? props.preferredEndpoint?.id;
-  return activeId === ep.id
-    ? "bg-blue-50 dark:bg-blue-900/20"
-    : "bg-zinc-50 dark:bg-zinc-900";
+  const isActive = props.preferredDrive?.id === d.id && activeId === ep.id;
+  // 选中线路用浅蓝强调，其余线路统一白色小块，保证层级清楚
+  return isActive ? "bg-blue-100 dark:bg-blue-900/20" : "surface-control";
 }
 
 function toggleExpand(d: DriveInfo) {
