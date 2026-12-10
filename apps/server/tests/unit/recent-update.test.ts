@@ -132,6 +132,61 @@ describe("getRecentUpdates（文件索引来源）", () => {
     );
   });
 
+  it("多季绝对集号不被单季总集数过滤，未收录发布组也不当标题", async () => {
+    const now = new Date(Date.now() - 60 * 60 * 1000);
+    const names = [
+      "[ANi] 黑色五葉草 Season 2 - 171 [1080P][Baha][WEB-DL][AAC AVC][CHT].mp4",
+      "[ANi] 黑色五葉草 Season 2 - 180 [1080P][Baha][WEB-DL][AAC AVC][CHT].mp4",
+      "[Dynamis One] Black Clover 2nd Season - 175 (Baha 1920x1080 AVC AAC MP4) [CB0FAB90].mp4",
+      "[Studio GreenTea] Kusuriya no Hitorigoto [52][WebRip][HEVC-10bit 1080p AAC][JPSC].mkv",
+      "【10月】与暗黑召唤师秘密恋爱中 10【完全无修版】.mkv",
+      "[WMSUB][Detective Conan Movie 28][One-eyed Flashback][BDRip][GB][1080P].mp4",
+      "[Sakurato] 测试番剧A 01-12 合集.mkv",
+    ];
+    for (const name of names) await addFile("1A", name, now);
+
+    const result = await getRecentUpdates(0, names.length, false);
+    const byName = new Map(result.map((item) => [item.fileName!, item]));
+
+    const blackClover = byName.get(names[0])!;
+    expect(blackClover.parseResult.episode).toBe("171");
+    expect(blackClover.parseResult.animeTitle).toBe("黑色五葉草 Season 2");
+    expect(blackClover.parseResult.groups.map((group) => group.result)).toEqual([
+      "ANi",
+    ]);
+
+    expect(byName.get(names[1])!.parseResult.episode).toBe("180");
+
+    const dynamisOne = byName.get(names[2])!;
+    expect(dynamisOne.parseResult.episode).toBe("175");
+    expect(dynamisOne.parseResult.animeTitle).toBe("Black Clover 2nd Season");
+    expect(dynamisOne.parseResult.groups.map((group) => group.result)).toEqual([
+      "Dynamis One",
+    ]);
+
+    const greenTea = byName.get(names[3])!;
+    expect(greenTea.parseResult.episode).toBe("52");
+    expect(greenTea.parseResult.animeTitle).toBe("Kusuriya no Hitorigoto");
+    expect(greenTea.parseResult.groups.map((group) => group.result)).toEqual([
+      "Studio GreenTea",
+    ]);
+
+    const seasonMarker = byName.get(names[4])!;
+    expect(seasonMarker.parseResult.episode).toBe("10");
+    expect(seasonMarker.parseResult.animeTitle).toBe("与暗黑召唤师秘密恋爱中");
+    expect(seasonMarker.parseResult.groups).toEqual([]);
+
+    const movie = byName.get(names[5])!;
+    expect(movie.parseResult.episode).toBeUndefined();
+    expect(movie.anime?.title).toBe("测试番剧A");
+
+    expect(byName.get(names[6])!.parseResult.episode).toBeUndefined();
+
+    for (const item of result) {
+      expect(item.anime?.title).toBe("测试番剧A");
+    }
+  });
+
   it("非视频文件被排除", async () => {
     await addFile("1A", "[Sakurato] 测试番剧A - 01.ass", new Date());
 

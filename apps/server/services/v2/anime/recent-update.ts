@@ -1,13 +1,12 @@
-import parseFileName from "anime-file-parser";
-import { and, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull } from "drizzle-orm";
 import { db } from "../../../common/database/connection.js";
 import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { anime } from "../../../common/database/schema/anime.js";
 import { drives } from "../../../common/database/schema/drive.js";
-import { subjects } from "../../../common/database/schema/bangumi-subjects.js";
 import { parseAnime, type RawAnimeRow } from "../parser/anime.js";
 import { normalizeEpisodeNumber } from "../../../common/tools/episode-normalize.js";
 import type { FileParseResult } from "@lavaanime/shared";
+import { parseRecentFileName } from "./recent-update-parse.js";
 
 export interface RecentUpdateRecord {
   id: number;
@@ -43,7 +42,7 @@ const VIDEO_EXTENSIONS = new Set([
 
 /** SP / OVA / NCOP 之类不按本篇集数合并。 */
 const SPECIAL_FILE_PATTERN =
-  /(^|[^a-z0-9])(sp\d*|specials?|ova\d*|oad\d*|ncop\d*|nced\d*|pv\d*|cm\d*)([^a-z0-9]|$)|特典|映像特典|无字幕/i;
+  /(^|[^a-z0-9])(sp\d*|specials?|ova\d*|oad\d*|ncop\d*|nced\d*|pv\d*|cm\d*|batch|complete)([^a-z0-9]|$)|特典|映像特典|无字幕|合集|全集/i;
 
 const YEAR_PATTERN = /^\d{4}(?:年)?$/;
 
@@ -105,20 +104,15 @@ function isSpecialFile(name: string, relativePath: string): boolean {
  * 把文件名解析成前端要的 parseResult。
  * - 集数按 anime.episode_start 归一化到绝对集号；
  * - SP/特典等不填集数，避免和本篇第 1 集错误合并；
- * - 明显超出总集数的数字（例如把 1080p 当成第 1080 集）也按无集号处理。
+ * - 多季作品的文件可能直接使用绝对集号（如第二季出现 171），
+ *   不能拿单季总集数把它们过滤掉。
  */
 function buildParseResult(
   name: string,
   relativePath: string,
-  episodeStart: number | null,
-  totalEpisodes: number | null
+  episodeStart: number | null
 ): FileParseResult | null {
-  let parsed: FileParseResult;
-  try {
-    parsed = parseFileName(name) as FileParseResult;
-  } catch {
-    return null;
-  }
+  const parsed = parseRecentFileName(name);
   if (!parsed || !isVideoFile(name, parsed)) return null;
 
   let episode = parsed.episode ?? undefined;
@@ -127,15 +121,6 @@ function buildParseResult(
     episode = undefined;
   } else if (episode != null) {
     episode = normalizeEpisodeNumber(episode, episodeStart);
-    const numeric = Number(episode);
-    if (
-      Number.isFinite(numeric) &&
-      totalEpisodes != null &&
-      totalEpisodes > 0 &&
-      numeric > totalEpisodes + 12
-    ) {
-      episode = undefined;
-    }
   }
 
   return { ...parsed, episode };
@@ -213,26 +198,6 @@ function groupByEpisode(
   return [...grouped.values()].sort(compareRecords);
 }
 
-async function loadAnimeEpisodeInfo(
-  rows: AnimeRow[]
-): Promise<Map<number, number | null>> {
-  const bgmids = [
-    ...new Set(
-      rows
-        .map((row) => Number.parseInt(row.bgmid ?? "", 10))
-        .filter((id) => Number.isFinite(id) && id > 0)
-    ),
-  ];
-  if (bgmids.length === 0) return new Map();
-
-  const subjectRows = await db
-    .select({ bgmid: subjects.bgmid, eps: subjects.eps })
-    .from(subjects)
-    .where(inArray(subjects.bgmid, bgmids));
-
-  return new Map(subjectRows.map((row) => [row.bgmid, row.eps]));
-}
-
 async function parseAnimeRows(rows: AnimeRow[]): Promise<Map<number, Record<string, unknown>>> {
   if (rows.length === 0) return new Map();
 
@@ -298,7 +263,6 @@ async function buildFileIndexRecords(): Promise<RecentUpdateRecord[]> {
   }
   const uniqueAnime = [...uniqueAnimeByID.values()];
 
-  const episodeInfo = await loadAnimeEpisodeInfo(uniqueAnime);
   const animeByID = new Map(uniqueAnime.map((row) => [row.id, row]));
 
   // 同一份文件在多个节点都有时，只保留最早看到的那次。
@@ -311,13 +275,10 @@ async function buildFileIndexRecords(): Promise<RecentUpdateRecord[]> {
     const animeRow = animeByKey.get(location.index);
     if (!animeRow) continue;
 
-    const totalEpisodes =
-      episodeInfo.get(Number.parseInt(animeRow.bgmid ?? "", 10)) ?? null;
     const parsed = buildParseResult(
       row.name,
       location.relativePath,
-      animeRow.episode_start ?? null,
-      totalEpisodes
+      animeRow.episode_start ?? null
     );
     if (!parsed) continue;
 
