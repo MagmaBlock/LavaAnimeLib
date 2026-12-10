@@ -9,6 +9,11 @@ echo "  LavaAnime Full Test Suite"
 echo "========================================"
 echo ""
 
+echo "[test-full] Running web unit tests..."
+cd "$ROOT_DIR"
+pnpm --filter @lavaanime/web test
+echo ""
+
 bash "$SCRIPT_DIR/test-db-up.sh"
 
 echo ""

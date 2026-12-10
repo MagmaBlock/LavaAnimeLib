@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-2">
+  <div ref="root" class="space-y-2">
     <div v-if="selectedItems.length" class="flex flex-wrap gap-2">
       <div
         v-for="item in selectedItems"
@@ -9,20 +9,7 @@
         <div
           class="h-10 w-7 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-zinc-800"
         >
-          <img
-            v-if="item.poster"
-            :src="item.poster"
-            class="h-full w-full object-cover"
-            alt=""
-          />
-          <div v-else class="grid h-full w-full place-items-center">
-            <Icon
-              icon="fluent:image-24-regular"
-              width="14"
-              height="14"
-              class="text-gray-400"
-            />
-          </div>
+          <UniLazyImage :src="item.poster" :icon-size="14" />
         </div>
         <div class="min-w-0">
           <div class="max-w-[220px] truncate text-sm font-medium">
@@ -101,20 +88,7 @@
           <div
             class="h-14 w-10 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-zinc-800"
           >
-            <img
-              v-if="item.poster"
-              :src="item.poster"
-              class="h-full w-full object-cover"
-              alt=""
-            />
-            <div v-else class="grid h-full w-full place-items-center">
-              <Icon
-                icon="fluent:image-24-regular"
-                width="16"
-                height="16"
-                class="text-gray-400"
-              />
-            </div>
+            <UniLazyImage :src="item.poster" :icon-size="16" />
           </div>
           <div class="min-w-0 flex-1">
             <div class="truncate text-sm font-medium">
@@ -161,6 +135,7 @@
 
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
+import { useTemplateRef } from "vue";
 
 interface AdminAnimeRow {
   id: number;
@@ -197,12 +172,19 @@ const message = useMessage();
 const meta = reactive(new Map<number, SelectedAnime>());
 const loadingIds = reactive(new Set<number>());
 
+// 分组接近可视区域后才读取番剧标题与封面，避免页面打开时所有分组同时发请求。
+const root = useTemplateRef<HTMLElement>("root");
+const activated = useLazyVisible(() => root.value, { rootMargin: "600px 0px", once: true });
+
 const selectedItems = computed(() =>
   props.modelValue.map(
     (id): SelectedAnime =>
       meta.get(id) ?? {
         id,
-        title: loadingIds.has(id) ? "正在读取番剧标题…" : `番剧 #${id}`,
+        title:
+          !activated.value || loadingIds.has(id)
+            ? "正在读取番剧标题…"
+            : `番剧 #${id}`,
         year: "",
         type: "",
         poster: null,
@@ -267,7 +249,13 @@ async function syncSelectedTitles() {
   }
 }
 
-watch(() => props.modelValue.slice(), syncSelectedTitles, { immediate: true });
+watch(
+  [() => props.modelValue.slice(), activated],
+  () => {
+    if (activated.value) syncSelectedTitles();
+  },
+  { immediate: true },
+);
 
 // ---- 选择器 ----
 const pickerOpen = ref(false);

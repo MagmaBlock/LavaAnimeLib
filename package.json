@@ -7,6 +7,7 @@
     "start": "pnpm --filter @lavaanime/server start",
     "test": "pnpm --filter @lavaanime/server test",
     "test:full": "bash scripts/test-full.sh",
+    "test:web": "pnpm --filter @lavaanime/web test",
     "sync": "pnpm --filter @lavaanime/server sync",
     "db:generate": "pnpm --filter @lavaanime/server db:generate",
     "db:push": "pnpm --filter @lavaanime/server db:push",
