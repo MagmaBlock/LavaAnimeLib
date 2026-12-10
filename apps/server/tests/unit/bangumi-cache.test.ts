@@ -105,6 +105,19 @@ describe("refreshBangumiCache", () => {
     expect(mockGetCharacters).toHaveBeenCalledWith(1);
     expect(mockLogger.info).toHaveBeenCalledWith("Bangumi cache refreshed: bgm%d", 1);
   });
+
+  it("同一 bgmID 并发刷新时应只发起一次同步", async () => {
+    mockGetSubjects.mockResolvedValue({ id: 2, name: "Test", images: {} });
+
+    const [first, second] = await Promise.all([
+      refreshBangumiCache(2),
+      refreshBangumiCache(2),
+    ]);
+
+    expect(first).toBe(true);
+    expect(second).toBe(true);
+    expect(mockGetSubjects).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("refreshExpiredBangumiCaches", () => {
