@@ -13,7 +13,7 @@ import { personCareers } from "../../../common/database/schema/bangumi-person-ca
 import { subjectCharacters } from "../../../common/database/schema/bangumi-subject-characters.js";
 import { characterPersons } from "../../../common/database/schema/bangumi-character-persons.js";
 import { subjectCharacterPersons } from "../../../common/database/schema/bangumi-subject-character-actors.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type {
   BangumiSubject,
   BangumiSubjectRelation,
@@ -132,11 +132,26 @@ export async function syncSubject(bgmSubject: BangumiSubject): Promise<number> {
   }
 
   // Tags
+  // 上游可能返回在数据库排序规则（utf8mb4_uca1400_as_ci，大小写/尾随空格不敏感）
+  // 下相等的多个标签，直接多行插入会撞 uk_subject_tag。这里先按名称合并，
+  // 再用存在即更新兜住排序规则层面的等价项。
   await db.delete(subjectTags).where(eq(subjectTags.subject_id, subjectId));
   if (bgmSubject.tags && bgmSubject.tags.length > 0) {
-    await db.insert(subjectTags).values(
-      bgmSubject.tags.map((tag) => ({ subject_id: subjectId, name: tag.name, count: tag.count }))
-    );
+    const tagRows = new Map<string, { subject_id: number; name: string; count: number }>();
+    for (const tag of bgmSubject.tags) {
+      const row = tagRows.get(tag.name);
+      if (row) {
+        row.count = Math.max(row.count, tag.count);
+      } else {
+        tagRows.set(tag.name, { subject_id: subjectId, name: tag.name, count: tag.count });
+      }
+    }
+    await db
+      .insert(subjectTags)
+      .values([...tagRows.values()])
+      .onDuplicateKeyUpdate({
+        set: { count: sql`GREATEST(count, VALUES(count))` },
+      });
   }
 
   // Meta tags
@@ -188,8 +203,22 @@ export async function syncRelations(
   await db.delete(subjectRelations).where(eq(subjectRelations.subject_id, subjectId));
 
   if (relations.length > 0) {
-    await db.insert(subjectRelations).values(
-      relations.map((r, index) => ({
+    const relationRows = new Map<number, {
+      subject_id: number;
+      related_bgmid: number;
+      related_type: number | null;
+      related_name: string | null;
+      related_name_cn: string | null;
+      relation_type: string;
+      image_large: string | null;
+      image_common: string | null;
+      image_medium: string | null;
+      image_small: string | null;
+      image_grid: string | null;
+      sort_order: number;
+    }>();
+    relations.forEach((r, index) => {
+      relationRows.set(r.id, {
         subject_id: subjectId,
         related_bgmid: r.id,
         related_type: r.type ?? null,
@@ -202,8 +231,25 @@ export async function syncRelations(
         image_small: r.images?.small ?? null,
         image_grid: r.images?.grid ?? null,
         sort_order: index,
-      }))
-    );
+      });
+    });
+    await db
+      .insert(subjectRelations)
+      .values([...relationRows.values()])
+      .onDuplicateKeyUpdate({
+        set: {
+          related_type: sql`VALUES(related_type)`,
+          related_name: sql`VALUES(related_name)`,
+          related_name_cn: sql`VALUES(related_name_cn)`,
+          relation_type: sql`VALUES(relation_type)`,
+          image_large: sql`VALUES(image_large)`,
+          image_common: sql`VALUES(image_common)`,
+          image_medium: sql`VALUES(image_medium)`,
+          image_small: sql`VALUES(image_small)`,
+          image_grid: sql`VALUES(image_grid)`,
+          sort_order: sql`VALUES(sort_order)`,
+        },
+      });
   }
 
   log.info("Synced %d relations for bgm%d", relations.length, bgmID);

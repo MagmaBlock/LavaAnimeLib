@@ -73,6 +73,7 @@ export interface BangumiCacheStatus {
 
 const refreshingBgmIDs = new Set<number>();
 const pendingBgmIDs = new Set<number>();
+const inFlightRefreshes = new Map<number, Promise<boolean>>();
 const MAX_CONCURRENT = 5;
 let activeCount = 0;
 let schedulerStarted = false;
@@ -317,18 +318,32 @@ export function queueBangumiCacheRefresh(bgmID: number): boolean {
   return true;
 }
 
-export async function refreshBangumiCache(bgmID: number): Promise<boolean> {
-  if (!Number.isFinite(bgmID) || bgmID <= 0) throw new Error("Invalid Bangumi ID");
+export function refreshBangumiCache(bgmID: number): Promise<boolean> {
+  if (!Number.isFinite(bgmID) || bgmID <= 0) {
+    return Promise.reject(new Error("Invalid Bangumi ID"));
+  }
 
-  const bgmSubject = await getBangumiSubjects(bgmID);
-  const relations = await getBangumiRelations(bgmID);
-  const characters = await getBangumiCharacters(bgmID);
+  // 同一番剧只允许一个同步在跑：调度队列与后台手动刷新可能同时命中同一个 bgmID，
+  // 并发的“先删后插”会互相撞唯一键。
+  const inFlight = inFlightRefreshes.get(bgmID);
+  if (inFlight) return inFlight;
 
-  await syncAll(bgmID, bgmSubject, relations, characters);
+  const refresh = (async () => {
+    const bgmSubject = await getBangumiSubjects(bgmID);
+    const relations = await getBangumiRelations(bgmID);
+    const characters = await getBangumiCharacters(bgmID);
 
-  log.info("Bangumi cache refreshed: bgm%d", bgmID);
+    await syncAll(bgmID, bgmSubject, relations, characters);
 
-  return true;
+    log.info("Bangumi cache refreshed: bgm%d", bgmID);
+
+    return true;
+  })().finally(() => {
+    inFlightRefreshes.delete(bgmID);
+  });
+
+  inFlightRefreshes.set(bgmID, refresh);
+  return refresh;
 }
 
 export async function refreshExpiredBangumiCaches(
