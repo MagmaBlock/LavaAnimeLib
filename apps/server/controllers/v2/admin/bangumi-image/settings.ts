@@ -10,6 +10,7 @@ import {
   getBangumiImageSettings,
   updateBangumiImageSettings,
 } from "../../../../services/v2/bangumi/image-settings.js";
+import { invalidateRecentUpdateCache } from "../../../../services/v2/anime/recent-update.js";
 
 export async function getBangumiImageSettingsController(
   _req: Request,
@@ -30,7 +31,10 @@ export async function updateBangumiImageSettingsController(
   const body = parseBody(updateBangumiImageSettingsBodySchema, req, res);
   if (!body) return;
   try {
-    success(res, await updateBangumiImageSettings(body), "保存成功");
+    const settings = await updateBangumiImageSettings(body);
+    // 首页最近更新缓存里带着海报地址，设置保存后立即失效。
+    invalidateRecentUpdateCache();
+    success(res, settings, "保存成功");
   } catch (error) {
     if (error instanceof ZodError) {
       return badRequest(

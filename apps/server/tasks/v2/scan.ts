@@ -52,6 +52,8 @@ interface ScanContext {
   driver: FileSystemDriver;
   listLimit: LimitFunction;
   writeLimit: LimitFunction;
+  /** 首次全量导入时不记录 first_seen_at，避免整库老文件刷屏 */
+  recordFirstSeen: boolean;
 }
 
 export default async function scanAllDrives(): Promise<ScanReport> {
@@ -79,6 +81,7 @@ export async function scanDrives(
       type: drives.type,
       config: drives.config,
       librarySync: drives.librarySync,
+      lastScanAt: drives.lastScanAt,
     })
     .from(drives)
     .where(and(...conditions));
@@ -105,6 +108,7 @@ async function scanSingleDrive(row: {
   type: string;
   config: unknown;
   librarySync: number;
+  lastScanAt: Date | null;
 }): Promise<ScanDriveResult> {
   let ok = false;
   let rows = 0;
@@ -125,6 +129,10 @@ async function scanSingleDrive(row: {
       type: row.type,
       config: config as unknown as DriveConfig,
     });
+    // 从没成功扫过、索引里也没有任何行 = 首次导入；这次不记录 first_seen_at。
+    const isInitialImport =
+      row.lastScanAt === null &&
+      (await fileIndexService.countByDrive(row.id)) === 0;
     log.info(`[${row.id}] 开始全量扫描...`);
 
     const outcome = await scanDirectory(
@@ -133,6 +141,7 @@ async function scanSingleDrive(row: {
         driver,
         listLimit: pLimit(DIR_CONCURRENCY),
         writeLimit: pLimit(WRITE_CONCURRENCY),
+        recordFirstSeen: !isInitialImport,
       },
       "/",
     );
@@ -215,7 +224,9 @@ async function scanDirectory(
 
   try {
     await context.writeLimit(async () => {
-      await fileIndexService.upsertEntries(upsertEntries);
+      await fileIndexService.upsertEntries(upsertEntries, {
+        recordFirstSeen: context.recordFirstSeen,
+      });
       await fileIndexService.softDeleteStale(
         context.driveId,
         currentPath,

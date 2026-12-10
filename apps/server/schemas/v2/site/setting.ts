@@ -11,6 +11,7 @@ export const siteSettingKeys = [
   "headerData",
   "homeCollections",
   "siteInfo",
+  "recent_update_source",
 ] as const;
 
 // 允许未登录读取的设置项。只放页面渲染必需的公开内容：

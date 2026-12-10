@@ -78,8 +78,8 @@ Interface FileSystemEntry
 | `type` | ENUM('file','dir') | 条目类型 |
 | `deleted` | TINYINT | 软删除标记，0=有效 1=已删除，默认 0 |
 | `modified` | TIMESTAMP | 源文件修改时间 |
-| `sign` | VARCHAR | 下载签名（AList 等需要） |
-| `indexed_at` | TIMESTAMP | 索引时间 |
+| `first_seen_at` | TIMESTAMP NULL | 该行**第一次被写入索引**的时间；后续重扫、软删除恢复、按需刷新都不改它 |
+| `indexed_at` | TIMESTAMP | 最后一次被索引/扫到的时间（每次扫盘都会刷新，不能当“新入库”用） |
 
 **约束**：
 
@@ -88,6 +88,7 @@ UNIQUE (drive_id, path)       // 每个节点下路径唯一（软删除后记�
 INDEX (anime_id)              // 按番剧查询文件
 INDEX (drive_id, type)        // 扫盘分析用
 INDEX (deleted, indexed_at)   // TTL + 过期清理用
+INDEX (deleted, first_seen_at) // 首页「最近更新」按第一次看见时间查询
 ```
 
 **设计原则**：
@@ -116,16 +117,24 @@ existing = SELECT * FROM file_index WHERE drive_id = ? AND path = ?
 
 if existing:
   if existing.deleted == 1:
-    // 文件恢复：复用旧记录，清除软删除标记
+    // 文件恢复：复用旧记录，清除软删除标记；first_seen_at 保持不变
     UPDATE SET deleted = 0, indexed_at = NOW(), size = ?, sign = ?, ...
   else:
-    // 文件仍在：刷新元数据
+    // 文件仍在：刷新元数据；first_seen_at 保持不变
     UPDATE SET indexed_at = NOW(), size = ?, sign = ?, ...
 
 else:
-  // 新文件
-  INSERT (deleted = 0)
+  // 新文件：只有这一支写 first_seen_at
+  INSERT (deleted = 0, first_seen_at = NOW())
 ```
+
+**first_seen_at 的写入边界**：
+
+- 只有 `INSERT` 新行时写入；`ON DUPLICATE KEY UPDATE` 不包含该列。
+- 文件被软删除后复用旧行恢复时，不写入。
+- 用户打开番剧页面触发的按需刷新（`file-aggregate` 的 `upsertEntries`）与扫盘走同一条写入逻辑，新行同样记录。
+- 节点第一次全量导入（`drives.last_scan_at` 为空且该节点索引为空）时，插入行的 `first_seen_at` 留空，避免把整库老文件当成“最近更新”；之后新出现的文件仍会记录。
+- 存量数据的历史时间由一次性铺底脚本写入，见 3.1.1。
 
 **扫盘结束后的过期标记**：
 
@@ -340,7 +349,7 @@ GET /v2/anime/file?id=1&drive=tky1&endpoint=1
 │         if existing.deleted == 1:                           │
 │           UPDATE SET deleted=0, ... // 文件恢复，复用记录      │
 │         else:                                               │
-│           UPDATE SET indexed_at=NOW(), ... // 刷新元数据      │
+│           UPDATE SET indexed_at=NOW(), ... // first_seen_at 不变 │
 │       else:                                                 │
 │         INSERT (deleted=0, ...)     // 新文件               │
 │       if entry.type == 'dir':                               │
@@ -356,6 +365,48 @@ GET /v2/anime/file?id=1&drive=tky1&endpoint=1
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+### 3.1.1 首页「最近更新」的数据来源
+
+首页「最近更新」已经改为**以 `file_index` 为准**，不再读取 `upload_message`：
+
+- 只取 `enabled=1 AND library_sync=1` 的节点；
+- 只取最近 30 天内 `first_seen_at` 非空、`deleted=0`、`type='file'` 的行；
+- 从文件路径前三段解析 `/年/分类/番剧名`，按 `year/type/name` 精确匹配 `anime`（不使用 `file_index.anime_id`）；
+- 用 `anime-file-parser` 解析文件名，过滤非视频；SP/特典等无集号文件照常显示但不填集数；
+- 跨节点按「番剧目录 + 相对路径」去重，取最早时间；
+- 同一集多个字幕组/版本在 `ignoreDuplicate=true` 时合并并合并字幕组，`false` 时分开；
+- 同一批入库按集号升序，保证刷新顺序稳定；
+- 匹配不到 `anime`、非视频、非库节点的文件不显示；
+- 查询与解析结果在进程内缓存 60 秒；管理端保存 `recent_update_source` 或 Bangumi 封面镜像设置时立即失效。
+
+**切换开关**：`settings` 表的 `recent_update_source`，值为 `file_index`（默认）或 `upload_message`。管理员可通过 `GET /v2/admin/site-setting/get?key=recent_update_source` 读取、`POST /v2/site/setting/set` 写入。切回 `upload_message` 时恢复旧读法，不需要回滚代码。
+
+**旧上报接口**：`POST /v2/report/upload-message` 继续接受请求、返回格式不变，但首页不再读取；保留该表和接口用于回退与交叉核对。
+
+**存量铺底**：迁移只加可空列和索引，不重写数据。上线后在维护窗口执行一次性脚本：
+
+```bash
+# 1. 先 dry-run，检查 modified 的按天分布是否有批量改时间的尖峰
+pnpm --filter @lavaanime/server seed:first-seen -- --dry-run
+
+# 2. 确认后执行（如出现尖峰但人工确认无误，可加 --force）
+pnpm --filter @lavaanime/server seed:first-seen -- --apply
+```
+
+脚本内置的尖峰检查：
+
+```sql
+SELECT drive_id, DATE(modified) AS day, COUNT(*) AS c
+FROM file_index
+WHERE deleted = 0 AND type = 'file' AND modified IS NOT NULL
+GROUP BY drive_id, DATE(modified)
+HAVING c >= 200
+ORDER BY c DESC
+LIMIT 20;
+```
+
+铺底规则：`first_seen_at = modified`，只处理 `first_seen_at IS NULL`、未删除、`type='file'`、`modified` 在 2000 年至今的行。脚本只应在本地/测试库或经批准的维护窗口执行，不要直接连生产库运行。
 
 ### 3.2 用户请求文件列表（兼容现有 anime 表）
 

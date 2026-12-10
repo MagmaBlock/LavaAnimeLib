@@ -15,7 +15,8 @@
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seed:first-seen": "tsx ./tasks/v2/seed-first-seen.ts"
   },
   "repository": {
     "type": "git",

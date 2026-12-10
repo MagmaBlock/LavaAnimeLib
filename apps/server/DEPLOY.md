@@ -136,6 +136,22 @@ pnpm db:generate
 - 重启应用（启动时自动执行迁移）
 - 手动执行：`pnpm db:migrate`
 
+### 6.1 首次上线：给「最近更新」铺底
+
+`file_index.first_seen_at` 只在新行插入时记录；存量行的历史时间用一次性脚本从 `modified` 铺底。迁移本身只加可空列和索引，不改写数据。
+
+```bash
+# 1. 先 dry-run：检查是否有单节点单日大量文件共用一个修改时间的尖峰
+pnpm --filter @lavaanime/server seed:first-seen -- --dry-run
+
+# 2. 确认后执行；若尖峰经人工确认无误，可加 --force
+pnpm --filter @lavaanime/server seed:first-seen -- --apply
+```
+
+脚本应在本地/测试库或经批准的维护窗口执行，不要直接连生产库试跑。铺底后首页「最近更新」会开始显示最近 30 天内修改过的视频文件，之后由现有扫盘和按需刷新维护。
+
+首页数据源开关在 `settings` 表，key 为 `recent_update_source`：`file_index`（默认）或 `upload_message`（旧上报表）。管理员可用 `POST /v2/site/setting/set` 切换，无需回滚代码。
+
 也可以直接推送 schema 到数据库（跳过生成迁移文件）：
 
 ```bash
