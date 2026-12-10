@@ -1,6 +1,10 @@
 import type { Request, Response } from "express";
 import { parseQuery, parseBody } from "../../../common/tools/parse-request.js";
-import { getSiteSettingQuerySchema, setSiteSettingBodySchema } from "../../../schemas/v2/site/setting.js";
+import {
+  getSiteSettingQuerySchema,
+  isPublicSiteSetting,
+  setSiteSettingBodySchema,
+} from "../../../schemas/v2/site/setting.js";
 import { getSiteSetting as getSiteSettingService, setSiteSetting as setSiteSettingService } from "../../../services/v2/site/setting.js";
 import success from "../../../common/response/success.js";
 import notFound from "../../../common/response/not-found.js";
@@ -11,6 +15,11 @@ export async function getSiteSetting(req: Request, res: Response): Promise<void>
   const query = parseQuery(getSiteSettingQuerySchema, req, res);
   if (!query) return;
   const { key } = query;
+
+  // 非公开设置项统一按不存在处理，避免向未登录访客暴露密钥或内部配置。
+  if (!isPublicSiteSetting(key)) {
+    return notFound(res);
+  }
 
   try {
     const result = await getSiteSettingService(key);
