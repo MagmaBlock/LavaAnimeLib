@@ -1,0 +1,34 @@
+/*
+ * 方案 B：页面保持纯白，卡片用无边框浅灰底区分层级。
+ * 白色弹窗里的无边框输入框需要一层柔和灰底；弹窗内浅灰子块和
+ * NCard 卡面里的输入框仍保持纯白，避免和宿主底色融在一起。
+ */
+html:not(.dark) .n-modal .n-input:not(.n-input--disabled),
+html:not(.dark) .n-modal .n-base-selection {
+  background-color: #f4f5f7;
+}
+
+html:not(.dark) .n-modal .n-card .n-input:not(.n-input--disabled),
+html:not(.dark) .n-modal .n-card .n-base-selection,
+html:not(.dark) .n-modal .surface-inset .n-input:not(.n-input--disabled),
+html:not(.dark) .n-modal .surface-inset .n-base-selection {
+  background-color: #ffffff;
+}
+
+html:not(.dark) .n-dialog .n-input:not(.n-input--disabled),
+html:not(.dark) .n-dialog .n-base-selection {
+  background-color: #f4f5f7;
+}
+
+/* 弹层里的 NCard 也会使用弹层自己的卡片主题，统一回浅灰卡面。 */
+html:not(.dark) .n-drawer .n-card,
+html:not(.dark) .n-modal .n-card {
+  background-color: #f4f5f7;
+}
+
+html:not(.dark) .n-drawer .n-card .n-card-header,
+html:not(.dark) .n-modal .n-card .n-card-header,
+html:not(.dark) .n-drawer .n-card .n-card__action,
+html:not(.dark) .n-modal .n-card .n-card__action {
+  background-color: #f4f5f7;
+}

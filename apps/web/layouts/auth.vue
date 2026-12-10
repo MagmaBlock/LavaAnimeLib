@@ -6,8 +6,8 @@
       <div class="h-full grid place-items-center my-16 px-6">
         <div class="max-w-md flex flex-col gap-4">
           <!-- 中间的框 -->
-          <NuxtPage class="shadow-lg" />
-          <NCard title="本站目前仅登录可用且为邀请制" class="shadow-lg">
+          <NuxtPage />
+          <NCard title="本站目前仅登录可用且为邀请制">
             本站为个人开发，且并非盈利性质，在 2021
             年创立之初仅计划面向个人和朋友间使用。为避免公开访问造成的资源盗链和不可控，目前采用白名单制，注册需要邀请码。
             <br /><br />

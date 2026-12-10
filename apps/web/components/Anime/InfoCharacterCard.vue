@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-w-0 gap-3 rounded-md bg-white/70 p-3 ring-1 ring-gray-100 transition-colors hover:bg-white dark:bg-zinc-950/40 dark:ring-zinc-800 dark:hover:bg-zinc-900">
+  <div class="flex min-w-0 gap-3 rounded-md bg-white/70 p-3 transition-colors hover:bg-white dark:bg-zinc-950/40 dark:hover:bg-zinc-900">
     <NuxtLink
       :to="`/bangumi-wiki/character/${char.id}`"
       class="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-gray-200 dark:bg-zinc-700"

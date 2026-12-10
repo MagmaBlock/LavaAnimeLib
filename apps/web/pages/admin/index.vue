@@ -94,37 +94,37 @@
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
       <NCard title="快捷操作" :bordered="false" class="!rounded-xl">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <NButton @click="router.push({ name: 'admin-header' })" class="!justify-start" size="large">
+          <NButton secondary @click="router.push({ name: 'admin-header' })" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:image-24-regular" width="18" height="18" />
             </template>
             管理主页头图
           </NButton>
-          <NButton @click="router.push({ name: 'admin-index-activity' })" class="!justify-start" size="large">
+          <NButton secondary @click="router.push({ name: 'admin-index-activity' })" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:megaphone-loud-24-regular" width="18" height="18" />
             </template>
             管理索引页活动
           </NButton>
-          <NButton @click="router.push({ name: 'admin-invite' })" class="!justify-start" size="large">
+          <NButton secondary @click="router.push({ name: 'admin-invite' })" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:key-24-regular" width="18" height="18" />
             </template>
             管理邀请码
           </NButton>
-          <NButton @click="router.push({ name: 'admin-drive' })" class="!justify-start" size="large">
+          <NButton secondary @click="router.push({ name: 'admin-drive' })" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:server-24-regular" width="18" height="18" />
             </template>
             管理存储节点
           </NButton>
-          <NButton @click="router.push({ name: 'admin-file-index' })" class="!justify-start" size="large">
+          <NButton secondary @click="router.push({ name: 'admin-file-index' })" class="!justify-start" size="large">
             <template #icon>
-              <Icon icon="fluent:search-folder-24-regular" width="18" height="18" />
+              <Icon icon="fluent:folder-search-24-regular" width="18" height="18" />
             </template>
             管理文件索引
           </NButton>
-          <NButton @click="router.push({ name: 'index' })" tag="a" target="_blank" class="!justify-start" size="large">
+          <NButton secondary @click="router.push({ name: 'index' })" tag="a" target="_blank" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:open-24-regular" width="18" height="18" />
             </template>

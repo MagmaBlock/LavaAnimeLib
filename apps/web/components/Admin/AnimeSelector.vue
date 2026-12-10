@@ -4,7 +4,7 @@
       <div
         v-for="item in selectedItems"
         :key="item.id"
-        class="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+        class="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 dark:bg-zinc-800"
       >
         <div
           class="h-10 w-7 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-zinc-800"
@@ -35,7 +35,7 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <NButton size="small" dashed :disabled="disabled" @click="openPicker">
+      <NButton size="small" secondary :disabled="disabled" @click="openPicker">
         <template #icon>
           <Icon icon="fluent:add-24-regular" width="16" height="16" />
         </template>
@@ -77,11 +77,11 @@
           v-for="item in results"
           :key="item.id"
           type="button"
-          class="flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition"
+          class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition"
           :class="
             isSelected(item.id)
-              ? 'border-blue-500 bg-blue-50 dark:border-blue-500 dark:bg-blue-950/30'
-              : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50 dark:border-zinc-700 dark:hover:border-blue-700 dark:hover:bg-zinc-800'
+              ? 'bg-blue-50 dark:bg-blue-950/30'
+              : 'bg-white/70 hover:bg-white dark:bg-zinc-800/60 dark:hover:bg-zinc-800'
           "
           @click="toggle(item)"
         >

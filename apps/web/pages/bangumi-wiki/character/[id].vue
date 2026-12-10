@@ -6,7 +6,7 @@
 
     <main class="mx-auto w-full max-w-5xl px-4 py-6">
       <template v-if="loading">
-        <div class="flex gap-4 rounded-md bg-zinc-50 p-4 dark:bg-zinc-900">
+        <div class="flex gap-4 rounded-md bg-gray-100 p-4 dark:bg-zinc-900">
           <NSkeleton :width="112" :height="112" />
           <div class="flex-1 space-y-3">
             <NSkeleton :width="240" :height="28" />
@@ -20,7 +20,7 @@
       </template>
 
       <template v-else-if="character">
-        <section class="rounded-md bg-zinc-50 p-4 dark:bg-zinc-900">
+        <section class="rounded-md bg-gray-100 p-4 dark:bg-zinc-900">
           <div class="flex flex-col gap-4 sm:flex-row">
             <div class="shrink-0">
               <img
@@ -65,7 +65,7 @@
           </div>
         </section>
 
-        <section class="mt-4 rounded-md bg-zinc-50 p-4 dark:bg-zinc-900">
+        <section class="mt-4 rounded-md bg-gray-100 p-4 dark:bg-zinc-900">
           <div class="mb-3 flex items-center justify-between gap-3">
             <h2 class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-zinc-400">
               <Icon name="material-symbols:movie-outline-rounded" />
@@ -78,7 +78,7 @@
             <article
               v-for="sub in character.subjects"
               :key="`${sub.bgmid}-${sub.relation}`"
-              class="flex min-w-0 gap-3 rounded-md bg-white/70 p-3 ring-1 ring-gray-100 dark:bg-zinc-950/40 dark:ring-zinc-800"
+              class="flex min-w-0 gap-3 rounded-md bg-white/70 p-3 dark:bg-zinc-950/40"
             >
               <Component
                 :is="sub.anime_id ? NuxtLink : 'a'"

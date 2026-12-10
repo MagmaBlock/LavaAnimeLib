@@ -50,7 +50,7 @@
                 <div
                   v-for="item in statItems"
                   :key="item.key"
-                  class="rounded-md bg-white/70 px-3 py-2 ring-1 ring-gray-100 dark:bg-zinc-950/40 dark:ring-zinc-800"
+                  class="rounded-md bg-white/70 px-3 py-2 dark:bg-zinc-950/40"
                 >
                   <div class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-zinc-500">
                     <Icon :name="item.icon" :class="item.iconClass" />

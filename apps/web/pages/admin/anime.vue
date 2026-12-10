@@ -67,7 +67,7 @@
     >
       <div class="space-y-4">
         <!-- 自动规则 -->
-        <section class="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+        <section class="surface-inset rounded-lg bg-gray-200/60 p-3 dark:bg-zinc-800">
           <div class="flex items-center justify-between mb-2">
             <div>
               <div class="text-sm font-medium text-gray-800 dark:text-gray-200">自动规则</div>
@@ -113,7 +113,7 @@
         </section>
 
         <!-- 扫描 -->
-        <section class="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+        <section class="surface-inset rounded-lg bg-gray-200/60 p-3 dark:bg-zinc-800">
           <div class="flex flex-wrap items-end gap-3">
             <div class="flex-1 min-w-[240px] space-y-1.5">
               <div class="text-sm font-medium text-gray-800 dark:text-gray-200">扫描节点</div>

@@ -32,7 +32,7 @@ useHead({
 });
 
 // NaiveUI 主题自定义
-const themeOverrides = {
+const baseThemeOverrides = {
   common: {
     primaryColor: "#2080F0FF",
     primaryColorHover: "#4098FCFF",
@@ -40,6 +40,61 @@ const themeOverrides = {
     primaryColorSuppl: "#4098FCFF",
     borderRadius: "6px",
     borderRadiusSmall: "4px",
+  },
+};
+
+// 浅色模式：纯白页面 + 无边框嵌入式浅灰卡片
+const lightThemeOverrides = {
+  Card: {
+    color: "#F4F5F7",
+    colorEmbedded: "#F4F5F7",
+    actionColor: "#F4F5F7",
+    borderColor: "transparent",
+    boxShadow: "none",
+  },
+  Layout: {
+    siderColor: "#F4F5F7",
+  },
+  Button: {
+    border: "1px solid transparent",
+    borderHover: "1px solid transparent",
+    borderPressed: "1px solid transparent",
+    borderFocus: "1px solid transparent",
+    borderDisabled: "1px solid transparent",
+    color: "rgba(46, 51, 56, 0.06)",
+    colorHover: "rgba(46, 51, 56, 0.1)",
+    colorPressed: "rgba(46, 51, 56, 0.14)",
+    colorFocus: "rgba(46, 51, 56, 0.1)",
+    colorSecondary: "rgba(46, 51, 56, 0.06)",
+    colorSecondaryHover: "rgba(46, 51, 56, 0.1)",
+    colorSecondaryPressed: "rgba(46, 51, 56, 0.14)",
+  },
+  Input: {
+    border: "1px solid transparent",
+    borderHover: "1px solid transparent",
+    borderFocus: "1px solid #2080F0FF",
+    borderDisabled: "1px solid transparent",
+    color: "#FFFFFF",
+    colorFocus: "#FFFFFF",
+    groupLabelBorder: "1px solid transparent",
+    groupLabelColor: "#ECEEF1",
+  },
+  InternalSelection: {
+    border: "1px solid transparent",
+    borderHover: "1px solid transparent",
+    borderActive: "1px solid transparent",
+    borderFocus: "1px solid #2080F0FF",
+    color: "#FFFFFF",
+    colorActive: "#FFFFFF",
+  },
+  DataTable: {
+    tdColor: "#F4F5F7",
+    thColor: "#ECEEF1",
+    tdColorHover: "#ECEEF1",
+    tdColorStriped: "#EEF0F3",
+    borderColor: "#E5E7EB",
+    thColorHover: "#E6E8EC",
+    thColorSorting: "#E6E8EC",
   },
 };
 
@@ -55,9 +110,9 @@ const darkThemeOverrides = {
  */
 const overrides = computed(() => {
   if (settings.darkMode.enable) {
-    return mergeThemes(darkThemeOverrides, themeOverrides);
+    return mergeThemes(baseThemeOverrides, darkThemeOverrides);
   } else {
-    return themeOverrides;
+    return mergeThemes(baseThemeOverrides, lightThemeOverrides);
   }
 });
 
