@@ -124,7 +124,9 @@ async function parseSingleAnimeData(
       ? transformBangumiImageUrl(structured.images.large, imageConfig, {
           appendSuffix: true,
         }) ?? undefined
-      : rawData.poster || undefined;
+      : transformBangumiImageUrl(rawData.poster, imageConfig, {
+          appendSuffix: true,
+        }) || undefined;
 
     const images = {
       large: transformBangumiImageUrl(structured.images?.large, imageConfig) || undefined,
