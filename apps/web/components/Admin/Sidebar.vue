@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col h-full">
-    <div class="py-5 px-5 flex items-center gap-3">
+    <div class="py-5 pl-5 pr-3 flex items-center gap-3">
       <NuxtLink to="/" class="shrink-0">
         <img
           src="/icon.svg"
@@ -8,7 +8,7 @@
           class="w-9 h-9 rounded-lg active:brightness-90 active:scale-95 transition"
         />
       </NuxtLink>
-      <div>
+      <div class="flex-1 min-w-0">
         <div class="text-base font-semibold text-gray-800 dark:text-gray-200 leading-tight">
           管理员后台
         </div>
@@ -16,16 +16,29 @@
           LavaAnime Admin
         </div>
       </div>
+      <NButton
+        quaternary
+        circle
+        class="shrink-0 lg:hidden"
+        aria-label="关闭菜单"
+        @click="emit('close')"
+      >
+        <template #icon>
+          <Icon icon="fluent:dismiss-24-regular" />
+        </template>
+      </NButton>
     </div>
     <NDivider class="!my-0" />
-    <NMenu
-      :value="activeKey"
-      :expanded-keys="expandedKeys"
-      :options="menuOptions"
-      @update:value="handleMenuClick"
-      @update:expanded-keys="handleExpandedKeys"
-      class="flex-1"
-    />
+    <div class="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-4">
+      <NMenu
+        :value="activeKey"
+        :expanded-keys="expandedKeys"
+        :options="menuOptions"
+        @update:value="handleMenuClick"
+        @update:expanded-keys="handleExpandedKeys"
+        class="w-full"
+      />
+    </div>
   </div>
 </template>
 
@@ -35,7 +48,7 @@ import { h } from "vue";
 
 const route = useRoute();
 const router = useRouter();
-const emit = defineEmits<{ navigate: [] }>();
+const emit = defineEmits<{ navigate: []; close: [] }>();
 
 function renderIcon(icon: string) {
   return () => h(Icon, { icon });
