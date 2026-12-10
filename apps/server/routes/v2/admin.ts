@@ -43,10 +43,12 @@ import {
   adminAnimeLibraryScan,
   adminAnimeLibraryScanStatus,
 } from "../../controllers/v2/admin/anime/library-scan.js";
+import { getAdminSiteSetting } from "../../controllers/v2/admin/site-setting/get.js";
 import { requireAdmin } from "../../middleware/auth/require-auth.js";
 
 const router = Router();
 
+router.get("/site-setting/get", requireAdmin, getAdminSiteSetting);
 router.get("/stats", requireAdmin, getAdminStats);
 router.get("/invite/all-valid-codes", requireAdmin, getAllValidCodes);
 router.post("/invite/delete-codes", requireAdmin, deleteCodes);
