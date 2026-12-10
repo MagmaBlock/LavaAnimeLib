@@ -1,0 +1,27 @@
+import type { Request, Response } from "express";
+import type { User } from "../../../../types/models.js";
+import { parseBody } from "../../../../common/tools/parse-request.js";
+import { verifyOldEmailBodySchema } from "../../../../schemas/v2/user/email.js";
+import success from "../../../../common/response/success.js";
+import { respondEmailAuthError } from "./respond-error.js";
+import { verifyOldEmailForChange } from "../../../../services/v2/user/email-auth.js";
+
+export async function verifyOldEmailController(
+  req: Request,
+  res: Response
+): Promise<void> {
+  const body = parseBody(verifyOldEmailBodySchema, req, res);
+  if (!body) return;
+
+  try {
+    const result = await verifyOldEmailForChange({
+      user: req.user as User,
+      targetEmail: body.targetEmail,
+      code: body.code,
+      requestIp: req.ip,
+    });
+    success(res, result, "当前邮箱验证通过，验证码已发送到新邮箱");
+  } catch (error) {
+    respondEmailAuthError(res, error);
+  }
+}

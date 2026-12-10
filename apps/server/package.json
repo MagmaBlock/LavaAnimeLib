@@ -16,7 +16,8 @@
     "db:migrate": "drizzle-kit migrate",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed:first-seen": "tsx ./tasks/v2/seed-first-seen.ts"
+    "seed:first-seen": "tsx ./tasks/v2/seed-first-seen.ts",
+    "check:duplicate-emails": "tsx ./tasks/v2/check-duplicate-emails.ts"
   },
   "repository": {
     "type": "git",
@@ -34,6 +35,7 @@
     "express": "^4.17.3",
     "lodash": "^4.17.21",
     "mysql2": "^3.16.0",
+    "nodemailer": "^10.6.6",
     "p-limit": "^7.3.0",
     "pino": "^10.3.1",
     "rotating-file-stream": "^3.2.9",

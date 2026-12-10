@@ -5,12 +5,14 @@ import config from "./common/env.js";
 import { log } from "./common/tools/logger.js";
 import { startBangumiCacheScheduler } from "./services/v2/bangumi/cache.js";
 import { bootstrapFirstAdmin } from "./tasks/v2/bootstrap.js";
+import { startEmailCodeCleanupScheduler } from "./services/v2/user/email-code.js";
 
 process.on("unhandledRejection", (reason) => {
   log.error(reason, "Unhandled rejection");
 });
 
 await bootstrapFirstAdmin();
+startEmailCodeCleanupScheduler();
 
 const server = app.listen(config.server.port, () => {
   const address = server.address() as AddressInfo;

@@ -43,6 +43,40 @@ export async function checkEmailExists(email: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** 一个邮箱理论上只对应一个账号；历史上可能重复，所以返回数组由调用方判断。 */
+export async function findUsersByEmail(email: string): Promise<User[]> {
+  const rows = await db.select().from(user).where(eq(user.email, email));
+  return rows.map(dbUserParser);
+}
+
+/**
+ * 标记邮箱验证状态。必须清 cache.user，否则 req.user 会拿着旧值最多 5 分钟。
+ */
+export async function setEmailVerified(
+  userID: number,
+  verified: boolean
+): Promise<void> {
+  await db
+    .update(user)
+    .set({
+      email_verified: verified ? 1 : 0,
+      email_verified_at: verified ? new Date() : null,
+    })
+    .where(eq(user.id, userID));
+  delete cache.user[userID];
+}
+
+/**
+ * 换绑邮箱。调用方负责在此之前做重名检查（应用层保证唯一）。
+ */
+export async function updateUserEmail(
+  userID: number,
+  email: string
+): Promise<void> {
+  await db.update(user).set({ email }).where(eq(user.id, userID));
+  delete cache.user[userID];
+}
+
 export async function checkNameExists(name: string): Promise<boolean> {
   const rows = await db
     .select()

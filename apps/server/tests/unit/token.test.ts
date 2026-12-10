@@ -11,7 +11,8 @@ describe("createToken", () => {
   it("应返回非空字母数字字符串", () => {
     const token = createToken();
     expect(token).toBeTruthy();
-    expect(token).toMatch(/^[a-zA-Z0-9]+$/);
+    // base64url：字母数字与 - _
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 
   it("每次调用应返回不同的 token", () => {

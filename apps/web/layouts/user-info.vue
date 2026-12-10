@@ -46,6 +46,10 @@ const options: MenuOption[] = [
     key: "/user/info/name",
   },
   {
+    label: "邮箱管理",
+    key: "/user/info/email",
+  },
+  {
     label: "修改密码",
     key: "/user/info/password",
   },

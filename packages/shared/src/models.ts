@@ -28,6 +28,9 @@ export interface UserSettings {
 export interface UserInfo {
   id: number;
   email: string;
+  /** 0 未验证 / 1 已验证；老用户默认 0，不影响任何原有功能 */
+  email_verified: number;
+  email_verified_at: string | null;
   name: string;
   create_time: string | null;
   data: UserData | null;
@@ -39,6 +42,8 @@ export interface UserRow {
   email: string;
   name: string;
   password: string;
+  email_verified: number;
+  email_verified_at: Date | null;
   create_time: Date | null;
   data: string | null;
   settings: string | null;

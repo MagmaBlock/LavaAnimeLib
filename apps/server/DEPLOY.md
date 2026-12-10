@@ -2,7 +2,7 @@
 
 ## 1. 环境要求
 
-- Node.js >= 18
+- Node.js >= 20（`nodemailer` 10 要求 Node 20+）
 - pnpm
 - MariaDB >= 10.10.1（需要支持 `utf8mb4_uca1400_as_ci` collation）
 
@@ -164,7 +164,47 @@ pnpm db:push
 pnpm sync
 ```
 
-## 8. Docker Compose 开发调试
+## 8. 邮件服务（SMTP）
+
+邮箱验证码登录、找回密码、邮箱验证与换绑都依赖 SMTP。配置在后台「站点设置 → 邮件服务」中完成，保存后立即生效，不需要改 `.env` 或重启服务。
+
+常用参数：
+
+| 服务商 | 主机 | 端口 | 加密方式 |
+| --- | --- | --- | --- |
+| 阿里云邮件推送 | `smtpdm.aliyun.com` | `465` | SSL / TLS |
+| 腾讯企业邮 | `smtp.exmail.qq.com` | `465` | SSL / TLS |
+| 自建 Postfix（STARTTLS） | 你的域名 | `587` | STARTTLS |
+
+填写步骤：
+
+1. 用管理员账号登录，进入「邮件服务」。
+2. 填 SMTP 主机、端口、加密方式、用户名（通常是完整发信地址）与密码（部分服务商叫「授权码」）。
+3. 填发件人地址与发件人名称，回复地址可留空。
+4. 点「发送测试邮件」，确认收件箱能收到，再打开「启用邮件服务」并保存。
+5. 回到登录页，确认出现「邮箱验证码」页签与「忘记密码？」入口。
+
+注意事项：
+
+- 阿里云等云厂商要求发信域名完成 SPF / DKIM 配置，否则测试邮件可能进垃圾箱。
+- 密码只保存在服务端 `settings.mail_smtp`，任何接口都不会回传明文；设置页留空表示不修改，点「清除」并保存才会清空。
+- 本地联调可以用 [Mailpit](https://github.com/axllent/mailpit) 捕获邮件，不必使用真实邮箱：
+
+  ```bash
+  docker run -d --rm --name lava-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+  ```
+
+  后台填 `127.0.0.1` / `1025` / 不加密，用户名密码留空，发件人填 `no-reply@local.test`；打开 `http://localhost:8025` 查看收到的验证码邮件。
+
+- 迁移只给 `user.email` 加了普通索引，唯一性由注册与换绑接口在应用层保证。上线后可以先跑一次只读盘点，确认没有重复邮箱：
+
+  ```bash
+  pnpm --filter @lavaanime/server check:duplicate-emails
+  ```
+
+  确认无重复后，再单独发一个迁移补 `UNIQUE INDEX uk_user_email`。
+
+## 9. Docker Compose 开发调试
 
 开发调试可以用 Docker Compose 只启动 MariaDB，并在宿主机裸机运行 Node.js 服务：
 
