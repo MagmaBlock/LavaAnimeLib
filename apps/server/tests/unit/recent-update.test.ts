@@ -46,6 +46,21 @@ async function addLibraryDrive(id: string): Promise<void> {
   });
 }
 
+async function addAnime(
+  indexName: string,
+  episodeStart: number | null,
+): Promise<void> {
+  const [year, type, name] = indexName.split("/");
+  await db.insert(anime).values({
+    year,
+    type,
+    name,
+    title: name,
+    bgmid: null,
+    episode_start: episodeStart,
+  });
+}
+
 async function reset(): Promise<void> {
   invalidateRecentUpdateCache();
   await db.execute(sql.raw("DELETE FROM file_index"));
@@ -188,56 +203,64 @@ describe("getRecentUpdates（文件索引来源）", () => {
     }
   });
 
-  it("双编号文件名取绝对集号，结果为纯数字", async () => {
-    const now = new Date(Date.now() - 60 * 60 * 1000);
-    await addFile(
-      "1A",
-      "[Kusuriya no Hitorigoto S3][05_53][1080p][AVC AAC][CHT].mkv",
-      now,
-    );
-    await addFile(
-      "1A",
-      "[Kusuriya no Hitorigoto S3][07_55][1080p][AVC AAC][CHT].mkv",
-      new Date(now.getTime() - 1000),
-    );
+  it("双编号按 episode_start 判断 A/B 编号方式，并标记未知编号", async () => {
+    const knownIndex = "2026年/1月冬/双编号测试番 900001";
+    const noStartIndex = "2026年/1月冬/无起始集测试番 900002";
+    await addAnime(knownIndex, 49);
+    await addAnime(noStartIndex, null);
 
-    const result = await getRecentUpdates(0, 10, false);
-
-    expect(result.map((item) => item.parseResult.episode).sort()).toEqual([
-      "53",
-      "55",
-    ]);
-    for (const item of result) {
-      expect(item.parseResult.episode).toMatch(/^\d+$/);
-    }
-  });
-
-  it("双编号与 episode_start 对不上时仍以文件里的绝对集号为准", async () => {
-    const index = "2026年/1月冬/双编号测试番 900001";
-    await db.insert(anime).values({
-      year: "2026年",
-      type: "1月冬",
-      name: "双编号测试番 900001",
-      title: "双编号测试番",
-      bgmid: null,
-      episode_start: 54,
-    });
+    const seasonFirst =
+      "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv";
+    const seasonSecond =
+      "[Kusuriya no Hitorigoto S3][07_55][1080p].mkv";
+    const unknownNumbering =
+      "[Kusuriya no Hitorigoto S3][12_24][1080p].mkv";
 
     try {
+      const now = new Date(Date.now() - 60 * 60 * 1000);
+      await addFile("1A", seasonFirst, now, knownIndex);
       await addFile(
         "1A",
-        "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv",
-        new Date(Date.now() - 60 * 60 * 1000),
-        index,
+        seasonSecond,
+        new Date(now.getTime() - 1000),
+        knownIndex,
+      );
+      await addFile(
+        "1A",
+        unknownNumbering,
+        new Date(now.getTime() - 2000),
+        knownIndex,
+      );
+      await addFile(
+        "1A",
+        seasonFirst,
+        new Date(now.getTime() - 3000),
+        noStartIndex,
       );
 
       const result = await getRecentUpdates(0, 10, false);
+      const byKey = new Map(
+        result.map((item) => [`${item.index}|${item.fileName}`, item]),
+      );
 
-      expect(result).toHaveLength(1);
-      // 若再按 episode_start=54 上推会得到 106，必须保持文件里的 53。
-      expect(result[0].parseResult.episode).toBe("53");
+      const knownFirst = byKey.get(`${knownIndex}|${seasonFirst}`)!;
+      expect(knownFirst.parseResult.episode).toBe("53");
+      expect(knownFirst.parseResult.episodeUncertain).toBeUndefined();
+
+      const knownSecond = byKey.get(`${knownIndex}|${seasonSecond}`)!;
+      expect(knownSecond.parseResult.episode).toBe("55");
+      expect(knownSecond.parseResult.episodeUncertain).toBeUndefined();
+
+      const unknown = byKey.get(`${knownIndex}|${unknownNumbering}`)!;
+      expect(unknown.parseResult.episode).toBe("60");
+      expect(unknown.parseResult.episodeUncertain).toBe(true);
+
+      const noStart = byKey.get(`${noStartIndex}|${seasonFirst}`)!;
+      expect(noStart.parseResult.episode).toBe("5");
+      expect(noStart.parseResult.episodeUncertain).toBe(true);
     } finally {
       await db.delete(anime).where(eq(anime.name, "双编号测试番 900001"));
+      await db.delete(anime).where(eq(anime.name, "无起始集测试番 900002"));
     }
   });
 

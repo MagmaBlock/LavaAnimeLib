@@ -73,6 +73,7 @@ vi.mock("../../common/tools/logger.js", () => ({
 import { getAggregatedFiles } from "../../services/v2/anime/file-aggregate.js";
 import { getAnimeByID } from "../../services/v2/anime/index.js";
 import * as fileIndexService from "../../services/v2/anime/file-index.js";
+import { getAnimeEpisodeInfo } from "../../services/v2/anime/episode-info.js";
 import type { FileIndexRecord } from "../../services/v2/anime/file-index.js";
 
 const mockAnimeService = {
@@ -81,6 +82,7 @@ const mockAnimeService = {
   findActiveByDrive: fileIndexService.findActiveByDrive as ReturnType<typeof vi.fn>,
   upsertEntries: fileIndexService.upsertEntries as ReturnType<typeof vi.fn>,
   softDeleteStale: fileIndexService.softDeleteStale as ReturnType<typeof vi.fn>,
+  getAnimeEpisodeInfo: getAnimeEpisodeInfo as ReturnType<typeof vi.fn>,
 };
 
 function makeAnime(overrides?: Record<string, unknown>) {
@@ -270,6 +272,44 @@ describe("getAggregatedFiles", () => {
       const result = await getAggregatedFiles(1);
 
       expect(result[0].parseResult).toBeUndefined();
+    });
+  });
+
+  describe("双编号集数", () => {
+    it("按 episode_start 判断 A/B 编号方式，与首页规则一致", async () => {
+      mockAnimeService.getAnimeEpisodeInfo.mockResolvedValueOnce({
+        episode_start: 49,
+        eps: 24,
+      });
+      const seasonFirst =
+        "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv";
+      const seasonSecond =
+        "[Kusuriya no Hitorigoto S3][07_55][1080p].mkv";
+      const unknownNumbering =
+        "[Kusuriya no Hitorigoto S3][12_24][1080p].mkv";
+      mockAnimeService.findActiveByDrive.mockResolvedValue(
+        [seasonFirst, seasonSecond, unknownNumbering].map((name, index) =>
+          makeIndexRecord({
+            id: index + 1,
+            driveId: "DRV1",
+            path: `/2024年/TV/测试番剧/${name}`,
+            name,
+          })
+        )
+      );
+
+      const result = await getAggregatedFiles(1);
+      const byName = new Map(result.map((item) => [item.name, item]));
+
+      expect(byName.get(seasonFirst)!.parseResult!.episode).toBe("53");
+      expect(
+        byName.get(seasonFirst)!.parseResult!.episodeUncertain
+      ).toBeUndefined();
+      expect(byName.get(seasonSecond)!.parseResult!.episode).toBe("55");
+      expect(byName.get(unknownNumbering)!.parseResult!.episode).toBe("60");
+      expect(
+        byName.get(unknownNumbering)!.parseResult!.episodeUncertain
+      ).toBe(true);
     });
   });
 

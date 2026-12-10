@@ -10,7 +10,7 @@ import { log } from "../../../common/tools/logger.js";
 import type { DriveConfigOverride } from "@lavaanime/shared";
 import type { FileParseResult } from "@lavaanime/shared";
 import { parseJsonField } from "../../../common/tools/parse-json-field.js";
-import { resolveFileEpisode } from "../../../common/tools/episode-normalize.js";
+import { resolveFileEpisode, withResolvedEpisode } from "../../../common/tools/episode-normalize.js";
 import { getAnimeEpisodeInfo } from "./episode-info.js";
 
 interface FileItem {
@@ -108,10 +108,7 @@ export async function getFilesByID(
           parsed.extensionName?.type,
           episodeInfo
         );
-        base.parseResult = {
-          ...parsed,
-          episode: resolvedEpisode,
-        };
+        base.parseResult = withResolvedEpisode(parsed, resolvedEpisode);
       }
 
       return base;
