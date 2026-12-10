@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockDb, makeMockChain, mockConfig } = vi.hoisted(() => {
+const { mockDb, makeMockChain, mockImageConfig } = vi.hoisted(() => {
   function makeMockChain(result: unknown = undefined) {
     const chain: Record<string, ReturnType<typeof vi.fn>> & { then: ReturnType<typeof vi.fn> } = {
       then: vi.fn((resolve: (v: unknown) => void) => Promise.resolve(result).then(resolve)),
@@ -14,14 +14,19 @@ const { mockDb, makeMockChain, mockConfig } = vi.hoisted(() => {
   return {
     mockDb: { select: vi.fn(), insert: vi.fn(), update: vi.fn(), delete: vi.fn(), execute: vi.fn() },
     makeMockChain,
-    mockConfig: {
-      bangumiImage: { host: "https://cdn.example.com", appendPoster: true },
+    mockImageConfig: {
+      enabled: true,
+      baseUrl: "https://cdn.example.com",
+      size: "large",
+      suffix: "/poster",
     },
   };
 });
 
 vi.mock("../../common/database/connection.js", () => ({ db: mockDb }));
-vi.mock("../../common/env.js", () => ({ default: mockConfig }));
+vi.mock("../../services/v2/bangumi/image-settings.js", () => ({
+  getBangumiImageSettings: vi.fn(async () => mockImageConfig),
+}));
 
 import { getCharacterDetail, getPersonDetail } from "../../services/v2/bangumi-wiki/index.js";
 
@@ -31,7 +36,8 @@ beforeEach(() => {
   mockDb.insert.mockReturnValue(makeMockChain());
   mockDb.update.mockReturnValue(makeMockChain());
   mockDb.delete.mockReturnValue(makeMockChain());
-  mockConfig.bangumiImage.host = "https://cdn.example.com";
+  mockImageConfig.enabled = true;
+  mockImageConfig.baseUrl = "https://cdn.example.com";
 });
 
 describe("getCharacterDetail", () => {

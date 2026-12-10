@@ -27,6 +27,10 @@ import {
   updateBangumiCacheSettingsController,
 } from "../../controllers/v2/admin/bangumi-cache/settings.js";
 import { getBangumiCacheStatusController } from "../../controllers/v2/admin/bangumi-cache/status.js";
+import {
+  getBangumiImageSettingsController,
+  updateBangumiImageSettingsController,
+} from "../../controllers/v2/admin/bangumi-image/settings.js";
 import { setEpisodeStart } from "../../controllers/v2/admin/anime/episode-start.js";
 import { getEpisodeStart } from "../../controllers/v2/admin/anime/get-episode-start.js";
 import { listAnimeAdminController } from "../../controllers/v2/admin/anime/list.js";
@@ -89,6 +93,16 @@ router.post(
   refreshBangumiCacheController
 );
 router.post("/bangumi-cache/refresh-expired", requireAdmin, refreshExpiredBangumiCacheController);
+router.get(
+  "/bangumi-image/settings",
+  requireAdmin,
+  getBangumiImageSettingsController
+);
+router.post(
+  "/bangumi-image/settings",
+  requireAdmin,
+  updateBangumiImageSettingsController
+);
 router.get("/anime/episode-start", requireAdmin, getEpisodeStart);
 router.post("/anime/episode-start", requireAdmin, setEpisodeStart);
 router.get("/anime/list", requireAdmin, listAnimeAdminController);

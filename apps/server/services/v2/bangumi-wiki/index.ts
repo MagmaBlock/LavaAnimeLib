@@ -7,7 +7,11 @@ import { subjectCharacters } from "../../../common/database/schema/bangumi-subje
 import { subjects } from "../../../common/database/schema/bangumi-subjects.js";
 import { anime } from "../../../common/database/schema/anime.js";
 import { eq, inArray, and } from "drizzle-orm";
-import { rewriteBgmImageUrl } from "../../../common/tools/bangumi-image.js";
+import {
+  transformBangumiImageUrl,
+  type BangumiImageConfig,
+} from "../../../common/tools/bangumi-image.js";
+import { getBangumiImageSettings } from "../bangumi/image-settings.js";
 import type {
   BangumiWikiCharacterResult,
   BangumiWikiPersonResult,
@@ -18,20 +22,22 @@ function rewriteImages(
   large: string | null | undefined,
   medium: string | null | undefined,
   small: string | null | undefined,
-  grid: string | null | undefined
+  grid: string | null | undefined,
+  imageConfig: BangumiImageConfig
 ): StructuredImages | null {
   if (!large) return null;
   return {
-    large: rewriteBgmImageUrl(large),
-    medium: rewriteBgmImageUrl(medium),
-    small: rewriteBgmImageUrl(small),
-    grid: rewriteBgmImageUrl(grid),
+    large: transformBangumiImageUrl(large, imageConfig),
+    medium: transformBangumiImageUrl(medium, imageConfig),
+    small: transformBangumiImageUrl(small, imageConfig),
+    grid: transformBangumiImageUrl(grid, imageConfig),
   };
 }
 
 export async function getCharacterDetail(id: number): Promise<BangumiWikiCharacterResult | null> {
   const [char] = await db.select().from(characters).where(eq(characters.id, id)).limit(1);
   if (!char) return null;
+  const imageConfig = await getBangumiImageSettings();
 
   // Get subjects this character appears in
   const scRows = await db
@@ -153,7 +159,7 @@ export async function getCharacterDetail(id: number): Promise<BangumiWikiCharact
         return {
           id: cp.person_id,
           name: p?.name ?? "",
-          images: rewriteImages(p?.image_large, p?.image_medium, p?.image_small, p?.image_grid),
+          images: rewriteImages(p?.image_large, p?.image_medium, p?.image_small, p?.image_grid, imageConfig),
           careers: careerMap.get(cp.person_id) ?? [],
         };
       }),
@@ -166,7 +172,7 @@ export async function getCharacterDetail(id: number): Promise<BangumiWikiCharact
     name_cn: char.name_cn,
     type: char.type,
     summary: char.summary,
-    images: rewriteImages(char.image_large, char.image_medium, char.image_small, char.image_grid),
+    images: rewriteImages(char.image_large, char.image_medium, char.image_small, char.image_grid, imageConfig),
     subjects: subjectList,
   };
 }
@@ -174,6 +180,7 @@ export async function getCharacterDetail(id: number): Promise<BangumiWikiCharact
 export async function getPersonDetail(id: number): Promise<BangumiWikiPersonResult | null> {
   const [person] = await db.select().from(persons).where(eq(persons.id, id)).limit(1);
   if (!person) return null;
+  const imageConfig = await getBangumiImageSettings();
 
   // Careers
   const careerRows = await db.select().from(personCareers).where(eq(personCareers.person_id, id));
@@ -274,7 +281,7 @@ export async function getPersonDetail(id: number): Promise<BangumiWikiPersonResu
           character_id: charData.id,
           name: charData.name,
           name_cn: charData.name_cn,
-          images: rewriteImages(charData.image_large, charData.image_medium, charData.image_small, charData.image_grid),
+          images: rewriteImages(charData.image_large, charData.image_medium, charData.image_small, charData.image_grid, imageConfig),
           relation: sc.relation,
           subject: sub ?? null,
         });
@@ -288,7 +295,7 @@ export async function getPersonDetail(id: number): Promise<BangumiWikiPersonResu
     type: person.type,
     short_summary: person.short_summary,
     locked: person.locked === 1,
-    images: rewriteImages(person.image_large, person.image_medium, person.image_small, person.image_grid),
+    images: rewriteImages(person.image_large, person.image_medium, person.image_small, person.image_grid, imageConfig),
     careers,
     characters: charList,
   };

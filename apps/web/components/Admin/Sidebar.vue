@@ -115,6 +115,11 @@ const menuOptions = [
         key: "admin-bangumi-cache",
         icon: renderIcon("fluent:database-24-regular"),
       },
+      {
+        label: "封面图镜像",
+        key: "admin-bangumi-image",
+        icon: renderIcon("fluent:image-multiple-24-regular"),
+      },
     ],
   },
   {
