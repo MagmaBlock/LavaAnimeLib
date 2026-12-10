@@ -4,7 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "../../../common/database/connection.js";
 import { drives } from "../../../common/database/schema/drive.js";
 import { createDriver } from "../../../common/filesystem/factory.js";
-import { resolveFileEpisode } from "../../../common/tools/episode-normalize.js";
+import { resolveFileEpisode, withResolvedEpisode } from "../../../common/tools/episode-normalize.js";
 import { log } from "../../../common/tools/logger.js";
 import { mapDriveRecord } from "../admin/drive.js";
 import * as fileIndexService from "./file-index.js";
@@ -95,14 +95,12 @@ export async function getAggregatedFiles(laID: number): Promise<AggregatedFileRe
         };
         if (file.type === "file") {
           const parsed = parseFileName(file.name);
-          item.parseResult = {
-            ...parsed,
-            episode: resolveFileEpisode(
-              parsed.episode,
-              parsed.extensionName?.type,
-              episodeInfo
-            ),
-          };
+          const resolvedEpisode = resolveFileEpisode(
+            parsed.episode,
+            parsed.extensionName?.type,
+            episodeInfo
+          );
+          item.parseResult = withResolvedEpisode(parsed, resolvedEpisode);
         }
         dedupMap.set(relPath, item);
       }

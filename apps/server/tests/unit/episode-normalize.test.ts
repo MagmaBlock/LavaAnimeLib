@@ -3,6 +3,7 @@ import {
   normalizeEpisodeNumber,
   normalizeAbsoluteNumber,
   normalizeStructuredEpisodes,
+  resolveEpisodeNumber,
   resolveFileEpisode,
 } from "../../common/tools/episode-normalize.js";
 import type { StructuredEpisode } from "@lavaanime/shared";
@@ -48,6 +49,90 @@ describe("normalizeEpisodeNumber (字串版)", () => {
   });
 });
 
+describe("resolveEpisodeNumber（双编号 A/B + episode_start S）", () => {
+  it("A == B：只有一种编号，按单编号规则处理", () => {
+    expect(resolveEpisodeNumber("5/5", 49)).toEqual({
+      episode: "53",
+      uncertain: false,
+    });
+    expect(resolveEpisodeNumber("53/53", 49)).toEqual({
+      episode: "53",
+      uncertain: false,
+    });
+    expect(resolveEpisodeNumber("5/5", null)).toEqual({
+      episode: "5",
+      uncertain: false,
+    });
+  });
+
+  it("B = A + S - 1：A 是本季集号、B 是绝对集号，取 B", () => {
+    expect(resolveEpisodeNumber("5/53", 49)).toEqual({
+      episode: "53",
+      uncertain: false,
+    });
+    expect(resolveEpisodeNumber("7/55", 49)).toEqual({
+      episode: "55",
+      uncertain: false,
+    });
+  });
+
+  it("A = B + S - 1：B 是本季集号、A 是绝对集号，取 A", () => {
+    expect(resolveEpisodeNumber("53/5", 49)).toEqual({
+      episode: "53",
+      uncertain: false,
+    });
+    expect(resolveEpisodeNumber("55/7", 49)).toEqual({
+      episode: "55",
+      uncertain: false,
+    });
+  });
+
+  it("关系都不满足：不猜，按单编号处理 A 并标记不确定", () => {
+    expect(resolveEpisodeNumber("12/24", 49)).toEqual({
+      episode: "60",
+      uncertain: true,
+    });
+    expect(resolveEpisodeNumber("0/53", 49)).toEqual({
+      episode: undefined,
+      uncertain: true,
+    });
+  });
+
+  it("S 未知（null / <=1）：不猜，按 A 的无偏移单编号处理并标记不确定", () => {
+    expect(resolveEpisodeNumber("5/53", null)).toEqual({
+      episode: "5",
+      uncertain: true,
+    });
+    expect(resolveEpisodeNumber("5/53", 1)).toEqual({
+      episode: "5",
+      uncertain: true,
+    });
+    expect(resolveEpisodeNumber("5/53", 0)).toEqual({
+      episode: "5",
+      uncertain: true,
+    });
+    expect(resolveEpisodeNumber("5/5", null)).toEqual({
+      episode: "5",
+      uncertain: false,
+    });
+  });
+
+  it("单编号与无法解析的形态保持原规则", () => {
+    expect(resolveEpisodeNumber("01", 49)).toEqual({
+      episode: "49",
+      uncertain: false,
+    });
+    expect(resolveEpisodeNumber("SP1", 49)).toEqual({
+      episode: "SP1",
+      uncertain: false,
+    });
+    expect(resolveEpisodeNumber(undefined, 49)).toEqual({
+      episode: undefined,
+      uncertain: false,
+    });
+  });
+});
+
 describe("normalizeAbsoluteNumber (数值版)", () => {
   it("start<=1 无偏移", () => {
     expect(normalizeAbsoluteNumber(5, 1)).toBe(5);
@@ -90,30 +175,44 @@ describe("resolveFileEpisode", () => {
   it("有原始集数则归一化", () => {
     expect(
       resolveFileEpisode("01", "video", { episode_start: 13, eps: 24 })
-    ).toBe("13");
+    ).toEqual({ episode: "13", uncertain: false });
     expect(
       resolveFileEpisode("13", "video", { episode_start: 13, eps: 24 })
-    ).toBe("13");
+    ).toEqual({ episode: "13", uncertain: false });
+  });
+  it("双编号按 A/B/S 规则取数", () => {
+    expect(
+      resolveFileEpisode("5/53", "video", { episode_start: 49, eps: 24 })
+    ).toEqual({ episode: "53", uncertain: false });
+    expect(
+      resolveFileEpisode("7/55", "video", { episode_start: 49, eps: 24 })
+    ).toEqual({ episode: "55", uncertain: false });
+    expect(
+      resolveFileEpisode("12/24", "video", { episode_start: 49, eps: 24 })
+    ).toEqual({ episode: "60", uncertain: true });
+    expect(
+      resolveFileEpisode("5/53", "video", { episode_start: null, eps: 24 })
+    ).toEqual({ episode: "5", uncertain: true });
   });
   it("无集数 + eps==1 + video: 归并到唯一按钮", () => {
     expect(
       resolveFileEpisode("", "video", { episode_start: null, eps: 1 })
-    ).toBe("01");
+    ).toEqual({ episode: "01", uncertain: false });
     expect(
       resolveFileEpisode(undefined, "video", { episode_start: 25, eps: 1 })
-    ).toBe("25");
+    ).toEqual({ episode: "25", uncertain: false });
   });
   it("无集数 + eps!=1: 仍归为无集数", () => {
     expect(
       resolveFileEpisode("", "video", { episode_start: 13, eps: 24 })
-    ).toBeUndefined();
+    ).toEqual({ episode: undefined, uncertain: false });
     expect(
       resolveFileEpisode(undefined, "video", { episode_start: 13, eps: null })
-    ).toBeUndefined();
+    ).toEqual({ episode: undefined, uncertain: false });
   });
   it("无集数 + 非视频不归并", () => {
     expect(
       resolveFileEpisode("", "music", { episode_start: 1, eps: 1 })
-    ).toBeUndefined();
+    ).toEqual({ episode: undefined, uncertain: false });
   });
 });

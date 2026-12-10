@@ -1,4 +1,82 @@
-import type { StructuredEpisode } from "@lavaanime/shared";
+import type { FileParseResult, StructuredEpisode } from "@lavaanime/shared";
+
+/**
+ * anime-file-parser 会把 `[05_53]` 这类「本季集号_绝对集号」拼成 "5/53"。
+ * A、B 按出现顺序排列，可能分别是本季集号或整部作品的绝对集号，
+ * 需要结合 episode_start（本季第 1 集的绝对集号）判断，不能一律取后者。
+ */
+const DUAL_EPISODE_PATTERN = /^\s*(\d{1,4})\s*\/\s*(\d{1,4})\s*$/;
+
+export interface EpisodeResolution {
+  episode: string | undefined;
+  /** 双编号的两个数无法对应到已知编号方式，episode 只是按单编号规则兜底。 */
+  uncertain: boolean;
+}
+
+/**
+ * 把文件名里的集数（含双编号）换算到详情页使用的绝对编号空间。
+ *
+ * 双编号 A/B：
+ * - A == B：只有一种编号，按单编号规则处理；
+ * - B == A + S - 1：A 是本季集号、B 是绝对集号，取 B；
+ * - A == B + S - 1：B 是本季集号、A 是绝对集号，取 A；
+ * - 都不满足：属于未知编号方式（例如把多季合起来编号），不猜，
+ *   按单编号规则处理 A，并标记 uncertain。
+ *
+ * S 为 episode_start；null / <=1 / 非整数视为 1（无偏移）。S 未知时
+ * A != B 的双编号无法判断，统一走「未知编号方式」分支。
+ */
+export function resolveEpisodeNumber(
+  input: string | number | null | undefined,
+  start: number | null | undefined
+): EpisodeResolution {
+  if (input == null || input === "") {
+    return { episode: input == null ? undefined : input, uncertain: false };
+  }
+
+  const raw = typeof input === "number" ? String(input) : input;
+  const dual = DUAL_EPISODE_PATTERN.exec(raw);
+  if (!dual) {
+    return { episode: normalizeEpisodeNumber(raw, start), uncertain: false };
+  }
+
+  const a = Number.parseInt(dual[1], 10);
+  const b = Number.parseInt(dual[2], 10);
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1) {
+    return { episode: undefined, uncertain: true };
+  }
+
+  const s =
+    start != null && Number.isInteger(start) && start > 1 ? start : 1;
+
+  if (a === b) {
+    return {
+      episode: normalizeEpisodeNumber(String(a), start),
+      uncertain: false,
+    };
+  }
+  if (b === a + s - 1) {
+    return { episode: String(b), uncertain: false };
+  }
+  if (a === b + s - 1) {
+    return { episode: String(a), uncertain: false };
+  }
+
+  return {
+    episode: normalizeEpisodeNumber(String(a), start),
+    uncertain: true,
+  };
+}
+
+/** 把集数解析结果写入 parseResult；不确定标记只在为 true 时出现。 */
+export function withResolvedEpisode(
+  result: FileParseResult,
+  resolution: EpisodeResolution
+): FileParseResult {
+  return resolution.uncertain
+    ? { ...result, episode: resolution.episode, episodeUncertain: true }
+    : { ...result, episode: resolution.episode };
+}
 
 /**
  * 集数归一化纯函数: 把"季内编号"映射到"绝对编号空间"。
@@ -13,11 +91,10 @@ export function normalizeEpisodeNumber(
   start: number | null | undefined
 ): string | undefined {
   if (input == null) return undefined;
-  if (start == null || start <= 1) {
-    return typeof input === "number" ? String(input) : input;
-  }
 
   const raw = typeof input === "number" ? String(input) : input;
+  if (start == null || start <= 1) return raw;
+
   const match = /^(\d+)(?:\.(\d+))?$/.exec(raw);
   if (!match) return raw;
 
@@ -63,7 +140,8 @@ export function normalizeAbsoluteNumber(
  * 同时处理剧场版 / OVA 单集情况: 若 Bangumi subject.eps == 1 且文件为视频但未解析到集数,
  * 直接分配到唯一的绝对号按钮 (padStart 后的 episode_start, 默认 "01")。
  *
- * 返回 undefined 表示该文件不归属于任何集按钮 (由前端归入"无集数"桶)。
+ * 返回 episode 为 undefined 表示该文件不归属于任何集按钮 (由前端归入"无集数"桶)；
+ * uncertain 表示双编号无法判断编号方式，episode 是按单编号规则的兜底值。
  *
  * @param rawEpisode parseResult.episode (string)
  * @param fileType parseResult.extensionName.type ("video" / "music" / ...)
@@ -73,14 +151,14 @@ export function resolveFileEpisode(
   rawEpisode: string | undefined,
   fileType: string | null | undefined,
   info: { episode_start: number | null; eps: number | null }
-): string | undefined {
+): EpisodeResolution {
   if (rawEpisode != null && rawEpisode !== "") {
-    return normalizeEpisodeNumber(rawEpisode, info.episode_start);
+    return resolveEpisodeNumber(rawEpisode, info.episode_start);
   }
   // 单集条目 (剧场版 / OVA): 无集数视频文件归并到唯一按钮
   if (info.eps === 1 && fileType === "video") {
     const start = info.episode_start ?? 1;
-    return String(start).padStart(2, "0");
+    return { episode: String(start).padStart(2, "0"), uncertain: false };
   }
-  return undefined;
+  return { episode: undefined, uncertain: false };
 }

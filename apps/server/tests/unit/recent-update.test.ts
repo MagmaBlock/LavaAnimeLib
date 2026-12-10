@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../common/database/connection.js";
 import { fileIndex } from "../../common/database/schema/file-index.js";
 import { drives } from "../../common/database/schema/drive.js";
+import { anime } from "../../common/database/schema/anime.js";
 import {
   getRecentUpdates,
   invalidateRecentUpdateCache,
@@ -42,6 +43,21 @@ async function addLibraryDrive(id: string): Promise<void> {
     enabled: 1,
     librarySync: 1,
     sortOrder: 50,
+  });
+}
+
+async function addAnime(
+  indexName: string,
+  episodeStart: number | null,
+): Promise<void> {
+  const [year, type, name] = indexName.split("/");
+  await db.insert(anime).values({
+    year,
+    type,
+    name,
+    title: name,
+    bgmid: null,
+    episode_start: episodeStart,
   });
 }
 
@@ -184,6 +200,67 @@ describe("getRecentUpdates（文件索引来源）", () => {
 
     for (const item of result) {
       expect(item.anime?.title).toBe("测试番剧A");
+    }
+  });
+
+  it("双编号按 episode_start 判断 A/B 编号方式，并标记未知编号", async () => {
+    const knownIndex = "2026年/1月冬/双编号测试番 900001";
+    const noStartIndex = "2026年/1月冬/无起始集测试番 900002";
+    await addAnime(knownIndex, 49);
+    await addAnime(noStartIndex, null);
+
+    const seasonFirst =
+      "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv";
+    const seasonSecond =
+      "[Kusuriya no Hitorigoto S3][07_55][1080p].mkv";
+    const unknownNumbering =
+      "[Kusuriya no Hitorigoto S3][12_24][1080p].mkv";
+
+    try {
+      const now = new Date(Date.now() - 60 * 60 * 1000);
+      await addFile("1A", seasonFirst, now, knownIndex);
+      await addFile(
+        "1A",
+        seasonSecond,
+        new Date(now.getTime() - 1000),
+        knownIndex,
+      );
+      await addFile(
+        "1A",
+        unknownNumbering,
+        new Date(now.getTime() - 2000),
+        knownIndex,
+      );
+      await addFile(
+        "1A",
+        seasonFirst,
+        new Date(now.getTime() - 3000),
+        noStartIndex,
+      );
+
+      const result = await getRecentUpdates(0, 10, false);
+      const byKey = new Map(
+        result.map((item) => [`${item.index}|${item.fileName}`, item]),
+      );
+
+      const knownFirst = byKey.get(`${knownIndex}|${seasonFirst}`)!;
+      expect(knownFirst.parseResult.episode).toBe("53");
+      expect(knownFirst.parseResult.episodeUncertain).toBeUndefined();
+
+      const knownSecond = byKey.get(`${knownIndex}|${seasonSecond}`)!;
+      expect(knownSecond.parseResult.episode).toBe("55");
+      expect(knownSecond.parseResult.episodeUncertain).toBeUndefined();
+
+      const unknown = byKey.get(`${knownIndex}|${unknownNumbering}`)!;
+      expect(unknown.parseResult.episode).toBe("60");
+      expect(unknown.parseResult.episodeUncertain).toBe(true);
+
+      const noStart = byKey.get(`${noStartIndex}|${seasonFirst}`)!;
+      expect(noStart.parseResult.episode).toBe("5");
+      expect(noStart.parseResult.episodeUncertain).toBe(true);
+    } finally {
+      await db.delete(anime).where(eq(anime.name, "双编号测试番 900001"));
+      await db.delete(anime).where(eq(anime.name, "无起始集测试番 900002"));
     }
   });
 

@@ -177,6 +177,8 @@ export interface FileParseResult {
   animeTitle: string;
   animeYear: number | null;
   episode?: string;
+  /** 双编号无法判断属于哪种编号方式时置 true；episode 为按单编号规则的兜底值。 */
+  episodeUncertain?: boolean;
   extensionName: {
     result: string;
     type: string;

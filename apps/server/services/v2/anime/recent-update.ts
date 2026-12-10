@@ -4,9 +4,9 @@ import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { anime } from "../../../common/database/schema/anime.js";
 import { drives } from "../../../common/database/schema/drive.js";
 import { parseAnime, type RawAnimeRow } from "../parser/anime.js";
-import { normalizeEpisodeNumber } from "../../../common/tools/episode-normalize.js";
 import type { FileParseResult } from "@lavaanime/shared";
 import { parseRecentFileName } from "./recent-update-parse.js";
+import { resolveEpisodeNumber, withResolvedEpisode } from "../../../common/tools/episode-normalize.js";
 
 export interface RecentUpdateRecord {
   id: number;
@@ -115,15 +115,11 @@ function buildParseResult(
   const parsed = parseRecentFileName(name);
   if (!parsed || !isVideoFile(name, parsed)) return null;
 
-  let episode = parsed.episode ?? undefined;
+  const resolution = isSpecialFile(name, relativePath)
+    ? { episode: undefined, uncertain: false }
+    : resolveEpisodeNumber(parsed.episode, episodeStart);
 
-  if (isSpecialFile(name, relativePath)) {
-    episode = undefined;
-  } else if (episode != null) {
-    episode = normalizeEpisodeNumber(episode, episodeStart);
-  }
-
-  return { ...parsed, episode };
+  return withResolvedEpisode(parsed, resolution);
 }
 
 function mergeGroups(

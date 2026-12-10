@@ -36,6 +36,7 @@ import { getFilesByID, refreshAnimeFileIndex } from "../../services/v2/anime/fil
 import { getAnimeByID } from "../../services/v2/anime/index.js";
 import { getDrive, getDefaultDrive } from "../../services/v2/drive/index.js";
 import * as fileIndexService from "../../services/v2/anime/file-index.js";
+import { getAnimeEpisodeInfo } from "../../services/v2/anime/episode-info.js";
 import type { FileIndexRecord } from "../../services/v2/anime/file-index.js";
 
 function mockAnime(overrides?: Record<string, unknown>) {
@@ -88,6 +89,7 @@ const mockAnimeIndexService = {
   findActiveByDrive: fileIndexService.findActiveByDrive as ReturnType<typeof vi.fn>,
   upsertEntries: fileIndexService.upsertEntries as ReturnType<typeof vi.fn>,
   softDeleteStale: fileIndexService.softDeleteStale as ReturnType<typeof vi.fn>,
+  getAnimeEpisodeInfo: getAnimeEpisodeInfo as ReturnType<typeof vi.fn>,
 };
 
 beforeEach(() => {
@@ -128,6 +130,31 @@ describe("getFilesByID", () => {
       expect(result[0].type).toBe("file");
       expect(result[0].parseResult).toBeDefined();
       expect(result[0].url).toBeDefined();
+    });
+
+    it("双编号按 episode_start 换算", async () => {
+      mockAnimeIndexService.getAnimeEpisodeInfo.mockResolvedValueOnce({
+        episode_start: 49,
+        eps: 24,
+      });
+      mockAnimeIndexService.isCacheValid.mockResolvedValue(true);
+      const name =
+        "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv";
+      mockAnimeIndexService.findActiveByDrive.mockResolvedValue([
+        makeIndexRecord({
+          path: `${DIR_PATH}/${name}`,
+          name,
+          size: 500,
+          type: "file",
+          modified: new Date(),
+        }),
+      ]);
+
+      const result = await getFilesByID(1, "1A");
+      if (typeof result === "string") throw new Error("expected array");
+
+      expect(result[0].parseResult?.episode).toBe("53");
+      expect(result[0].parseResult?.episodeUncertain).toBeUndefined();
     });
 
     it("directory 条目不应有 parseResult 和 url", async () => {

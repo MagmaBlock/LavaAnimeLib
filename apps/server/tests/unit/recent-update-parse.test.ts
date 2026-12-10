@@ -147,6 +147,33 @@ describe("parseRecentFileName（近期更新文件名补丁）", () => {
     }
   });
 
+  it("相近写法的集数解析结果保持不变", () => {
+    const cases: Array<[string, string]> = [
+      ["[Kusuriya no Hitorigoto S3][05-53][1080p].mkv", "5-53"],
+      ["[Kusuriya no Hitorigoto S3][05~53][1080p].mkv", "5"],
+      ["[Kusuriya no Hitorigoto S3] #05-53 [1080p].mkv", "5"],
+      ["[Kusuriya no Hitorigoto S3] - 05 [1080p].mkv", "5"],
+      ["[Kusuriya no Hitorigoto S3][05][1080p].mkv", "5"],
+    ];
+
+    for (const [name, episode] of cases) {
+      expect(parseRecentFileName(name)!.episode).toBe(episode);
+    }
+  });
+
+  it("双编号保留解析器输出的 A/B 顺序，交由集数规则判断", () => {
+    expect(
+      parseRecentFileName(
+        "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv"
+      )!.episode
+    ).toBe("5/53");
+    expect(
+      parseRecentFileName(
+        "[Kusuriya no Hitorigoto S3][07_55][1080p].mkv"
+      )!.episode
+    ).toBe("7/55");
+  });
+
   it("空文件名或无法解析时返回 null", () => {
     expect(parseRecentFileName("")).toBeNull();
   });
