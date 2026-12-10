@@ -378,11 +378,9 @@ GET /v2/anime/file?id=1&drive=tky1&endpoint=1
 - 同一集多个字幕组/版本在 `ignoreDuplicate=true` 时合并并合并字幕组，`false` 时分开；
 - 同一批入库按集号升序，保证刷新顺序稳定；
 - 匹配不到 `anime`、非视频、非库节点的文件不显示；
-- 查询与解析结果在进程内缓存 60 秒；管理端保存 `recent_update_source` 或 Bangumi 封面镜像设置时立即失效。
+- 查询与解析结果在进程内缓存 60 秒；管理端保存 Bangumi 封面镜像设置时立即失效。
 
-**切换开关**：`settings` 表的 `recent_update_source`，值为 `file_index`（默认）或 `upload_message`。管理员可通过 `GET /v2/admin/site-setting/get?key=recent_update_source` 读取、`POST /v2/site/setting/set` 写入。切回 `upload_message` 时恢复旧读法，不需要回滚代码。
-
-**旧上报接口**：`POST /v2/report/upload-message` 继续接受请求、返回格式不变，但首页不再读取；保留该表和接口用于回退与交叉核对。
+**旧上报接口与旧表**：`POST /v2/report/upload-message` 及其路由、控制器、服务、请求体校验已删除；`upload_message` 表暂时保留历史数据，不再有任何代码写入或读取。本次没有删除该表的迁移，是否清理以后单独决定。
 
 **存量铺底**：迁移只加可空列和索引，不重写数据。上线后在维护窗口执行一次性脚本：
 

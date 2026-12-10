@@ -3,13 +3,10 @@ import { sql } from "drizzle-orm";
 import { db } from "../../common/database/connection.js";
 import { fileIndex } from "../../common/database/schema/file-index.js";
 import { drives } from "../../common/database/schema/drive.js";
-import { uploadMessage } from "../../common/database/schema/upload-message.js";
 import {
-  RECENT_UPDATE_SOURCE_KEY,
   getRecentUpdates,
   invalidateRecentUpdateCache,
 } from "../../services/v2/anime/recent-update.js";
-import { setSiteSetting } from "../../services/v2/site/setting.js";
 import { getRecentUpdatesQuerySchema } from "../../schemas/v2/anime/recent-update/get.js";
 
 const ANIME_A = "2026年/1月冬/测试番剧A 123456";
@@ -52,10 +49,6 @@ async function reset(): Promise<void> {
   invalidateRecentUpdateCache();
   await db.execute(sql.raw("DELETE FROM file_index"));
   await db.execute(sql.raw("DELETE FROM drives WHERE id LIKE 'recent-%'"));
-  await db.execute(sql.raw("DELETE FROM upload_message WHERE id >= 900000"));
-  await db.execute(
-    sql.raw("DELETE FROM settings WHERE `key` = 'recent_update_source'"),
-  );
 }
 
 beforeEach(reset);
@@ -188,46 +181,6 @@ describe("getRecentUpdates（文件索引来源）", () => {
 
     invalidateRecentUpdateCache();
     expect(await getRecentUpdates(0, 10, false)).toHaveLength(2);
-  });
-});
-
-describe("getRecentUpdates（上报表来源）", () => {
-  beforeEach(async () => {
-    await setSiteSetting(RECENT_UPDATE_SOURCE_KEY, "upload_message");
-    invalidateRecentUpdateCache();
-  });
-
-  it("可以切回旧来源，并重新切回文件索引", async () => {
-    await db.insert(uploadMessage).values({
-      id: 900001,
-      index: ANIME_A,
-      animeID: 1,
-      bangumiID: 123456,
-      fileName: "[Sakurato] 测试番剧A - 09.mkv",
-    });
-    await addFile("1A", "[Sakurato] 测试番剧A - 01.mkv", new Date());
-
-    const legacy = await getRecentUpdates(0, 20, false);
-    expect(legacy.some((item) => item.id === 900001)).toBe(true);
-
-    await setSiteSetting(RECENT_UPDATE_SOURCE_KEY, "file_index");
-    invalidateRecentUpdateCache();
-    const fromIndex = await getRecentUpdates(0, 20, false);
-    expect(fromIndex.every((item) => item.id !== 900001)).toBe(true);
-    expect(fromIndex[0].fileName).toContain("01.mkv");
-  });
-
-  it("缺少文件名的旧上报记录不会让接口报错", async () => {
-    await db.insert(uploadMessage).values({
-      id: 900002,
-      index: ANIME_A,
-      fileName: null,
-    });
-
-    const result = await getRecentUpdates(0, 20, false);
-    expect(Array.isArray(result)).toBe(true);
-    expect(result.every((item) => item.fileName != null)).toBe(true);
-    expect(result.some((item) => item.id === 900002)).toBe(false);
   });
 });
 

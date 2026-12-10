@@ -113,7 +113,7 @@ token
 user
 view_history
 views
-upload_message
+upload_message             # 已停用，仅保留历史数据
 ```
 
 ## 5. 遇到问题？
@@ -148,9 +148,7 @@ pnpm --filter @lavaanime/server seed:first-seen -- --dry-run
 pnpm --filter @lavaanime/server seed:first-seen -- --apply
 ```
 
-脚本应在本地/测试库或经批准的维护窗口执行，不要直接连生产库试跑。铺底后首页「最近更新」会开始显示最近 30 天内修改过的视频文件，之后由现有扫盘和按需刷新维护。
-
-首页数据源开关在 `settings` 表，key 为 `recent_update_source`：`file_index`（默认）或 `upload_message`（旧上报表）。管理员可用 `POST /v2/site/setting/set` 切换，无需回滚代码。
+脚本应在本地/测试库或经批准的维护窗口执行，不要直接连生产库试跑。铺底后首页「最近更新」会开始显示最近 30 天内修改过的视频文件，之后由现有扫盘和按需刷新维护。旧的 `POST /v2/report/upload-message` 接口已删除；`upload_message` 表仅保留历史数据，不再被读写。
 
 也可以直接推送 schema 到数据库（跳过生成迁移文件）：
 

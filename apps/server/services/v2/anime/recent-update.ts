@@ -1,18 +1,13 @@
 import parseFileName from "anime-file-parser";
-import { and, desc, eq, gte, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import { db } from "../../../common/database/connection.js";
 import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { anime } from "../../../common/database/schema/anime.js";
 import { drives } from "../../../common/database/schema/drive.js";
 import { subjects } from "../../../common/database/schema/bangumi-subjects.js";
-import { uploadMessage } from "../../../common/database/schema/upload-message.js";
 import { parseAnime, type RawAnimeRow } from "../parser/anime.js";
-import { getSiteSetting } from "../site/setting.js";
 import { normalizeEpisodeNumber } from "../../../common/tools/episode-normalize.js";
 import type { FileParseResult } from "@lavaanime/shared";
-
-export const RECENT_UPDATE_SOURCE_KEY = "recent_update_source";
-export type RecentUpdateSource = "file_index" | "upload_message";
 
 export interface RecentUpdateRecord {
   id: number;
@@ -30,7 +25,6 @@ export interface RecentUpdateRecord {
 /** 首页只展示最近 30 天的内容，候选上限防止一次大批量入库把内存打满。 */
 const RANGE_DAYS = 30;
 const CANDIDATE_LIMIT = 800;
-const LEGACY_LIMIT = 200;
 const CACHE_TTL_MS = 60_000;
 
 /** anime-file-parser 只认 mkv/mp4 为 video，这里用扩展名兜底其它容器。 */
@@ -67,25 +61,13 @@ type AnimeRow = typeof anime.$inferSelect;
 
 let cachedFileBase: { expiresAt: number; items: RecentUpdateRecord[] } | null =
   null;
-let cachedLegacyBase: { expiresAt: number; items: RecentUpdateRecord[] } | null =
-  null;
 let fileInflight: Promise<RecentUpdateRecord[]> | null = null;
-let legacyInflight: Promise<RecentUpdateRecord[]> | null = null;
 let cacheGeneration = 0;
 
 /** 管理端保存相关设置、或需要强制刷新首页数据时调用。 */
 export function invalidateRecentUpdateCache(): void {
   cacheGeneration++;
   cachedFileBase = null;
-  cachedLegacyBase = null;
-}
-
-function normalizeSource(value: unknown): RecentUpdateSource {
-  return value === "upload_message" ? "upload_message" : "file_index";
-}
-
-export async function getRecentUpdateSource(): Promise<RecentUpdateSource> {
-  return normalizeSource(await getSiteSetting(RECENT_UPDATE_SOURCE_KEY));
 }
 
 function toBangumiID(value: string | null): number | null {
@@ -262,64 +244,6 @@ async function parseAnimeRows(rows: AnimeRow[]): Promise<Map<number, Record<stri
   return byID;
 }
 
-async function buildUploadMessageRecords(
-  limit = LEGACY_LIMIT
-): Promise<RecentUpdateRecord[]> {
-  const rows = await db
-    .select()
-    .from(uploadMessage)
-    .leftJoin(anime, eq(uploadMessage.animeID, anime.id))
-    .where(
-      and(
-        isNotNull(uploadMessage.fileName),
-        ne(uploadMessage.fileName, ""),
-      )
-    )
-    .orderBy(desc(uploadMessage.uploadTime), desc(uploadMessage.id))
-    .limit(limit);
-
-  const animeRows = new Map<number, AnimeRow>();
-  for (const row of rows) {
-    if (row.anime) animeRows.set(row.anime.id, row.anime);
-  }
-  const parsedAnime = await parseAnimeRows([...animeRows.values()]);
-
-  const records: RecentUpdateRecord[] = [];
-  for (const row of rows) {
-    const message = row.upload_message;
-    const animeRow = row.anime;
-    const fileName = message.fileName;
-    if (!fileName) continue;
-
-    let parsed: FileParseResult;
-    try {
-      parsed = parseFileName(fileName) as FileParseResult;
-    } catch {
-      continue;
-    }
-
-    const episodeStart = animeRow?.episode_start ?? null;
-    const episode = parsed.episode
-      ? normalizeEpisodeNumber(parsed.episode, episodeStart)
-      : parsed.episode;
-
-    records.push({
-      id: message.id,
-      index: message.index,
-      animeID: message.animeID,
-      bangumiID: message.bangumiID ?? null,
-      fileName,
-      parseResult: { ...parsed, episode },
-      messageSentStatus: message.messageSentStatus,
-      messageSkiped: message.messageSkiped,
-      uploadTime: message.uploadTime ?? new Date(0),
-      anime: animeRow ? parsedAnime.get(animeRow.id) ?? null : null,
-    });
-  }
-
-  return records;
-}
-
 async function buildFileIndexRecords(): Promise<RecentUpdateRecord[]> {
   const cutoff = new Date(Date.now() - RANGE_DAYS * 24 * 60 * 60 * 1000);
 
@@ -438,28 +362,6 @@ async function buildFileIndexRecords(): Promise<RecentUpdateRecord[]> {
   return records.sort(compareRecords);
 }
 
-async function getLegacyBase(): Promise<RecentUpdateRecord[]> {
-  if (cachedLegacyBase && Date.now() < cachedLegacyBase.expiresAt) {
-    return cachedLegacyBase.items;
-  }
-  if (legacyInflight) return legacyInflight;
-
-  const generation = cacheGeneration;
-  const promise = buildUploadMessageRecords(LEGACY_LIMIT).then((items) => {
-    if (generation === cacheGeneration) {
-      cachedLegacyBase = { expiresAt: Date.now() + CACHE_TTL_MS, items };
-    }
-    return items;
-  });
-
-  legacyInflight = promise;
-  const clear = () => {
-    if (legacyInflight === promise) legacyInflight = null;
-  };
-  promise.then(clear, clear);
-  return promise;
-}
-
 async function getFileIndexBase(): Promise<RecentUpdateRecord[]> {
   if (cachedFileBase && Date.now() < cachedFileBase.expiresAt) {
     return cachedFileBase.items;
@@ -488,21 +390,8 @@ export async function getRecentUpdates(
   take: number,
   ignoreDuplicate?: boolean
 ): Promise<RecentUpdateRecord[]> {
-  const dedupe = ignoreDuplicate === true;
-  const source = await getRecentUpdateSource();
-
-  if (source === "upload_message") {
-    const records =
-      skip + take <= LEGACY_LIMIT
-        ? await getLegacyBase()
-        : await buildUploadMessageRecords(skip + take);
-    const filtered = dedupe
-      ? records.filter((record) => record.messageSkiped === 0)
-      : records;
-    return filtered.slice(skip, skip + take);
-  }
-
   const records = await getFileIndexBase();
-  const result = dedupe ? groupByEpisode(records) : records;
+  const result =
+    ignoreDuplicate === true ? groupByEpisode(records) : records;
   return result.slice(skip, skip + take);
 }

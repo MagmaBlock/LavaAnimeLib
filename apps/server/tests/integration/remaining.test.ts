@@ -300,22 +300,3 @@ describe("GET /v2/anime/file/url", () => {
     expect(res.body.data.url).toBeDefined();
   });
 });
-
-describe("POST /v2/report/upload-message", () => {
-  it("缺少参数应返回 400", async () => {
-    const res = await request
-      .post("/v2/report/upload-message")
-      .send({});
-    expect(res.status).toBe(400);
-  });
-
-  it("有效上报应返回 200", async () => {
-    const res = await request
-      .post("/v2/report/upload-message")
-      .send({
-        index: "2026年/1月冬/测试番剧A 123456",
-        fileName: "test_episode.mkv",
-      });
-    expect(res.status).toBe(200);
-  });
-});
