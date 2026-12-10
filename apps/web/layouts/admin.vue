@@ -23,10 +23,13 @@
           :show="drawerOpen"
           :width="'100%'"
           placement="left"
-          :z-index="40"
+          :z-index="70"
           @update:show="drawerOpen = $event"
         >
-          <AdminSidebar @navigate="drawerOpen = false" />
+          <AdminSidebar
+            @navigate="drawerOpen = false"
+            @close="drawerOpen = false"
+          />
         </NDrawer>
 
         <NLayoutContent>
@@ -43,7 +46,7 @@
 
       <!-- 移动端悬浮菜单按钮 -->
       <NFloatButton
-        v-if="isMobile && canAccessAdmin"
+        v-if="isMobile && canAccessAdmin && !drawerOpen"
         :bottom="104"
         :right="16"
         shape="square"
