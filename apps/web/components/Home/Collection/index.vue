@@ -23,7 +23,7 @@
           <h3 class="mb-2 text-sm font-medium opacity-60 md:text-base">
             {{ content.title }}
           </h3>
-          <HomeCollectionCards :ids="content.anime" size="home" />
+          <HomeCollectionCards :ids="content.anime" />
         </div>
       </div>
     </section>

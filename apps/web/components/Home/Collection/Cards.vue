@@ -3,7 +3,7 @@
   <ContainerAnimeCard
     ref="container"
     :animes="data"
-    :size="size"
+    size="full"
     :fake-number="ids?.length ?? 10"
   >
   </ContainerAnimeCard>
@@ -13,7 +13,6 @@
 export default {
   props: {
     ids: Array,
-    size: { type: String, default: "full" },
   },
   data() {
     return {

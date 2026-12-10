@@ -13,16 +13,16 @@
       </NFlex>
     </div>
 
-    <!-- 更新卡片 -->
+    <!-- 更新卡片：手机横向滑动；桌面网格默认只露出 3 行 -->
     <div
-      class="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4"
+      class="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:snap-none md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden"
     >
       <!-- 加载骨架 -->
       <template v-if="loading">
         <NSkeleton
           v-for="a in skeletonCount"
           :key="a"
-          class="h-[92px] w-full rounded-lg md:h-52"
+          class="h-[290px] w-[156px] shrink-0 snap-start rounded-xl md:h-40 md:w-auto"
         />
       </template>
 
@@ -31,7 +31,10 @@
         v-else
         v-for="record in visibleData"
         :key="record.id"
-        :class="record.animeID ? '' : 'cursor-not-allowed'"
+        :class="[
+          'w-[156px] shrink-0 snap-start md:w-auto',
+          record.animeID ? '' : 'cursor-not-allowed',
+        ]"
         :to="
           record.animeID
             ? {
@@ -43,29 +46,46 @@
         "
       >
         <div
-          class="flex min-h-[92px] overflow-hidden rounded-lg bg-white transition-colors hover:bg-zinc-100 dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:min-h-0 md:grid-cols-3 md:rounded-md"
+          class="flex h-full flex-col gap-2 rounded-xl bg-white p-2 transition-colors hover:bg-zinc-100 dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:grid-cols-3"
         >
-          <!-- 图片 -->
+          <!-- 海报：独立圆角，四角一致 -->
           <div
             v-if="record.anime?.images?.poster"
-            class="relative w-[58px] shrink-0 overflow-hidden bg-gray-100 dark:bg-zinc-700 md:aspect-w-2 md:aspect-h-3 md:w-full md:bg-transparent"
+            class="relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-700"
           >
             <img
               :src="record.anime?.images?.poster"
-              class="h-full w-full object-cover md:absolute md:inset-0"
+              class="absolute inset-0 h-full w-full object-cover"
               loading="lazy"
               decoding="async"
             />
+            <!-- 手机端集数角标 -->
+            <span
+              v-if="record.parseResult?.episode"
+              class="absolute left-1.5 top-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-white md:hidden"
+            >
+              第 {{ record.parseResult?.episode }} 话
+            </span>
           </div>
+          <div
+            v-else
+            class="relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-700 md:hidden"
+          >
+            <Icon
+              name="material-symbols:movie"
+              class="absolute inset-0 m-auto text-3xl opacity-30"
+            />
+          </div>
+
           <!-- 右侧信息 -->
           <div
             :class="
               record.anime?.images?.poster ? 'md:col-span-2' : 'md:col-span-3'
             "
-            class="flex min-w-0 flex-1 flex-col justify-between gap-1 px-2.5 py-2 md:h-full md:px-3 md:pt-1.5 md:pb-2"
+            class="flex min-w-0 flex-1 flex-col px-0.5 md:justify-between md:px-1 md:py-0.5"
           >
             <!-- title -->
-            <div class="min-w-0 text-sm leading-5 md:text-base">
+            <div class="min-h-10 min-w-0 text-sm font-medium leading-5 md:text-base">
               <!-- 正常标题 -->
               <NEllipsis :line-clamp="2" v-if="record.anime">
                 {{ record.anime.title }}
@@ -76,7 +96,45 @@
               </NEllipsis>
             </div>
 
-            <div class="space-y-0.5">
+            <!-- 手机端信息：字幕组 + 时间；无海报时补集数 -->
+            <div
+              class="mt-auto flex items-center justify-between gap-2 text-xs opacity-70 md:hidden"
+            >
+              <div class="flex min-w-0 items-center gap-1">
+                <NIcon v-if="record.parseResult?.groups?.length">
+                  <Icon name="material-symbols:group" />
+                </NIcon>
+                <NIcon
+                  v-else-if="
+                    !record.anime?.images?.poster &&
+                    record.parseResult?.episode
+                  "
+                >
+                  <Icon name="material-symbols:stack" />
+                </NIcon>
+                <span class="truncate">
+                  <template v-if="record.parseResult?.groups?.length">
+                    <template v-for="group in record.parseResult?.groups">
+                      {{ group.result }}
+                    </template>
+                  </template>
+                  <template
+                    v-else-if="
+                      !record.anime?.images?.poster &&
+                      record.parseResult?.episode
+                    "
+                  >
+                    第 {{ record.parseResult?.episode }} 话
+                  </template>
+                </span>
+              </div>
+              <span class="shrink-0">
+                {{ getTimeInfo(record.uploadTime) }}
+              </span>
+            </div>
+
+            <!-- 桌面端信息 -->
+            <div class="hidden space-y-0.5 md:block">
               <!-- episode -->
               <div
                 v-if="record.parseResult?.episode"
@@ -88,10 +146,8 @@
                 第 {{ record.parseResult?.episode }} 话
               </div>
 
-              <!-- index (桌面端保留年份信息) -->
-              <div
-                class="hidden place-items-center gap-1 text-xs opacity-75 md:flex"
-              >
+              <!-- index -->
+              <div class="flex place-items-center gap-1 text-xs opacity-75">
                 <Icon name="material-symbols:calendar-month" />
                 <div v-if="record.anime">
                   {{ record.anime.index.year }}{{ record.anime.index.type }}
@@ -128,22 +184,19 @@
       </NuxtLink>
     </div>
 
-    <!-- 手机端默认只展示前几条，其余按需展开 -->
-    <button
-      v-if="!loading && isMobile && data.length > mobileLimit"
-      type="button"
-      class="mt-2 flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-gray-100 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-200 active:bg-gray-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:active:bg-zinc-600"
-      @click="showAll = !showAll"
+    <!-- 桌面端默认 3 行，其余按需展开 -->
+    <div
+      v-if="!loading && !isMobile && data.length > desktopLimit"
+      class="mt-4 hidden justify-center md:flex"
     >
-      {{ showAll ? "收起" : `展开全部 ${data.length} 条更新` }}
-      <Icon
-        :name="
-          showAll
-            ? 'material-symbols:keyboard-arrow-up'
-            : 'material-symbols:keyboard-arrow-down'
-        "
-      />
-    </button>
+      <button
+        type="button"
+        class="cursor-pointer rounded bg-gray-100 px-10 py-1 text-sm text-gray-600 transition-colors hover:bg-gray-200 active:bg-gray-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:active:bg-zinc-600"
+        @click="showAll = !showAll"
+      >
+        {{ showAll ? "收起" : `展开全部 ${data.length} 条更新` }}
+      </button>
+    </div>
   </section>
 </template>
 
@@ -159,14 +212,13 @@ const ignoreDuplicate = ref(true);
 const loading = ref(true);
 const showAll = ref(false);
 
-// 手机端只露出少量更新，避免一打开就要翻好几屏
-const mobileLimit = 6;
+const desktopLimit = 12;
 const isMobile = useMediaQuery("(max-width: 767px)");
 const skeletonCount = computed(() => (isMobile.value ? 6 : 12));
 
 const visibleData = computed(() => {
-  if (isMobile.value && !showAll.value) return data.value.slice(0, mobileLimit);
-  return data.value;
+  if (isMobile.value) return data.value;
+  return showAll.value ? data.value : data.value.slice(0, desktopLimit);
 });
 
 const getTimeInfo = (dateTime) => {
