@@ -134,7 +134,7 @@ cp apps/server/.env.example apps/server/.env
 环境变量说明：
 
 - `MYSQL_URL` — 数据库连接 URL（`mysql://user:password@host:port/database`）
-- `BANGUMI_API_HOST` / `BANGUMI_IMAGE_HOST` — Bangumi API 与封面图域名
+- `BANGUMI_API_HOST` — Bangumi API 域名
 - `LOG_LEVEL` / `LOG_DIR` / `LOG_FILE` — 日志配置
 - `SECURITY_*` — 安全相关（trustProxy / 登录重试 / 封禁 / Token 过期）
 - 存储节点配置已迁移到数据库 `drives` + `connection_configs` 表

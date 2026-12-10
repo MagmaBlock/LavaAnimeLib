@@ -5,7 +5,6 @@ import { beforeAll, beforeEach } from "vitest";
 Object.assign(process.env, {
   MYSQL_URL: "mysql://LavaAnimeTest:test_password@localhost:3307/lavaanime_test",
   BANGUMI_API_HOST: "https://api.bgm.tv",
-  BANGUMI_IMAGE_HOST: "https://lain.bgm.tv/",
   LOG_LEVEL: "error",
   LOG_DIR: "logs",
   LOG_FILE: "app.log",

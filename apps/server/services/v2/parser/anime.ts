@@ -27,7 +27,11 @@ import { persons as personsTable } from "../../../common/database/schema/bangumi
 import { personCareers } from "../../../common/database/schema/bangumi-person-careers.js";
 import { inArray, eq, and } from "drizzle-orm";
 import { ensureStructuredData } from "../bangumi/cache.js";
-import { rewriteBgmImageUrl, appendPosterSuffix } from "../../../common/tools/bangumi-image.js";
+import {
+  transformBangumiImageUrl,
+  type BangumiImageConfig,
+} from "../../../common/tools/bangumi-image.js";
+import { getBangumiImageSettings } from "../bangumi/image-settings.js";
 import { normalizeStructuredEpisodes } from "../../../common/tools/episode-normalize.js";
 import { anime } from "../../../common/database/schema/anime.js";
 
@@ -80,13 +84,20 @@ export async function parseAnime(
   let dataArray = Array.isArray(rawData) ? rawData : [rawData];
   dataArray = _.compact(dataArray);
   const bgmIDList = parseAllBgmID(dataArray);
-  const structuredData = await getStructuredData(bgmIDList, full);
+  const imageConfig = await getBangumiImageSettings();
+  const structuredData = await getStructuredData(bgmIDList, full, imageConfig);
   const relationsData = full ? await getRelationsData(bgmIDList) : new Map<number, AnimeRelation[]>();
   const parseResults: ParsedAnime[] = [];
 
   for (const i in dataArray) {
     parseResults.push(
-      await parseSingleAnimeData(dataArray[i], structuredData, relationsData, full)
+      await parseSingleAnimeData(
+        dataArray[i],
+        structuredData,
+        relationsData,
+        imageConfig,
+        full
+      )
     );
   }
 
@@ -95,8 +106,9 @@ export async function parseAnime(
 
 async function parseSingleAnimeData(
   rawData: RawAnimeRow,
-  structuredData: Map<number, ReturnType<typeof buildEmptyStructured>>,
+  structuredData: Map<number, AnimeStructuredData>,
   relationsData: Map<number, AnimeRelation[]>,
+  imageConfig: BangumiImageConfig,
   full = false
 ): Promise<ParsedAnime> {
   const bgmID = parseInt(String(rawData.bgmid));
@@ -105,19 +117,21 @@ async function parseSingleAnimeData(
 
     if (!structured || (structured.name === null && structured.name_cn === null)) {
       await ensureStructuredData(bgmID);
-      return parseSingleAnimeWithoutBgm(rawData);
+      return parseSingleAnimeWithoutBgm(rawData, imageConfig);
     }
 
     const poster = structured.images?.large
-      ? appendPosterSuffix(structured.images.large) ?? undefined
+      ? transformBangumiImageUrl(structured.images.large, imageConfig, {
+          appendSuffix: true,
+        }) ?? undefined
       : rawData.poster || undefined;
 
     const images = {
-      large: structured.images?.large || undefined,
-      common: structured.images?.common || undefined,
-      medium: structured.images?.medium || undefined,
-      small: structured.images?.small || undefined,
-      grid: structured.images?.grid || undefined,
+      large: transformBangumiImageUrl(structured.images?.large, imageConfig) || undefined,
+      common: transformBangumiImageUrl(structured.images?.common, imageConfig) || undefined,
+      medium: transformBangumiImageUrl(structured.images?.medium, imageConfig) || undefined,
+      small: transformBangumiImageUrl(structured.images?.small, imageConfig) || undefined,
+      grid: transformBangumiImageUrl(structured.images?.grid, imageConfig) || undefined,
       poster,
     };
 
@@ -186,10 +200,14 @@ async function parseSingleAnimeData(
     return thisAnimeData;
   }
 
-  return parseSingleAnimeWithoutBgm(rawData);
+  return parseSingleAnimeWithoutBgm(rawData, imageConfig);
 }
 
-function parseSingleAnimeWithoutBgm(rawData: RawAnimeRow): ParsedAnime {
+function parseSingleAnimeWithoutBgm(
+  rawData: RawAnimeRow,
+  imageConfig: BangumiImageConfig
+): ParsedAnime {
+  const poster = transformBangumiImageUrl(rawData.poster, imageConfig);
   return {
     id: parseInt(String(rawData.id)),
     bgmID: parseInt(String(rawData.bgmid)) || undefined,
@@ -201,12 +219,14 @@ function parseSingleAnimeWithoutBgm(rawData: RawAnimeRow): ParsedAnime {
       nsfw: /\[NSFW\]/i.test(rawData.title || ""),
     },
     images: {
-      small: rawData.poster || undefined,
-      grid: rawData.poster || undefined,
-      large: rawData.poster || undefined,
-      medium: rawData.poster || undefined,
-      common: rawData.poster || undefined,
-      poster: rawData.poster || undefined,
+      small: poster || undefined,
+      grid: poster || undefined,
+      large: poster || undefined,
+      medium: poster || undefined,
+      common: poster || undefined,
+      poster: transformBangumiImageUrl(rawData.poster, imageConfig, {
+        appendSuffix: true,
+      }) || undefined,
     },
     deleted: false,
     episode_start: rawData.episode_start as number | null | undefined,
@@ -304,7 +324,36 @@ async function getRelationsData(
 
 // --- Structured data from subjects + child tables ---
 
-function buildEmptyStructured() {
+interface StructuredDataImages {
+  large: string | null;
+  common: string | null;
+  medium: string | null;
+  small: string | null;
+  grid: string | null;
+}
+
+interface AnimeStructuredData {
+  name: string | null;
+  name_cn: string | null;
+  summary: string | null;
+  nsfw: boolean | null;
+  platform: string | null;
+  date: string | null;
+  eps: number | null;
+  total_episodes: number | null;
+  series: boolean | null;
+  rating: StructuredRating | undefined;
+  images: StructuredDataImages | null;
+  tags: StructuredTag[];
+  meta_tags: string[];
+  ep_count: number;
+  infobox: StructuredInfoboxItem[];
+  episodes: StructuredEpisode[];
+  characters: StructuredCharacter[];
+  collection: { wish: number; collect: number; doing: number; on_hold: number; dropped: number };
+}
+
+function buildEmptyStructured(): AnimeStructuredData {
   return {
     name: null as string | null,
     name_cn: null as string | null,
@@ -316,13 +365,7 @@ function buildEmptyStructured() {
     total_episodes: null as number | null,
     series: null as boolean | null,
     rating: undefined as StructuredRating | undefined,
-    images: null as {
-      large: string | null;
-      common: string | null;
-      medium: string | null;
-      small: string | null;
-      grid: string | null;
-    } | null,
+    images: null,
     tags: [] as StructuredTag[],
     meta_tags: [] as string[],
     ep_count: 0,
@@ -335,9 +378,10 @@ function buildEmptyStructured() {
 
 async function getStructuredData(
   bgmIDList: number[],
-  full: boolean
-): Promise<Map<number, ReturnType<typeof buildEmptyStructured>>> {
-  const result = new Map<number, ReturnType<typeof buildEmptyStructured>>();
+  full: boolean,
+  imageConfig: BangumiImageConfig
+): Promise<Map<number, AnimeStructuredData>> {
+  const result = new Map<number, AnimeStructuredData>();
 
   if (bgmIDList.length === 0) return result;
 
@@ -376,11 +420,11 @@ async function getStructuredData(
       counts: [],
     };
     structured.images = {
-      large: rewriteBgmImageUrl(row.image_large),
-      common: rewriteBgmImageUrl(row.image_common),
-      medium: rewriteBgmImageUrl(row.image_medium),
-      small: rewriteBgmImageUrl(row.image_small),
-      grid: rewriteBgmImageUrl(row.image_grid),
+      large: row.image_large,
+      common: row.image_common,
+      medium: row.image_medium,
+      small: row.image_small,
+      grid: row.image_grid,
     };
     structured.collection = {
       wish: row.collect_wish ?? 0,
@@ -531,10 +575,10 @@ async function getStructuredData(
             locked: a.person_locked === 1,
             images: a.person_image_large
               ? {
-                  large: rewriteBgmImageUrl(a.person_image_large) || "",
-                  medium: rewriteBgmImageUrl(a.person_image_medium) || "",
-                  small: rewriteBgmImageUrl(a.person_image_small) || "",
-                  grid: rewriteBgmImageUrl(a.person_image_grid) || "",
+                  large: transformBangumiImageUrl(a.person_image_large, imageConfig) || "",
+                  medium: transformBangumiImageUrl(a.person_image_medium, imageConfig) || "",
+                  small: transformBangumiImageUrl(a.person_image_small, imageConfig) || "",
+                  grid: transformBangumiImageUrl(a.person_image_grid, imageConfig) || "",
                 }
               : undefined,
             careers: a.careers ?? [],
@@ -542,10 +586,10 @@ async function getStructuredData(
         };
         if (c.char_image_large) {
           charResult.images = {
-            large: rewriteBgmImageUrl(c.char_image_large) || "",
-            medium: rewriteBgmImageUrl(c.char_image_medium) || "",
-            small: rewriteBgmImageUrl(c.char_image_small) || "",
-            grid: rewriteBgmImageUrl(c.char_image_grid) || "",
+            large: transformBangumiImageUrl(c.char_image_large, imageConfig) || "",
+            medium: transformBangumiImageUrl(c.char_image_medium, imageConfig) || "",
+            small: transformBangumiImageUrl(c.char_image_small, imageConfig) || "",
+            grid: transformBangumiImageUrl(c.char_image_grid, imageConfig) || "",
           };
         }
         return charResult;

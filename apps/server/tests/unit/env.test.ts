@@ -15,7 +15,6 @@ const SNAPSHOT_ENV = { ...process.env };
 const FULL_ENV = {
   MYSQL_URL: "mysql://user:pass@localhost:3306/mydb",
   BANGUMI_API_HOST: "https://api.bgm.tv",
-  BANGUMI_IMAGE_HOST: "https://lain.bgm.tv/",
   LOG_LEVEL: "info",
   LOG_DIR: "logs",
   LOG_FILE: "app.log",
@@ -49,7 +48,6 @@ describe("env config", () => {
         database: "mydb",
       });
       expect(config.bangumi.host).toBe("https://api.bgm.tv");
-      expect(config.bangumiImage.host).toBe("https://lain.bgm.tv/");
       expect(config.log).toEqual({
         level: "info",
         dir: "logs",
@@ -73,7 +71,6 @@ describe("env config", () => {
       Object.assign(process.env, {
         MYSQL_URL: "mysql://u:p@localhost:3306/db",
         BANGUMI_API_HOST: "https://api.bgm.tv",
-        BANGUMI_IMAGE_HOST: "https://lain.bgm.tv/",
         SECURITY_TRUST_PROXY: "true",
         SECURITY_LOGIN_MAX_TRY: "5",
         SECURITY_BAN_WAIT_MINUTES: "10",
@@ -215,7 +212,6 @@ describe("env config", () => {
     it("loads values from .env file", async () => {
       const dotEnvContent = `MYSQL_URL=mysql://fromfile:pass@dbhost:3307/filedb
 BANGUMI_API_HOST=https://api.fromenv.tv
-BANGUMI_IMAGE_HOST=https://img.fromenv.tv/
 LOG_LEVEL=debug
 LOG_DIR=custom_logs
 LOG_FILE=custom.log
@@ -249,7 +245,6 @@ SECURITY_LOGIN_MAX_TRY=3
         ...SNAPSHOT_ENV,
         MYSQL_URL: "mysql://env:good@envhost:3306/envdb",
         BANGUMI_API_HOST: "https://api.fromenv.tv",
-        BANGUMI_IMAGE_HOST: "https://img.bgm.tv/",
         SECURITY_TRUST_PROXY: "true",
         SECURITY_LOGIN_MAX_TRY: "99",
         SECURITY_BAN_WAIT_MINUTES: "1",
@@ -270,7 +265,6 @@ MYSQL_URL=mysql://u:p@localhost:3306/db
 
 # another comment
 BANGUMI_API_HOST=https://api.bgm.tv
-BANGUMI_IMAGE_HOST=https://img.bgm.tv/
 SECURITY_TRUST_PROXY=true
 SECURITY_LOGIN_MAX_TRY=10
 
@@ -292,7 +286,6 @@ SECURITY_TOKEN_EXPIRATION_DAYS=30
     it("trims whitespace from keys and values", async () => {
       const dotEnvContent = `  MYSQL_URL  =  mysql://u:p@localhost:3306/db  
   BANGUMI_API_HOST  =  https://api.bgm.tv  
-  BANGUMI_IMAGE_HOST=https://img.bgm.tv/
   SECURITY_TRUST_PROXY=true
   SECURITY_LOGIN_MAX_TRY=10
   SECURITY_BAN_WAIT_MINUTES=1
