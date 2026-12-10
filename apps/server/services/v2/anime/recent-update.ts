@@ -6,7 +6,7 @@ import { drives } from "../../../common/database/schema/drive.js";
 import { parseAnime, type RawAnimeRow } from "../parser/anime.js";
 import { normalizeEpisodeNumber } from "../../../common/tools/episode-normalize.js";
 import type { FileParseResult } from "@lavaanime/shared";
-import { parseRecentFileName } from "./recent-update-parse.js";
+import { parseRecentFile } from "./recent-update-parse.js";
 
 export interface RecentUpdateRecord {
   id: number;
@@ -112,18 +112,18 @@ function buildParseResult(
   relativePath: string,
   episodeStart: number | null
 ): FileParseResult | null {
-  const parsed = parseRecentFileName(name);
-  if (!parsed || !isVideoFile(name, parsed)) return null;
+  const parsed = parseRecentFile(name);
+  if (!parsed || !isVideoFile(name, parsed.result)) return null;
 
-  let episode = parsed.episode ?? undefined;
+  let episode = parsed.result.episode ?? undefined;
 
   if (isSpecialFile(name, relativePath)) {
     episode = undefined;
-  } else if (episode != null) {
+  } else if (episode != null && !parsed.episodeIsAbsolute) {
     episode = normalizeEpisodeNumber(episode, episodeStart);
   }
 
-  return { ...parsed, episode };
+  return { ...parsed.result, episode };
 }
 
 function mergeGroups(

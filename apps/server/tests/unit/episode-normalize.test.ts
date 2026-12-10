@@ -4,6 +4,7 @@ import {
   normalizeAbsoluteNumber,
   normalizeStructuredEpisodes,
   resolveFileEpisode,
+  parseDualEpisodeAbsolute,
 } from "../../common/tools/episode-normalize.js";
 import type { StructuredEpisode } from "@lavaanime/shared";
 
@@ -45,6 +46,30 @@ describe("normalizeEpisodeNumber (字串版)", () => {
     expect(normalizeEpisodeNumber(1, 13)).toBe("13");
     expect(normalizeEpisodeNumber(13, 13)).toBe("13");
     expect(normalizeEpisodeNumber(25, null)).toBe("25");
+  });
+
+  it("双编号（本季/绝对）直接取绝对集号，不再按 start 上推", () => {
+    expect(normalizeEpisodeNumber("5/53", 49)).toBe("53");
+    expect(normalizeEpisodeNumber("7/55", 49)).toBe("55");
+    expect(normalizeEpisodeNumber("5/53", 54)).toBe("53");
+    expect(normalizeEpisodeNumber("5/53", null)).toBe("53");
+    expect(normalizeEpisodeNumber("5/53", 1)).toBe("53");
+  });
+});
+
+describe("parseDualEpisodeAbsolute", () => {
+  it("斜杠前的本季集号被丢弃", () => {
+    expect(parseDualEpisodeAbsolute("5/53")).toBe("53");
+    expect(parseDualEpisodeAbsolute("07/55")).toBe("55");
+    expect(parseDualEpisodeAbsolute("5 / 53")).toBe("53");
+  });
+
+  it("非双编号形态返回 undefined", () => {
+    expect(parseDualEpisodeAbsolute("53")).toBeUndefined();
+    expect(parseDualEpisodeAbsolute("5-53")).toBeUndefined();
+    expect(parseDualEpisodeAbsolute("SP1")).toBeUndefined();
+    expect(parseDualEpisodeAbsolute("5/0")).toBeUndefined();
+    expect(parseDualEpisodeAbsolute(null)).toBeUndefined();
   });
 });
 
@@ -94,6 +119,14 @@ describe("resolveFileEpisode", () => {
     expect(
       resolveFileEpisode("13", "video", { episode_start: 13, eps: 24 })
     ).toBe("13");
+  });
+  it("双编号取绝对集号", () => {
+    expect(
+      resolveFileEpisode("5/53", "video", { episode_start: 49, eps: 24 })
+    ).toBe("53");
+    expect(
+      resolveFileEpisode("7/55", "video", { episode_start: 49, eps: 24 })
+    ).toBe("55");
   });
   it("无集数 + eps==1 + video: 归并到唯一按钮", () => {
     expect(

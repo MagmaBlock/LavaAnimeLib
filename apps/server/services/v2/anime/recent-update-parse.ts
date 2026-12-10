@@ -1,5 +1,6 @@
 import parseFileName from "anime-file-parser";
 import type { FileParseResult } from "@lavaanime/shared";
+import { parseDualEpisodeAbsolute } from "../../../common/tools/episode-normalize.js";
 
 /**
  * 首页「近期更新」专用的文件名解析补丁。
@@ -98,9 +99,15 @@ function sameGroup(group: FileParseResult["groups"][number], raw: string): boole
   return group.raw === raw || group.result === raw;
 }
 
-export function parseRecentFileName(
+export interface RecentFileNameParse {
+  result: FileParseResult;
+  /** 集数已取文件里的绝对集号，不能再按 episode_start 上推。 */
+  episodeIsAbsolute: boolean;
+}
+
+export function parseRecentFile(
   fileName: string
-): FileParseResult | null {
+): RecentFileNameParse | null {
   let parsed: FileParseResult;
   try {
     parsed = parseFileName(fileName) as FileParseResult;
@@ -144,5 +151,19 @@ export function parseRecentFileName(
     if (episode != null) result.episode = episode;
   }
 
-  return result;
+  // `[05_53]` 会被 anime-file-parser 拼成 "5/53"，后者才是绝对集号。
+  let episodeIsAbsolute = false;
+  const dualAbsolute = parseDualEpisodeAbsolute(result.episode);
+  if (dualAbsolute != null) {
+    result.episode = dualAbsolute;
+    episodeIsAbsolute = true;
+  }
+
+  return { result, episodeIsAbsolute };
+}
+
+export function parseRecentFileName(
+  fileName: string
+): FileParseResult | null {
+  return parseRecentFile(fileName)?.result ?? null;
 }

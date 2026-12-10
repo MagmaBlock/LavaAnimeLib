@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import parseFileName from "anime-file-parser";
 import type { FileParseResult } from "@lavaanime/shared";
-import { parseRecentFileName } from "../../services/v2/anime/recent-update-parse.js";
+import { parseRecentFile, parseRecentFileName } from "../../services/v2/anime/recent-update-parse.js";
 
 interface Case {
   name: string;
@@ -64,6 +64,18 @@ const CASES: Case[] = [
     episode: "53",
     title: "Kusuriya no Hitorigoto",
     groups: ["Studio GreenTea"],
+  },
+  {
+    name: "[Kusuriya no Hitorigoto S3][05_53][1080p][AVC AAC][CHT].mkv",
+    episode: "53",
+    title: "Kusuriya no Hitorigoto S3",
+    groups: ["Kusuriya no Hitorigoto S3"],
+  },
+  {
+    name: "[Kusuriya no Hitorigoto S3][07_55][1080p][AVC AAC][CHT].mkv",
+    episode: "55",
+    title: "Kusuriya no Hitorigoto S3",
+    groups: ["Kusuriya no Hitorigoto S3"],
   },
   {
     name: "[ANi] Mushoku Tensei III - [12] [1080P][Baha].mp4",
@@ -145,6 +157,46 @@ describe("parseRecentFileName（近期更新文件名补丁）", () => {
       expect(patched.videoQuality).toEqual(raw.videoQuality);
       expect(patched.videoSubtitle).toEqual(raw.videoSubtitle);
     }
+  });
+
+  it("相近写法的集数解析结果保持不变", () => {
+    const cases: Array<[string, string]> = [
+      ["[Kusuriya no Hitorigoto S3][05-53][1080p].mkv", "5-53"],
+      ["[Kusuriya no Hitorigoto S3][05~53][1080p].mkv", "5"],
+      ["[Kusuriya no Hitorigoto S3] #05-53 [1080p].mkv", "5"],
+      ["[Kusuriya no Hitorigoto S3] - 05 [1080p].mkv", "5"],
+      ["[Kusuriya no Hitorigoto S3][05][1080p].mkv", "5"],
+    ];
+
+    for (const [name, episode] of cases) {
+      expect(parseRecentFileName(name)!.episode).toBe(episode);
+    }
+  });
+
+  it("双编号不会返回带斜杠的集数", () => {
+    const names = [
+      "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv",
+      "[Kusuriya no Hitorigoto S3][07_55][1080p].mkv",
+    ];
+
+    for (const name of names) {
+      const episode = parseRecentFileName(name)!.episode;
+      expect(episode).toMatch(/^\d+$/);
+      expect(episode).not.toContain("/");
+    }
+  });
+
+  it("双编号会被标记为绝对集号，避免再次按季上推", () => {
+    const parsed = parseRecentFile(
+      "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv"
+    )!;
+
+    expect(parsed.episodeIsAbsolute).toBe(true);
+    expect(parsed.result.episode).toBe("53");
+    expect(
+      parseRecentFile("[Kusuriya no Hitorigoto S3][05][1080p].mkv")!
+        .episodeIsAbsolute
+    ).toBe(false);
   });
 
   it("空文件名或无法解析时返回 null", () => {

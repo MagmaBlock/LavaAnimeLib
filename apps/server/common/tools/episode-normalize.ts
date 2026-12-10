@@ -1,6 +1,26 @@
 import type { StructuredEpisode } from "@lavaanime/shared";
 
 /**
+ * anime-file-parser 会把 `[05_53]`（本季集号_绝对集号）拼成 "5/53"。
+ * 斜杠后是作品从第一季起连续编号的绝对集号，直接取后者，不能再按季偏移上推。
+ */
+const DUAL_EPISODE_PATTERN = /^\s*(\d{1,4})\s*\/\s*(\d{1,4})\s*$/;
+
+export function parseDualEpisodeAbsolute(
+  input: string | null | undefined
+): string | undefined {
+  if (input == null) return undefined;
+  const match = DUAL_EPISODE_PATTERN.exec(input);
+  if (!match) return undefined;
+
+  const absolute = Number.parseInt(match[2], 10);
+  if (!Number.isInteger(absolute) || absolute < 1 || absolute > 1999) {
+    return undefined;
+  }
+  return String(absolute);
+}
+
+/**
  * 集数归一化纯函数: 把"季内编号"映射到"绝对编号空间"。
  *
  * 规则: 若 n < start, 视为按上一季续编, 输出 n + (start - 1); 否则原样保留。
@@ -13,11 +33,13 @@ export function normalizeEpisodeNumber(
   start: number | null | undefined
 ): string | undefined {
   if (input == null) return undefined;
-  if (start == null || start <= 1) {
-    return typeof input === "number" ? String(input) : input;
-  }
 
   const raw = typeof input === "number" ? String(input) : input;
+  const dualAbsolute = parseDualEpisodeAbsolute(raw);
+  if (dualAbsolute != null) return dualAbsolute;
+
+  if (start == null || start <= 1) return raw;
+
   const match = /^(\d+)(?:\.(\d+))?$/.exec(raw);
   if (!match) return raw;
 

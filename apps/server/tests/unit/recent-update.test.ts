@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../common/database/connection.js";
 import { fileIndex } from "../../common/database/schema/file-index.js";
 import { drives } from "../../common/database/schema/drive.js";
+import { anime } from "../../common/database/schema/anime.js";
 import {
   getRecentUpdates,
   invalidateRecentUpdateCache,
@@ -184,6 +185,59 @@ describe("getRecentUpdates（文件索引来源）", () => {
 
     for (const item of result) {
       expect(item.anime?.title).toBe("测试番剧A");
+    }
+  });
+
+  it("双编号文件名取绝对集号，结果为纯数字", async () => {
+    const now = new Date(Date.now() - 60 * 60 * 1000);
+    await addFile(
+      "1A",
+      "[Kusuriya no Hitorigoto S3][05_53][1080p][AVC AAC][CHT].mkv",
+      now,
+    );
+    await addFile(
+      "1A",
+      "[Kusuriya no Hitorigoto S3][07_55][1080p][AVC AAC][CHT].mkv",
+      new Date(now.getTime() - 1000),
+    );
+
+    const result = await getRecentUpdates(0, 10, false);
+
+    expect(result.map((item) => item.parseResult.episode).sort()).toEqual([
+      "53",
+      "55",
+    ]);
+    for (const item of result) {
+      expect(item.parseResult.episode).toMatch(/^\d+$/);
+    }
+  });
+
+  it("双编号与 episode_start 对不上时仍以文件里的绝对集号为准", async () => {
+    const index = "2026年/1月冬/双编号测试番 900001";
+    await db.insert(anime).values({
+      year: "2026年",
+      type: "1月冬",
+      name: "双编号测试番 900001",
+      title: "双编号测试番",
+      bgmid: null,
+      episode_start: 54,
+    });
+
+    try {
+      await addFile(
+        "1A",
+        "[Kusuriya no Hitorigoto S3][05_53][1080p].mkv",
+        new Date(Date.now() - 60 * 60 * 1000),
+        index,
+      );
+
+      const result = await getRecentUpdates(0, 10, false);
+
+      expect(result).toHaveLength(1);
+      // 若再按 episode_start=54 上推会得到 106，必须保持文件里的 53。
+      expect(result[0].parseResult.episode).toBe("53");
+    } finally {
+      await db.delete(anime).where(eq(anime.name, "双编号测试番 900001"));
     }
   });
 
