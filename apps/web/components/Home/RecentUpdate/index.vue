@@ -22,7 +22,7 @@
         <NSkeleton
           v-for="a in skeletonCount"
           :key="a"
-          class="h-[290px] w-[156px] shrink-0 snap-start rounded-xl md:h-40 md:w-auto"
+          class="h-[316px] w-[156px] shrink-0 snap-start rounded-xl md:h-40 md:w-auto"
         />
       </template>
 
@@ -59,13 +59,6 @@
               loading="lazy"
               decoding="async"
             />
-            <!-- 手机端集数角标 -->
-            <span
-              v-if="record.parseResult?.episode"
-              class="absolute left-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-white md:hidden"
-            >
-              第 {{ record.parseResult?.episode }} 话
-            </span>
           </div>
           <div
             v-else
@@ -96,7 +89,15 @@
               </NEllipsis>
             </div>
 
-            <!-- 手机端信息：字幕组 + 时间；无海报时补集数 -->
+            <!-- 手机端集数：放在海报下方的文字区，避免遮挡海报 -->
+            <div
+              v-if="record.parseResult?.episode"
+              class="mt-0.5 text-xs font-medium text-blue-600 md:hidden dark:text-blue-400"
+            >
+              第 {{ record.parseResult?.episode }} 话
+            </div>
+
+            <!-- 手机端信息：字幕组 + 时间 -->
             <div
               class="mt-auto flex items-center justify-between gap-2 text-xs opacity-70 md:hidden"
             >
@@ -104,27 +105,11 @@
                 <NIcon v-if="record.parseResult?.groups?.length">
                   <Icon name="material-symbols:group" />
                 </NIcon>
-                <NIcon
-                  v-else-if="
-                    !record.anime?.images?.poster &&
-                    record.parseResult?.episode
-                  "
-                >
-                  <Icon name="material-symbols:stack" />
-                </NIcon>
                 <span class="truncate">
                   <template v-if="record.parseResult?.groups?.length">
                     <template v-for="group in record.parseResult?.groups">
                       {{ group.result }}
                     </template>
-                  </template>
-                  <template
-                    v-else-if="
-                      !record.anime?.images?.poster &&
-                      record.parseResult?.episode
-                    "
-                  >
-                    第 {{ record.parseResult?.episode }} 话
                   </template>
                 </span>
               </div>
