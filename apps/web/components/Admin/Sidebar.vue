@@ -1,20 +1,8 @@
 <template>
   <div class="flex flex-col h-full">
     <div class="py-5 pl-5 pr-3 flex items-center gap-3">
-      <NuxtLink to="/" class="shrink-0">
-        <img
-          src="/icon.svg"
-          alt="Logo"
-          class="w-9 h-9 rounded-lg active:brightness-90 active:scale-95 transition"
-        />
-      </NuxtLink>
-      <div class="flex-1 min-w-0">
-        <div class="text-base font-semibold text-gray-800 dark:text-gray-200 leading-tight">
-          管理员后台
-        </div>
-        <div class="text-xs text-gray-400 dark:text-gray-500 leading-tight">
-          LavaAnime Admin
-        </div>
+      <div class="flex-1 min-w-0 text-base font-semibold text-gray-800 dark:text-gray-200">
+        管理员后台
       </div>
       <NButton
         quaternary
@@ -32,10 +20,8 @@
     <div class="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-4">
       <NMenu
         :value="activeKey"
-        :expanded-keys="expandedKeys"
         :options="menuOptions"
         @update:value="handleMenuClick"
-        @update:expanded-keys="handleExpandedKeys"
         class="w-full"
       />
     </div>
@@ -54,6 +40,14 @@ function renderIcon(icon: string) {
   return () => h(Icon, { icon });
 }
 
+function renderGroupLabel(label: string, icon: string) {
+  return () =>
+    h("span", { class: "inline-flex items-center gap-1.5" }, [
+      h(Icon, { icon, width: 14, height: 14 }),
+      label,
+    ]);
+}
+
 const menuOptions = [
   {
     label: "仪表盘",
@@ -65,54 +59,89 @@ const menuOptions = [
     key: "d1",
   },
   {
-    label: "内容管理",
-    key: "content-group",
-    icon: renderIcon("fluent:collections-24-regular"),
+    type: "group" as const,
+    label: renderGroupLabel("站点设置", "fluent:settings-24-regular"),
+    key: "group-site",
     children: [
-      { label: "主页头图", key: "admin-header" },
-      { label: "索引页活动", key: "admin-index-activity" },
-      { label: "站点代码", key: "admin-site-code" },
-      { label: "站点信息", key: "admin-site-info" },
-      { label: "首页推荐位", key: "admin-home-collection" },
-      { label: "存储节点", key: "admin-drive" },
-      { label: "文件索引", key: "admin-file-index" },
-      { label: "Bangumi 缓存", key: "admin-bangumi-cache" },
-      { label: "番剧编辑", key: "admin-anime" },
+      {
+        label: "主页头图",
+        key: "admin-header",
+        icon: renderIcon("fluent:image-24-regular"),
+      },
+      {
+        label: "索引页活动",
+        key: "admin-index-activity",
+        icon: renderIcon("fluent:megaphone-loud-24-regular"),
+      },
+      {
+        label: "站点代码",
+        key: "admin-site-code",
+        icon: renderIcon("fluent:code-24-regular"),
+      },
+      {
+        label: "站点信息",
+        key: "admin-site-info",
+        icon: renderIcon("fluent:info-24-regular"),
+      },
+      {
+        label: "首页推荐位",
+        key: "admin-home-collection",
+        icon: renderIcon("fluent:star-24-regular"),
+      },
     ],
   },
   {
-    type: "divider" as const,
-    key: "d2",
+    type: "group" as const,
+    label: renderGroupLabel("番剧与文件", "fluent:collections-24-regular"),
+    key: "group-media",
+    children: [
+      {
+        label: "番剧编辑",
+        key: "admin-anime",
+        icon: renderIcon("fluent:movies-and-tv-24-regular"),
+      },
+      {
+        label: "存储节点",
+        key: "admin-drive",
+        icon: renderIcon("fluent:server-24-regular"),
+      },
+      {
+        label: "文件索引",
+        key: "admin-file-index",
+        icon: renderIcon("fluent:folder-open-24-regular"),
+      },
+      {
+        label: "Bangumi 缓存",
+        key: "admin-bangumi-cache",
+        icon: renderIcon("fluent:database-24-regular"),
+      },
+    ],
   },
   {
-    label: "用户管理",
-    key: "admin-user",
-    icon: renderIcon("fluent:people-24-regular"),
-  },
-  {
-    type: "divider" as const,
-    key: "d3",
-  },
-  {
-    label: "邀请码管理",
-    key: "admin-invite",
-    icon: renderIcon("fluent:key-24-regular"),
+    type: "group" as const,
+    label: renderGroupLabel("用户与权限", "fluent:people-24-regular"),
+    key: "group-users",
+    children: [
+      {
+        label: "用户管理",
+        key: "admin-user",
+        icon: renderIcon("fluent:people-24-regular"),
+      },
+      {
+        label: "邀请码管理",
+        key: "admin-invite",
+        icon: renderIcon("fluent:key-24-regular"),
+      },
+    ],
   },
 ];
-
-const expandedKeys = ref(["content-group"]);
 
 const activeKey = computed(() => {
   return (route.name as string) ?? null;
 });
 
 function handleMenuClick(key: string) {
-  if (key === "content-group") return;
   router.push({ name: key });
   emit("navigate");
-}
-
-function handleExpandedKeys(keys: string[]) {
-  expandedKeys.value = keys;
 }
 </script>
