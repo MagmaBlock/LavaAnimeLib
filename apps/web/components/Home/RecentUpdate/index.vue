@@ -46,12 +46,12 @@
         "
       >
         <div
-          class="flex h-full flex-col gap-2 rounded-xl bg-[#F4F5F7] p-2 transition hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:grid-cols-3"
+          class="surface-card flex h-full flex-col gap-2 rounded-xl bg-[#F4F5F7] p-2 transition hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:grid-cols-3"
         >
           <!-- 海报：独立圆角，四角一致 -->
           <div
             v-if="record.anime?.images?.poster"
-            class="relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-700"
+            class="surface-placeholder relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg dark:bg-zinc-700"
           >
             <img
               :src="record.anime?.images?.poster"
@@ -62,7 +62,7 @@
           </div>
           <div
             v-else
-            class="relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-700 md:hidden"
+            class="surface-placeholder relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg dark:bg-zinc-700 md:hidden"
           >
             <Icon
               name="material-symbols:movie"

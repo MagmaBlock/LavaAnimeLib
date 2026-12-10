@@ -33,7 +33,7 @@
               <div class="space-y-2">
                 <div v-for="entry in ratingRows" :key="entry.star" class="grid grid-cols-[2.5rem_1fr_3rem] items-center gap-2 text-sm">
                   <span class="text-right text-xs font-medium text-gray-500 dark:text-zinc-400">{{ entry.star }}星</span>
-                  <div class="h-2.5 overflow-hidden rounded-full bg-gray-200/70 dark:bg-zinc-800">
+                  <div class="h-2.5 overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-800">
                     <div
                       class="h-full rounded-full transition-all duration-500"
                       :style="{ width: entry.percent + '%', backgroundColor: barColor(entry.star) }"
@@ -50,7 +50,7 @@
                 <div
                   v-for="item in statItems"
                   :key="item.key"
-                  class="rounded-md bg-white/70 px-3 py-2 dark:bg-zinc-950/40"
+                  class="rounded-md bg-white px-3 py-2 dark:bg-zinc-950/40"
                 >
                   <div class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-zinc-500">
                     <Icon :name="item.icon" :class="item.iconClass" />

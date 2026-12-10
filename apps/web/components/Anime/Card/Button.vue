@@ -23,11 +23,8 @@ const activeColorClass = computed(() => {
       "active:bg-blue-500 dark:active:bg-blue-700",
     ];
   } else {
-    return [
-      "bg-zinc-100 dark:bg-zinc-800",
-      "hover:bg-zinc-200 dark:hover:bg-zinc-700",
-      "active:bg-zinc-300 dark:active:bg-zinc-800",
-    ];
+    // 卡片内是纯白小块（见 surface.css），白底页面上是浅灰小块
+    return ["surface-control"];
   }
 });
 

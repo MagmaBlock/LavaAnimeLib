@@ -1,5 +1,72 @@
 /*
- * 方案 B：页面保持纯白，卡片用无边框浅灰底区分层级。
+ * 表面层级（方案 B）：纯白页面 + 无边框浅灰卡片 + 卡片内浮起的浅色控件。
+ *
+ * 浅色模式的阶梯：
+ *   L0 页面底色        #FFFFFF
+ *   L1 卡片            #F4F5F7（无边框、无阴影）
+ *   L2 卡片内的控件     #FFFFFF（hover #ECEEF1 / active #E5E7EB）
+ *   页面上的控件        #F0F1F3（与卡片同色系，但宿主是白底，不会融平）
+ *
+ * 深色模式沿用原有的 zinc-900 卡片 + zinc-800 控件，层级不变。
+ *
+ * 用法：
+ *   .surface-card        标记「浅灰卡片」容器，卡片内的 .surface-control 自动升为纯白
+ *   .surface-control     可点击控件（按钮 / 集数格 / 线路项 / 列表项）
+ *   .surface-placeholder 骨架、占位块（比卡片更深一档，示意「这里是空的」）
+ */
+
+:root {
+  --surface-control: #f0f1f3;
+  --surface-control-hover: #e6e8ec;
+  --surface-control-press: #dfe2e7;
+  --surface-placeholder: #e6e8ec;
+}
+
+html.dark {
+  --surface-control: #27272a;
+  --surface-control-hover: #3f3f46;
+  --surface-control-press: #3f3f46;
+  --surface-placeholder: #3f3f46;
+}
+
+/*
+ * 浅灰卡片上下文：卡片内的控件改用纯白，从灰卡上干净地浮出一档。
+ * NCard 由 NaiveUI 渲染，拿不到自定义 class，这里直接按 .n-card 下发变量。
+ */
+html:not(.dark) .surface-card,
+html:not(.dark) .n-card {
+  --surface-control: #ffffff;
+  --surface-control-hover: #eceef1;
+  --surface-control-press: #e5e7eb;
+  --surface-placeholder: #e6e8ec;
+}
+
+.surface-control {
+  background-color: var(--surface-control);
+}
+
+/* 触屏没有 hover，避免点过之后颜色「粘」在控件上 */
+@media (hover: hover) {
+  .surface-control:hover {
+    background-color: var(--surface-control-hover);
+  }
+}
+
+.surface-control:active {
+  background-color: var(--surface-control-press);
+}
+
+/* 不可点击的浅色小块（代码块、统计项、角色卡）：只取底色，不带 hover/press */
+.surface-raised {
+  background-color: var(--surface-control);
+}
+
+/* 占位块只在浅色模式接管，深色模式继续用组件里的 dark:bg-* 保持原样 */
+html:not(.dark) .surface-placeholder {
+  background-color: var(--surface-placeholder);
+}
+
+/*
  * 白色弹窗里的无边框输入框需要一层柔和灰底；弹窗内浅灰子块和
  * NCard 卡面里的输入框仍保持纯白，避免和宿主底色融在一起。
  */
