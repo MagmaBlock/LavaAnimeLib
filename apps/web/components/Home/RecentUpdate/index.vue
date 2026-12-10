@@ -212,13 +212,19 @@ const ignoreDuplicate = ref(true);
 const loading = ref(true);
 const showAll = ref(false);
 
-const desktopLimit = 12;
 const isMobile = useMediaQuery("(max-width: 767px)");
-const skeletonCount = computed(() => (isMobile.value ? 6 : 12));
+const isWide = useMediaQuery("(min-width: 1280px)");
+const isLg = useMediaQuery("(min-width: 1024px)");
+
+// 电脑端按当前列数保持 3 行，不把整屏都交给最近更新
+const desktopLimit = computed(() => (isWide.value ? 12 : isLg.value ? 9 : 6));
+const skeletonCount = computed(() =>
+  isMobile.value ? 6 : desktopLimit.value
+);
 
 const visibleData = computed(() => {
   if (isMobile.value) return data.value;
-  return showAll.value ? data.value : data.value.slice(0, desktopLimit);
+  return showAll.value ? data.value : data.value.slice(0, desktopLimit.value);
 });
 
 const getTimeInfo = (dateTime) => {
