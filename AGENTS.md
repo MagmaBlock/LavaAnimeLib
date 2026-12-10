@@ -102,6 +102,7 @@ pnpm typecheck        # 所有包类型检查
 pnpm start            # 生产启动（:8090，自动托管前端静态文件）
 pnpm test:full        # 全流程测试（启动 test db → 运行测试 → 停止清理） ⭐ 常规测试唯一推荐方式
 pnpm test             # 运行全部测试（需要自行启动 test db，仅用于调试时避免反复启停 db）
+pnpm test:web         # 仅运行前端纯逻辑单元测试（无需数据库，test:full 也会执行）
 
 # 数据库
 pnpm db:generate      # 生成 Drizzle 迁移文件
