@@ -62,7 +62,7 @@
             <!-- 手机端集数角标 -->
             <span
               v-if="record.parseResult?.episode"
-              class="absolute left-1.5 top-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-white md:hidden"
+              class="absolute left-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-white md:hidden"
             >
               第 {{ record.parseResult?.episode }} 话
             </span>
