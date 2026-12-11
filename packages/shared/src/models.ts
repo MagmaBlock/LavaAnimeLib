@@ -214,8 +214,53 @@ export interface FileParseResult {
   }>;
 }
 
+export type FileProbeStatus = "ok" | "partial" | "unsupported" | "failed";
+
+export interface VideoTrackInfo {
+  codec: string;
+  codecString: string;
+  profile: string | null;
+  bitDepth: number | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface AudioTrackInfo {
+  codec: string;
+  codecString: string;
+  channels: number | null;
+  language: string | null;
+  default: boolean;
+}
+
+export interface SubtitleTrackInfo {
+  codec: string;
+  codecString: string | null;
+  language: string | null;
+  default: boolean;
+  title: string | null;
+}
+
+export interface FileProbeMeta {
+  driveId: string;
+  path: string;
+  size: number;
+  modified: string | null;
+  container: string | null;
+  durationMs: number | null;
+  video: VideoTrackInfo | null;
+  audio: AudioTrackInfo[];
+  subtitles: SubtitleTrackInfo[];
+  status: FileProbeStatus;
+  engine: string;
+  engineVersion: string;
+  error: string | null;
+  probedAt: string;
+}
+
 export interface AnimeFileItem extends AggregatedFileItem {
   url?: string;
+  probeMeta?: FileProbeMeta | null;
   driver?: string;
   thumbnail?: string;
   updated?: string;

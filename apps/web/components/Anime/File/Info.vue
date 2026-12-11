@@ -26,13 +26,26 @@
       >
         {{ video?.parseResult?.extensionName?.result }}
       </NTag>
+      <!-- 实际编码 -->
+      <NTag
+        v-if="codecSummary"
+        class="mx-0.5 my-0.5 inline-flex bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-200"
+        size="small"
+        :bordered="false"
+      >
+        {{ codecSummary }}
+      </NTag>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { FileProbeMeta } from "@lavaanime/shared";
+import { buildCodecSummary } from "~/composables/media-capability";
+
 interface VideoInfo {
   type: string
+  probeMeta?: FileProbeMeta | null
   parseResult?: {
     tagedName?: Array<string | { type: string; result: string }>
     extensionName?: {
@@ -53,10 +66,12 @@ interface VideoInfo {
   }
 }
 
-defineProps<{
+const props = defineProps<{
   video?: VideoInfo
   active?: boolean
 }>()
+
+const codecSummary = computed(() => buildCodecSummary(props.video?.probeMeta))
 
 const tagType: Record<string, string> = {
   group: "info",

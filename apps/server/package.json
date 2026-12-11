@@ -34,6 +34,7 @@
     "drizzle-orm": "^0.45.2",
     "express": "^4.17.3",
     "lodash": "^4.17.21",
+    "mediabunny": "^1.66.7",
     "mysql2": "^3.16.0",
     "nodemailer": "^10.6.6",
     "p-limit": "^7.3.0",

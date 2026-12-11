@@ -14,6 +14,7 @@ import Artplayer from "artplayer";
 import SubtitlesOctopus from "libass-wasm/dist/js/subtitles-octopus.js";
 import { useLocalStorage, useThrottleFn, watchDebounced } from "@vueuse/core";
 import type { FileData, ParseResult } from "~/composables/anime";
+import type { MediaCapabilityResult } from "~/composables/media-capability";
 
 const props = defineProps<{
   activeFile?: (FileData[number] & { parseResult: ParseResult }) | null
@@ -21,6 +22,7 @@ const props = defineProps<{
   subtitleEnabled?: boolean
   localSubtitle?: { name: string; content: string; type: string } | null
   fileList?: FileData
+  capability?: MediaCapabilityResult | null
 
   findNextEpisode: (ep?: string) => string | undefined
   changeEpisode: (ep: string) => Promise<string | undefined>
@@ -34,7 +36,6 @@ const emit = defineEmits<{
 
 const message = useMessage();
 const notification = useNotification();
-const refreshPlayer = inject("refreshPlayer") as () => Promise<void>;
 const route = useRoute();
 
 const rememberRate = useLocalStorage("rememberRate", false);
@@ -117,6 +118,9 @@ watch(
 let artInstance: any;
 
 onMounted(() => {
+  // 关闭 Artplayer 内置的盲目重连，改由 video:error 按错误码处理
+  Artplayer.RECONNECT_TIME_MAX = 0;
+
   const options = {
     autoMini: true,
     autoplay: true,
@@ -171,15 +175,30 @@ onMounted(() => {
   artInstance = reactive(new Artplayer(options as any));
   emit('player-created', artInstance);
 
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let networkRetries = 0;
+  let fatalErrorUrl: string | null = null;
+
+  const clearRetryTimer = () => {
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  };
+
   watchDebounced(
     () => props.activeFile,
     async (newFile) => {
       if (!newFile?.url) return;
 
+      networkRetries = 0;
+      fatalErrorUrl = null;
+      clearRetryTimer();
+
       try {
         await artInstance.switchUrl(newFile?.url);
       } catch (error) {
-        message.error("播放失败, 正在重试");
+        console.error("切换视频失败:", error);
       }
 
       if (newFile?.parseResult?.extensionName?.type == "music") {
@@ -189,14 +208,55 @@ onMounted(() => {
     { immediate: true, debounce: 500 }
   );
 
-  artInstance.on("error", (error: any, reconnectTime: number) => {
-    console.log(error, reconnectTime);
-    if (reconnectTime == 5) {
-      refreshPlayer();
-      message.error("无法连接到此播放节点，请尝试换一个节点或检查网络", {
-        duration: 10000,
-      });
+  const handleVideoError = () => {
+    const errorCode = artInstance?.video?.error?.code;
+    artInstance.mask.show = false;
+    artInstance.notice.show = "";
+
+    if (errorCode !== 2 && errorCode !== 3 && errorCode !== 4) return;
+
+    const currentUrl = props.activeFile?.url ?? "";
+
+    if (errorCode === 2) {
+      if (networkRetries >= 3) {
+        message.error("网络中断，无法加载当前节点，请切换播放节点或片源", {
+          duration: 8000,
+        });
+        return;
+      }
+      const delay = [1500, 3000, 5000][networkRetries] ?? 5000;
+      networkRetries += 1;
+      message.info(`网络中断，正在重试（${networkRetries}/3）`);
+      clearRetryTimer();
+      retryTimer = setTimeout(() => {
+        if (props.activeFile?.url !== currentUrl) return;
+        try {
+          artInstance.video.load();
+          artInstance.play().catch(() => {});
+        } catch (error) {
+          console.error("重试加载视频失败:", error);
+        }
+      }, delay);
+      return;
     }
+
+    clearRetryTimer();
+    networkRetries = 0;
+    if (fatalErrorUrl === currentUrl) return;
+    fatalErrorUrl = currentUrl;
+
+    const reason =
+      props.capability?.verdict === "unsupported" && props.capability.reason
+        ? props.capability.reason
+        : "当前浏览器不支持此视频的编码格式（如 HEVC 10-bit / Hi10P）";
+    message.error(`${reason} 请切换同一话的其他片源，或使用外部播放器。`, {
+      duration: 10000,
+    });
+  };
+
+  artInstance.on("video:error", handleVideoError);
+  artInstance.on("video:canplaythrough", () => {
+    networkRetries = 0;
   });
 
   const reportPlaying = () => {
@@ -284,6 +344,7 @@ onMounted(() => {
   });
 
   onBeforeUnmount(() => {
+    if (retryTimer) clearTimeout(retryTimer);
     artInstance.destroy();
   });
 });

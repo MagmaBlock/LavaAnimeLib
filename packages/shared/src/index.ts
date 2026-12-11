@@ -23,6 +23,11 @@ export type {
   AggregatedFileItem,
   FileParseResult,
   AnimeFileItem,
+  FileProbeStatus,
+  FileProbeMeta,
+  VideoTrackInfo,
+  AudioTrackInfo,
+  SubtitleTrackInfo,
 } from "./models.js";
 export type {
   BangumiImages,
