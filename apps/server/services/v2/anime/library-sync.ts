@@ -5,26 +5,26 @@ import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { drives } from "../../../common/database/schema/drive.js";
 import { subjects } from "../../../common/database/schema/bangumi-subjects.js";
 import { isAnimeScopeExcluded } from "../../../common/tools/anime-scope.js";
+import {
+  ANIME_BGMID_SENTINEL,
+  ANIME_BGMID_SUFFIX_PATTERN,
+  ANIME_DIR_DEPTH,
+  ANIME_YEAR_PATTERN,
+  buildAnimeGroupKey,
+  buildAnimeIdentityKey,
+  parseAnimeDirectory,
+  type AnimeDirectory,
+} from "../../../common/tools/anime-identity.js";
 import { log } from "../../../common/tools/logger.js";
 import { getAnimeLibraryRules } from "./library-rules.js";
+import { recordAdminAudit } from "../admin/audit.js";
 
-/** 年目录: 2024 / 2024年 */
-const YEAR_PATTERN = /^\d{4}(?:年)?$/;
-/** 番剧目录名末尾的 Bangumi ID */
-const BGMID_SUFFIX_PATTERN = /(\d+)\s*$/;
-/** 番剧目录在 file_index 中的固定层级: /年/分类/番剧 */
-const ANIME_DIR_DEPTH = 3;
+export { parseAnimeDirectory };
+export type { AnimeDirectory };
 
-/** 非 Bangumi 作品的哨兵 ID, 不参与 Bangumi 缓存查询与同 ID 冲突检查 */
-const SENTINEL_BGMID = "000000";
 /** 扫描健康阈值: 超过 24 小时视为陈旧 */
 const SCAN_FRESH_MS = 24 * 60 * 60 * 1000;
 const INSERT_BATCH_SIZE = 500;
-
-/** 可从目录名标题中剥离的技术标记; 只列白名单, 保留其它方括号内容 */
-const TECHNICAL_TAG_PATTERN =
-  /\[(?:NSFW|BDRip|Ma10p|WEBRip|HEVC|10bit|1080p|2160p)\]/gi;
-const NSFW_TAG_PATTERN = /\[NSFW\]/i;
 
 const ANIME_TABLE_COLUMNS = {
   id: anime.id,
@@ -35,17 +35,6 @@ const ANIME_TABLE_COLUMNS = {
   title: anime.title,
   deleted: anime.deleted,
 };
-
-export interface AnimeDirectory {
-  /** 归一化目录路径 /年/分类/番剧 */
-  path: string;
-  year: string;
-  type: string;
-  name: string;
-  bgmid: string;
-  title: string;
-  nsfw: 0 | 1;
-}
 
 export interface AnimeRowRef {
   id: number;
@@ -64,6 +53,19 @@ export interface UnmatchedDirectory {
   driveIds: string[];
 }
 
+/** 同 bgmid、但目录名/年份/分类已变化的一等 diff。 */
+export interface RenamedAnime {
+  /** 既有 anime.id */
+  id: number;
+  /** 新目录 path */
+  path: string;
+  /** 修改前的行 */
+  before: AnimeRowRef;
+  /** 目录派生后的目标字段（title/nsfw 已按 Bangumi 缓存增强） */
+  after: AnimeDirectory;
+  reason: string;
+}
+
 export interface LibrarySyncPreview {
   /** 索引中存在、但 anime 表中没有的番剧目录 */
   discovered: AnimeDirectory[];
@@ -74,7 +76,9 @@ export interface LibrarySyncPreview {
    * 仅当该番剧所属的 年/分类 被本次参与识别的节点覆盖时才纳入。
    */
   missing: AnimeRowRef[];
-  /** 年目录下无法自动解析、或同 bgmid 冲突的目录（按 path 跨节点去重） */
+  /** 同 bgmid、但目录名/年份/分类已变化；默认不勾选，需人工确认后应用改名 */
+  renamed: RenamedAnime[];
+  /** 年目录下无法自动解析的目录（按 path 跨节点去重） */
   unmatched: UnmatchedDirectory[];
   /** 参与识别的有效目录总数（跨 drive 去重） */
   directoryCount: number;
@@ -103,12 +107,15 @@ export interface LibrarySyncSelection {
   restorable?: number[];
   /** 标记缺失条目使用 anime.id */
   missing?: number[];
+  /** 名称不一致/疑似改名条目使用 anime.id */
+  renamed?: number[];
 }
 
 export interface LibrarySyncApplyResult {
   inserted: number;
   restored: number;
   markedMissing: number;
+  renamed: number;
   /** 自动流程未执行缺失标记时的原因 */
   missingSkippedReason: string | null;
   preview: LibrarySyncPreview;
@@ -139,60 +146,10 @@ interface ResolvedSelection {
   discovered: AnimeDirectory[];
   restorable: AnimeRowRef[];
   missing: AnimeRowRef[];
+  renamed: RenamedAnime[];
 }
 
 let applying = false;
-
-function normalizeKeyPart(value: string): string {
-  return value.replace(/\s+/g, " ").trim();
-}
-
-function buildAnimeKey(year: string, type: string, name: string): string {
-  return [year, type, name].map(normalizeKeyPart).join("/");
-}
-
-function buildGroupKey(year: string, type: string): string {
-  return `${normalizeKeyPart(year)}/${normalizeKeyPart(type)}`;
-}
-
-function cleanDirectoryTitle(value: string): string {
-  return value
-    .replace(TECHNICAL_TAG_PATTERN, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * 从番剧目录路径解析 year / type / name / bgmid / title / nsfw。
- * 只接受 /年/分类/番剧名+末尾数字 的固定结构。
- */
-export function parseAnimeDirectory(path: string): AnimeDirectory | null {
-  const segments = path.split("/").filter((segment) => segment.length > 0);
-  if (segments.length !== ANIME_DIR_DEPTH) return null;
-
-  const [year, type, name] = segments;
-  if (!YEAR_PATTERN.test(year)) return null;
-
-  const match = name.match(BGMID_SUFFIX_PATTERN);
-  if (!match) return null;
-
-  // 保留原始数字串: 生产库用 000000 作为非 Bangumi 作品哨兵
-  const bgmid = match[1];
-
-  const suffixIndex = match.index ?? name.length - match[0].length;
-  const title = cleanDirectoryTitle(name.slice(0, suffixIndex));
-  if (!title) return null;
-
-  return {
-    path: `/${year}/${type}/${name}`,
-    year,
-    type,
-    name,
-    bgmid,
-    title,
-    nsfw: NSFW_TAG_PATTERN.test(name) ? 1 : 0,
-  };
-}
 
 /**
  * 对比 file_index 中的番剧目录与 anime 表, 生成识别结果。
@@ -249,26 +206,26 @@ export async function previewLibrarySync(
 
     const [year, type, name] = segments;
     const excluded = isExcluded(year, type);
-    const group = buildGroupKey(year, type);
+    const group = buildAnimeGroupKey(year, type);
     let driveSet = groupDrives.get(group);
     if (!driveSet) {
       driveSet = new Set<string>();
       groupDrives.set(group, driveSet);
     }
     driveSet.add(row.driveId);
-    directoryKeys.add(buildAnimeKey(year, type, name));
+    directoryKeys.add(buildAnimeIdentityKey(year, type, name));
 
     if (excluded) continue;
 
     const candidate = parseAnimeDirectory(row.path);
     if (candidate) {
-      const key = buildAnimeKey(candidate.year, candidate.type, candidate.name);
+      const key = buildAnimeIdentityKey(candidate.year, candidate.type, candidate.name);
       if (!candidates.has(key)) candidates.set(key, candidate);
       continue;
     }
 
     // 只报告看起来像年份目录下的问题目录, 避免根目录其他分类产生噪音
-    if (YEAR_PATTERN.test(year)) {
+    if (ANIME_YEAR_PATTERN.test(year)) {
       addUnmatched(row.path, explainUnmatchedDirectory(name), [row.driveId]);
     }
   }
@@ -292,13 +249,13 @@ export async function previewLibrarySync(
   const rowsByBgmid = new Map<string, AnimeRowRef[]>();
 
   for (const row of rows) {
-    const key = buildAnimeKey(row.year, row.type, row.name);
+    const key = buildAnimeIdentityKey(row.year, row.type, row.name);
     const existing = rowByKey.get(key);
     // 同一归一化 key 存在重复行时优先保留有效行
     if (!existing || (existing.deleted === 1 && row.deleted === 0)) {
       rowByKey.set(key, row);
     }
-    if (row.bgmid && row.bgmid !== SENTINEL_BGMID) {
+    if (row.bgmid && row.bgmid !== ANIME_BGMID_SENTINEL) {
       const sameBgmid = rowsByBgmid.get(row.bgmid) ?? [];
       sameBgmid.push(row);
       rowsByBgmid.set(row.bgmid, sameBgmid);
@@ -310,20 +267,39 @@ export async function previewLibrarySync(
   );
 
   const discovered: AnimeDirectory[] = [];
+  const renamed: RenamedAnime[] = [];
+  const renamedById = new Map<number, RenamedAnime>();
   for (const [key, candidate] of candidates) {
     if (rowByKey.has(key)) continue;
 
-    if (candidate.bgmid !== SENTINEL_BGMID) {
+    if (candidate.bgmid !== ANIME_BGMID_SENTINEL) {
       const sameBgmid = rowsByBgmid.get(candidate.bgmid);
-      const conflict = sameBgmid?.find(
-        (row) => buildAnimeKey(row.year, row.type, row.name) !== key,
-      );
-      if (conflict) {
-        addUnmatched(
-          candidate.path,
-          `Bangumi ID ${candidate.bgmid} 已存在于 ${conflict.year}/${conflict.type}/${conflict.name}，疑似改名或重复，请人工确认`,
-          pathDriveIds.get(candidate.path) ?? [],
+      const conflict = sameBgmid
+        ?.slice()
+        .sort((a, b) => a.deleted - b.deleted)
+        .find(
+          (row) => buildAnimeIdentityKey(row.year, row.type, row.name) !== key,
         );
+      if (conflict) {
+        const existingRename = renamedById.get(conflict.id);
+        if (existingRename) {
+          addUnmatched(
+            candidate.path,
+            `Bangumi ID ${candidate.bgmid} 同时对应多个目录（已匹配 ${existingRename.path}），请人工处理`,
+            pathDriveIds.get(candidate.path) ?? [],
+          );
+          continue;
+        }
+        const after = enrichCandidate(candidate, subjectsByBgmid);
+        const rename: RenamedAnime = {
+          id: conflict.id,
+          path: candidate.path,
+          before: conflict,
+          after,
+          reason: `Bangumi ID ${candidate.bgmid} 对应 ${conflict.year}/${conflict.type}/${conflict.name}，目录名称/年份/分类已变化`,
+        };
+        renamed.push(rename);
+        renamedById.set(conflict.id, rename);
         continue;
       }
     }
@@ -338,13 +314,13 @@ export async function previewLibrarySync(
 
   for (const row of rows) {
     if (row.deleted === 0) {
-      activeKeys.add(buildAnimeKey(row.year, row.type, row.name));
+      activeKeys.add(buildAnimeIdentityKey(row.year, row.type, row.name));
     }
   }
 
   const restorableKeys = new Set<string>();
   for (const row of rows) {
-    const key = buildAnimeKey(row.year, row.type, row.name);
+    const key = buildAnimeIdentityKey(row.year, row.type, row.name);
     if (directoryKeys.has(key)) {
       // 同一 key 已有有效行时, 不自动恢复历史重复行
       if (
@@ -359,9 +335,10 @@ export async function previewLibrarySync(
       continue;
     }
 
-    const group = buildGroupKey(row.year, row.type);
+    const group = buildAnimeGroupKey(row.year, row.type);
     if (
       row.deleted === 0 &&
+      !renamedById.has(row.id) &&
       completeGroups.has(group) &&
       !missingKeys.has(key) &&
       !isExcluded(row.year, row.type)
@@ -382,11 +359,13 @@ export async function previewLibrarySync(
   discovered.sort((a, b) => a.path.localeCompare(b.path));
   restorable.sort((a, b) => a.id - b.id);
   missing.sort((a, b) => a.id - b.id);
+  renamed.sort((a, b) => a.id - b.id);
 
   return {
     discovered,
     restorable,
     missing,
+    renamed,
     unmatched,
     directoryCount: pathSet.size,
     canMarkMissing: scanHealthy,
@@ -400,7 +379,7 @@ export async function previewLibrarySync(
  * 自动流程：读取管理员规则，按开关新增 / 恢复 / 标记缺失。
  * 扫描健康检查未通过时拒绝任何写入。
  */
-export async function applyLibrarySync(): Promise<LibrarySyncApplyResult> {
+export async function applyLibrarySync(operatorID = 0): Promise<LibrarySyncApplyResult> {
   const rules = await getAnimeLibraryRules();
 
   return withApplyLock(async () => {
@@ -409,7 +388,7 @@ export async function applyLibrarySync(): Promise<LibrarySyncApplyResult> {
     });
     assertCanApply(preview);
 
-    const result = await writeSelection(preview, {
+    const selection = {
       discovered: rules.autoAdd
         ? preview.discovered.map((item) => item.path)
         : [],
@@ -419,6 +398,20 @@ export async function applyLibrarySync(): Promise<LibrarySyncApplyResult> {
       missing: rules.autoMarkMissing
         ? preview.missing.map((row) => row.id)
         : [],
+    };
+    const result = await writeSelection(preview, selection, operatorID);
+    await recordAdminAudit({
+      operatorID,
+      action: "library_sync",
+      targetID: null,
+      after: {
+        mode: "auto",
+        selection,
+        inserted: result.inserted,
+        restored: result.restored,
+        markedMissing: result.markedMissing,
+        renamed: result.renamed,
+      },
     });
 
     const missingSkippedReason = rules.autoMarkMissing
@@ -436,15 +429,29 @@ export async function applyLibrarySync(): Promise<LibrarySyncApplyResult> {
 
 /**
  * 手动流程：只写入管理员勾选的条目。
- * 勾选项必须存在于本次扫描结果中，否则整次请求拒绝且不写库。
+ * 勾选项必须存在于本次识别结果中，否则整次请求拒绝且不写库。
  */
 export async function applyLibrarySyncSelection(
   preview: LibrarySyncPreview,
   selection: LibrarySyncSelection,
+  operatorID = 0,
 ): Promise<LibrarySyncApplyResult> {
   return withApplyLock(async () => {
     assertCanApply(preview);
-    const result = await writeSelection(preview, selection);
+    const result = await writeSelection(preview, selection, operatorID);
+    await recordAdminAudit({
+      operatorID,
+      action: "library_sync",
+      targetID: null,
+      after: {
+        mode: "manual",
+        selection,
+        inserted: result.inserted,
+        restored: result.restored,
+        markedMissing: result.markedMissing,
+        renamed: result.renamed,
+      },
+    });
     return { ...result, missingSkippedReason: null, preview };
   });
 }
@@ -480,10 +487,12 @@ function resolveSelection(
     preview.restorable.map((row) => [row.id, row]),
   );
   const missingById = new Map(preview.missing.map((row) => [row.id, row]));
+  const renamedById = new Map(preview.renamed.map((row) => [row.id, row]));
 
   const requestedDiscovered = [...new Set(selection.discovered ?? [])];
   const requestedRestorable = [...new Set(selection.restorable ?? [])];
   const requestedMissing = [...new Set(selection.missing ?? [])];
+  const requestedRenamed = [...new Set(selection.renamed ?? [])];
 
   const unknown = [
     ...requestedDiscovered.filter((path) => !discoveredByPath.has(path)),
@@ -492,6 +501,9 @@ function resolveSelection(
       .map((id) => String(id)),
     ...requestedMissing
       .filter((id) => !missingById.has(id))
+      .map((id) => String(id)),
+    ...requestedRenamed
+      .filter((id) => !renamedById.has(id))
       .map((id) => String(id)),
   ];
   if (unknown.length > 0) {
@@ -513,18 +525,95 @@ function resolveSelection(
     ),
     restorable: requestedRestorable.map((id) => restorableById.get(id)!),
     missing: requestedMissing.map((id) => missingById.get(id)!),
+    renamed: requestedRenamed.map((id) => renamedById.get(id)!),
   };
 }
 
 async function writeSelection(
   preview: LibrarySyncPreview,
   selection: LibrarySyncSelection,
+  operatorID = 0,
 ): Promise<{
   inserted: number;
   restored: number;
   markedMissing: number;
+  renamed: number;
 }> {
   const resolved = resolveSelection(preview, selection);
+
+  // 先应用改名, 这样目标 key 冲突会在任何新增/恢复写入前被拒绝。
+  let renamed = 0;
+  for (const item of resolved.renamed) {
+    const [current] = await db
+      .select()
+      .from(anime)
+      .where(eq(anime.id, item.id))
+      .limit(1);
+    if (!current) {
+      throw new LibrarySyncRejectedError(
+        `番剧 laID ${item.id} 已不存在，请重新扫描`,
+      );
+    }
+
+    const targetKey = buildAnimeIdentityKey(
+      item.after.year,
+      item.after.type,
+      item.after.name,
+    );
+    const rows = (await db
+      .select(ANIME_TABLE_COLUMNS)
+      .from(anime)) as AnimeRowRef[];
+    const keyConflict = rows.find(
+      (row) =>
+        row.id !== item.id &&
+        buildAnimeIdentityKey(row.year, row.type, row.name) === targetKey,
+    );
+    if (keyConflict) {
+      throw new LibrarySyncRejectedError(
+        `改名目标 ${item.after.year}/${item.after.type}/${item.after.name} 已存在 (laID ${keyConflict.id})，请人工处理`,
+      );
+    }
+    if (item.after.bgmid !== ANIME_BGMID_SENTINEL) {
+      const bgmidConflict = rows.find(
+        (row) => row.id !== item.id && row.bgmid === item.after.bgmid,
+      );
+      if (bgmidConflict) {
+        throw new LibrarySyncRejectedError(
+          `改名目标 Bangumi ID ${item.after.bgmid} 已被 laID ${bgmidConflict.id} 使用，请人工处理`,
+        );
+      }
+    }
+
+    await db
+      .update(anime)
+      .set({
+        year: item.after.year,
+        type: item.after.type,
+        name: item.after.name,
+        bgmid: item.after.bgmid,
+        title: item.after.title,
+        nsfw: item.after.nsfw,
+      })
+      .where(eq(anime.id, item.id));
+    const [updated] = await db
+      .select()
+      .from(anime)
+      .where(eq(anime.id, item.id))
+      .limit(1);
+    renamed++;
+    log.info(
+      `[番剧识别] 改名 laID ${item.id}: ${current.name} -> ${item.after.name}`,
+    );
+    if (operatorID !== undefined && updated) {
+      await recordAdminAudit({
+        operatorID,
+        action: "library_rename",
+        targetID: item.id,
+        before: current,
+        after: updated,
+      });
+    }
+  }
 
   let inserted = 0;
   const pending: Array<typeof anime.$inferInsert> = [];
@@ -584,15 +673,15 @@ async function writeSelection(
     }
   }
 
-  if (inserted || restored || markedMissing) {
+  if (inserted || restored || markedMissing || renamed) {
     log.info(
-      `[番剧识别] 完成: 新增 ${inserted}, 恢复 ${restored}, 标记缺失 ${markedMissing}`,
+      `[番剧识别] 完成: 新增 ${inserted}, 恢复 ${restored}, 标记缺失 ${markedMissing}, 改名 ${renamed}`,
     );
   } else {
     log.info("[番剧识别] 完成: 无变更");
   }
 
-  return { inserted, restored, markedMissing };
+  return { inserted, restored, markedMissing, renamed };
 }
 
 function evaluateScanHealth(drives: LibraryDriveHealthRow[]): {
@@ -633,7 +722,7 @@ function enrichCandidate(
   candidate: AnimeDirectory,
   subjectsByBgmid: Map<string, SubjectMetadata>,
 ): AnimeDirectory {
-  if (candidate.bgmid === SENTINEL_BGMID) return candidate;
+  if (candidate.bgmid === ANIME_BGMID_SENTINEL) return candidate;
 
   const subject = subjectsByBgmid.get(candidate.bgmid);
   const title =
@@ -649,7 +738,7 @@ async function loadSubjectMetadata(
   const numericBgmids = [
     ...new Set(
       bgmids
-        .filter((bgmid) => bgmid !== SENTINEL_BGMID)
+        .filter((bgmid) => bgmid !== ANIME_BGMID_SENTINEL)
         .map((bgmid) => Number(bgmid))
         .filter((bgmid) => Number.isSafeInteger(bgmid) && bgmid > 0),
     ),
@@ -731,15 +820,15 @@ async function findAnimeRow(
     .from(anime)
     .where(eq(anime.year, directory.year))) as AnimeRowRef[];
 
-  const key = buildAnimeKey(directory.year, directory.type, directory.name);
+  const key = buildAnimeIdentityKey(directory.year, directory.type, directory.name);
   return (
-    rows.find((row) => buildAnimeKey(row.year, row.type, row.name) === key) ??
+    rows.find((row) => buildAnimeIdentityKey(row.year, row.type, row.name) === key) ??
     null
   );
 }
 
 function explainUnmatchedDirectory(name: string): string {
-  if (!BGMID_SUFFIX_PATTERN.test(name)) {
+  if (!ANIME_BGMID_SUFFIX_PATTERN.test(name)) {
     return "目录名未以 Bangumi ID 数字结尾";
   }
   return "目录名缺少可用的标题部分";

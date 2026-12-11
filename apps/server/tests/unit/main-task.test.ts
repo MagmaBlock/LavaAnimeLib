@@ -35,11 +35,13 @@ function syncResult(): LibrarySyncApplyResult {
     inserted: 0,
     restored: 0,
     markedMissing: 0,
+    renamed: 0,
     missingSkippedReason: null,
     preview: {
       discovered: [],
       restorable: [],
       missing: [],
+      renamed: [],
       unmatched: [],
       directoryCount: 0,
       canMarkMissing: false,

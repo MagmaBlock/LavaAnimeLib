@@ -37,6 +37,12 @@ import { listAnimeAdminController } from "../../controllers/v2/admin/anime/list.
 import { getAnimesAdminByIdsController } from "../../controllers/v2/admin/anime/by-ids.js";
 import { getAnimeAdminController } from "../../controllers/v2/admin/anime/get-anime.js";
 import { updateAnimeController } from "../../controllers/v2/admin/anime/update-anime.js";
+import { createAnimeController } from "../../controllers/v2/admin/anime/create-anime.js";
+import { deleteAnimeController } from "../../controllers/v2/admin/anime/delete-anime.js";
+import { restoreAnimeController } from "../../controllers/v2/admin/anime/restore-anime.js";
+import { batchRestoreAnimeController } from "../../controllers/v2/admin/anime/batch-restore-anime.js";
+import { deriveAnimeController } from "../../controllers/v2/admin/anime/derive-anime.js";
+import { listAdminAuditController } from "../../controllers/v2/admin/audit/list.js";
 import { adminAnimeLibraryPreview } from "../../controllers/v2/admin/anime/library-preview.js";
 import { adminAnimeLibrarySync } from "../../controllers/v2/admin/anime/library-sync.js";
 import {
@@ -115,6 +121,11 @@ router.get("/anime/episode-start", requireAdmin, getEpisodeStart);
 router.post("/anime/episode-start", requireAdmin, setEpisodeStart);
 router.get("/anime/list", requireAdmin, listAnimeAdminController);
 router.post("/anime/by-ids", requireAdmin, getAnimesAdminByIdsController);
+router.post("/anime/create", requireAdmin, createAnimeController);
+router.post("/anime/derive", requireAdmin, deriveAnimeController);
+router.post("/anime/delete", requireAdmin, deleteAnimeController);
+router.post("/anime/restore", requireAdmin, restoreAnimeController);
+router.post("/anime/batch-restore", requireAdmin, batchRestoreAnimeController);
 router.get("/anime", requireAdmin, getAnimeAdminController);
 router.get("/anime/library/preview", requireAdmin, adminAnimeLibraryPreview);
 router.get("/anime/library/rules", requireAdmin, adminAnimeLibraryRulesGet);
@@ -123,5 +134,6 @@ router.post("/anime/library/scan", requireAdmin, adminAnimeLibraryScan);
 router.get("/anime/library/scan/status", requireAdmin, adminAnimeLibraryScanStatus);
 router.post("/anime/library/sync", requireAdmin, adminAnimeLibrarySync);
 router.post("/anime/update", requireAdmin, updateAnimeController);
+router.get("/audit/list", requireAdmin, listAdminAuditController);
 
 export default router;

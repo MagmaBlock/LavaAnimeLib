@@ -68,7 +68,7 @@ export async function doAll(
   try {
     const result = await deps.applySync();
     log.info(
-      `番剧识别完成: 新增 ${result.inserted}, 恢复 ${result.restored}, 标记缺失 ${result.markedMissing}`,
+      `番剧识别完成: 新增 ${result.inserted}, 恢复 ${result.restored}, 标记缺失 ${result.markedMissing}, 改名 ${result.renamed}`,
     );
     if (result.preview.missing.length > 0) {
       if (result.missingSkippedReason) {
