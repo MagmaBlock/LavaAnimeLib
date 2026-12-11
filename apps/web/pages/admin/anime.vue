@@ -21,28 +21,51 @@
             @clear="onSearch"
           />
         </div>
-        <div class="space-y-1.5">
-          <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
-            状态
-          </div>
-          <NSelect
-            v-model:value="filterDeleted"
-            :options="deletedOptions"
-            class="!w-[140px]"
-            @update:value="onSearch"
-          />
-        </div>
-        <NButton type="primary" :loading="listLoading" @click="onSearch"
+        <NButton secondary :loading="listLoading" @click="onSearch"
           >查询</NButton
         >
-        <NButton :loading="libraryLoading" @click="openLibrarySync"
+        <NButton type="primary" @click="openCreate">新建番剧</NButton>
+        <NButton secondary :loading="libraryLoading" @click="openLibrarySync"
           >识别入库</NButton
         >
+        <NButton secondary @click="openAudit">最近操作</NButton>
       </div>
     </NCard>
 
     <NCard :bordered="false" class="!rounded-xl">
+      <NTabs
+        v-model:value="activeTab"
+        type="line"
+        animated
+        @update:value="onTabChange"
+      >
+        <NTabPane name="library" tab="番剧库" />
+        <NTabPane name="recycle" tab="回收站" />
+      </NTabs>
+
+      <div
+        v-if="activeTab === 'recycle'"
+        class="mb-3 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div class="text-xs text-gray-400">
+          已删除的番剧会保留在这里；勾选后可批量恢复。
+        </div>
+        <NPopconfirm @positive-click="batchRestore">
+          <template #trigger>
+            <NButton
+              secondary
+              :disabled="checkedRowKeys.length === 0"
+              :loading="batchRestoring"
+            >
+              批量恢复（{{ checkedRowKeys.length }}）
+            </NButton>
+          </template>
+          确认恢复选中的番剧？
+        </NPopconfirm>
+      </div>
+
       <NDataTable
+        v-model:checked-row-keys="checkedRowKeys"
         remote
         :loading="listLoading"
         :columns="tableColumns"
@@ -62,18 +85,18 @@
       v-model:show="libraryModal"
       preset="card"
       title="识别入库"
-      style="width: 860px"
+      class="!w-[860px] max-w-[calc(100vw-32px)]"
       :mask-closable="!libraryApplying && !libraryScanning"
     >
       <div class="space-y-4">
         <!-- 自动规则 -->
         <section class="surface-inset rounded-lg bg-gray-200/60 p-3 dark:bg-zinc-800">
-          <div class="flex items-center justify-between mb-2">
-            <div>
+          <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
               <div class="text-sm font-medium text-gray-800 dark:text-gray-200">自动规则</div>
               <div class="text-xs text-gray-400">每日扫描完成后按规则自动执行；手动执行不受这三个开关限制。</div>
             </div>
-            <NButton size="small" :loading="libraryRulesSaving" @click="saveLibraryRules">保存规则</NButton>
+            <NButton class="shrink-0" size="small" :loading="libraryRulesSaving" @click="saveLibraryRules">保存规则</NButton>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="flex items-center justify-between gap-2">
@@ -220,6 +243,40 @@
             <div v-if="!libraryPreview.restorable.length" class="text-xs text-gray-400">无待恢复</div>
           </section>
 
+          <section v-if="libraryPreview.renamed.length">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                名称不一致（已选 {{ selectedCounts.renamed }} / {{ libraryPreview.renamed.length }}）
+              </div>
+              <NButton size="tiny" quaternary @click="selectAll('renamed', true)">全选</NButton>
+            </div>
+            <div class="text-xs text-gray-400 mb-1">
+              同 bgmid 但目录名称/年份/分类变化；默认不勾选，确认后会把既有条目改名到目录名。
+            </div>
+            <div
+              v-for="item in libraryPreview.renamed"
+              :key="item.id"
+              class="rounded-lg surface-inset bg-gray-200/60 px-3 py-2 mb-1.5 dark:bg-zinc-800"
+            >
+              <div class="flex items-start gap-2">
+                <NCheckbox v-model:checked="librarySelection.renamed[item.id]" />
+                <div class="min-w-0 flex-1 text-sm">
+                  <div class="text-gray-700 dark:text-gray-300 break-all">
+                    <span class="text-gray-400">现有：</span>
+                    {{ item.before.year }} / {{ item.before.type }} / {{ item.before.name }}
+                  </div>
+                  <div class="text-gray-800 dark:text-gray-200 break-all mt-0.5">
+                    <span class="text-gray-400">目录：</span>
+                    {{ item.after.year }} / {{ item.after.type }} / {{ item.after.name }}
+                  </div>
+                  <div class="text-xs text-gray-400 mt-0.5">
+                    laID {{ item.id }} · bgm{{ item.after.bgmid }} · {{ item.reason }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section>
             <div class="flex items-center justify-between mb-1.5">
               <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -273,7 +330,7 @@
       <template #footer>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="text-xs text-gray-400">
-            执行只处理勾选条目；无法识别的目录不会写入。
+            执行只处理勾选条目；无法识别的目录不会写入。名称不一致默认不勾选，需人工确认。
           </div>
           <div class="flex gap-2">
             <NButton :disabled="libraryApplying" @click="libraryModal = false">关闭</NButton>
@@ -290,190 +347,221 @@
       </template>
     </NModal>
 
-    <!-- 编辑 drawer -->
-    <NDrawer v-model:show="editDrawer" :width="520" placement="right">
-      <NDrawerContent title="编辑番剧" closable>
-        <template v-if="record">
-          <div class="space-y-5">
-            <div class="flex flex-wrap gap-4">
-              <div>
-                <div class="text-xs text-gray-400 mb-0.5">laID</div>
-                <div
-                  class="text-base font-semibold text-gray-800 dark:text-gray-200"
-                >
-                  {{ record.id }}
-                </div>
+    <!-- 新建 / 编辑 drawer -->
+    <NDrawer
+      v-model:show="animeDrawer"
+      :width="isMobile ? '100%' : 520"
+      placement="right"
+    >
+      <NDrawerContent
+        :title="drawerMode === 'create' ? '新建番剧' : '编辑番剧'"
+        closable
+      >
+        <div class="space-y-5">
+          <section class="surface-inset rounded-lg bg-gray-200/60 p-3 dark:bg-zinc-800">
+            <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+              从目录名自动填充
+            </div>
+            <div class="mt-2 flex flex-wrap items-start gap-2">
+              <NInput
+                v-model:value="formDirectoryPath"
+                placeholder="/2026年/7月夏/番剧名 123456"
+                class="min-w-[220px] flex-1"
+                @keyup.enter="fillFromDirectory"
+              />
+              <NButton secondary :loading="deriving" @click="fillFromDirectory">
+                解析
+              </NButton>
+            </div>
+            <div class="mt-1 text-xs text-gray-400">
+              会填充 year / type / name / bgmid / title / nsfw，仍可手动修改。
+            </div>
+          </section>
+
+          <div v-if="drawerMode === 'edit' && record" class="flex flex-wrap gap-4">
+            <div>
+              <div class="text-xs text-gray-400 mb-0.5">laID</div>
+              <div class="text-base font-semibold text-gray-800 dark:text-gray-200">
+                {{ record.id }}
               </div>
-              <div>
-                <div class="text-xs text-gray-400 mb-0.5">source</div>
-                <div
-                  class="text-base font-semibold text-gray-800 dark:text-gray-200"
-                >
-                  {{ record.episode_start_manual === 1 ? "manual" : "auto" }}
-                </div>
-              </div>
-
-              <NDivider class="!my-1" />
-
-              <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    name
-                  </div>
-                  <NInput v-model:value="form.name" placeholder="番剧名称" />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    bgmid
-                  </div>
-                  <NInput
-                    v-model:value="form.bgmid"
-                    placeholder="Bangumi ID（可空）"
-                  />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    year
-                  </div>
-                  <NInput v-model:value="form.year" placeholder="如 2024" />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    type
-                  </div>
-                  <NInput v-model:value="form.type" placeholder="如 TV" />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    title
-                  </div>
-                  <NInput
-                    v-model:value="form.title"
-                    placeholder="原始标题（可空）"
-                  />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    poster
-                  </div>
-                  <NInput
-                    v-model:value="form.poster"
-                    placeholder="封面 URL（可空）"
-                  />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    nsfw
-                  </div>
-                  <NSwitch
-                    :value="form.nsfw === 1"
-                    @update:value="(v: boolean) => (form.nsfw = v ? 1 : 0)"
-                  />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    deleted
-                  </div>
-                  <NSwitch
-                    :value="form.deleted === 1"
-                    @update:value="(v: boolean) => (form.deleted = v ? 1 : 0)"
-                  />
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    views
-                  </div>
-                  <NInputNumber
-                    v-model:value="form.views"
-                    :min="0"
-                    placeholder="播放量"
-                    class="!w-full"
-                  />
-                </div>
-              </div>
-
-              <NDivider class="!my-1" />
-
-              <div class="grid grid-cols-[140px_1fr] gap-4 items-start">
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    来源 (manual)
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <NSwitch v-model:value="formManual" />
-                    <NTag
-                      size="small"
-                      :type="formManual ? 'warning' : 'info'"
-                      :bordered="false"
-                      >{{ formManual ? "manual" : "auto" }}</NTag
-                    >
-                  </div>
-                  <div class="text-xs text-gray-400">
-                    {{ formManual ? "sync 不会改写" : "sync 会覆盖" }}
-                  </div>
-                </div>
-                <div class="space-y-1.5">
-                  <div
-                    class="text-sm font-medium text-gray-800 dark:text-gray-200"
-                  >
-                    episode_start
-                  </div>
-                  <NInputNumber
-                    v-model:value="formEpisodeStart"
-                    :min="1"
-                    :disabled="!formManual"
-                    :placeholder="formManual ? '>=1' : 'auto'"
-                    class="!w-full"
-                  />
-                  <div class="text-xs text-gray-400">
-                    当前值：<span class="font-mono">{{
-                      record.episode_start ?? "null"
-                    }}</span>
-                  </div>
-                </div>
+            </div>
+            <div>
+              <div class="text-xs text-gray-400 mb-0.5">source</div>
+              <div class="text-base font-semibold text-gray-800 dark:text-gray-200">
+                {{ record.episode_start_manual === 1 ? "manual" : "auto" }}
               </div>
             </div>
           </div>
-        </template>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                name
+              </div>
+              <NInput v-model:value="form.name" placeholder="番剧名称" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                bgmid
+              </div>
+              <NInput v-model:value="form.bgmid" placeholder="Bangumi ID（可空）" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                year
+              </div>
+              <NInput v-model:value="form.year" placeholder="如 2026年" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                type
+              </div>
+              <NInput v-model:value="form.type" placeholder="如 7月夏" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                title
+              </div>
+              <NInput
+                v-model:value="form.title"
+                placeholder="留空则自动从目录名派生"
+              />
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                poster
+              </div>
+              <NInput v-model:value="form.poster" placeholder="封面 URL（可空）" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                nsfw
+              </div>
+              <NSwitch
+                :value="form.nsfw === 1"
+                @update:value="(v: boolean) => (form.nsfw = v ? 1 : 0)"
+              />
+            </div>
+            <template v-if="drawerMode === 'edit'">
+              <div class="space-y-1.5">
+                <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                  deleted
+                </div>
+                <NSwitch
+                  :value="form.deleted === 1"
+                  @update:value="(v: boolean) => (form.deleted = v ? 1 : 0)"
+                />
+              </div>
+              <div class="space-y-1.5">
+                <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                  views
+                </div>
+                <NInputNumber
+                  v-model:value="form.views"
+                  :min="0"
+                  placeholder="播放量"
+                  class="!w-full"
+                />
+              </div>
+            </template>
+          </div>
+
+          <NDivider class="!my-1" />
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-[140px_1fr] items-start">
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                手动指定集数起点
+              </div>
+              <div class="flex items-center gap-2">
+                <NSwitch v-model:value="formManual" />
+                <NTag
+                  size="small"
+                  :type="formManual ? 'warning' : 'info'"
+                  :bordered="false"
+                  >{{ formManual ? "manual" : "auto" }}</NTag
+                >
+              </div>
+              <div class="text-xs text-gray-400">
+                {{ formManual ? "识别同步不会改写" : "由 Bangumi 剧集自动回填" }}
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                episode_start
+              </div>
+              <NInputNumber
+                v-model:value="formEpisodeStart"
+                :min="1"
+                :disabled="!formManual"
+                :placeholder="formManual ? '>=1' : 'auto'"
+                class="!w-full"
+              />
+              <div v-if="drawerMode === 'edit' && record" class="text-xs text-gray-400">
+                当前值：<span class="font-mono">{{ record.episode_start ?? "null" }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <template #footer>
           <div class="flex justify-end gap-2">
-            <NButton @click="editDrawer = false">关闭</NButton>
-            <NButton type="primary" :loading="saving" @click="saveAll"
-              >保存全部</NButton
-            >
+            <NButton secondary @click="animeDrawer = false">关闭</NButton>
+            <NButton type="primary" :loading="saving" @click="saveAll">
+              {{ drawerMode === "create" ? "创建" : "保存全部" }}
+            </NButton>
           </div>
         </template>
+      </NDrawerContent>
+    </NDrawer>
+
+    <!-- 最近操作记录 -->
+    <NDrawer
+      v-model:show="auditDrawer"
+      :width="isMobile ? '100%' : 520"
+      placement="right"
+    >
+      <NDrawerContent title="最近操作" closable>
+        <div v-if="auditLoading" class="py-8 text-center text-sm text-gray-400">
+          加载中...
+        </div>
+        <div v-else-if="!auditList.length" class="py-8 text-center text-sm text-gray-400">
+          暂无操作记录
+        </div>
+        <div v-else class="space-y-3">
+          <div
+            v-for="item in auditList"
+            :key="item.id"
+            class="rounded-lg surface-inset bg-gray-200/60 p-3 dark:bg-zinc-800"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
+                {{ auditActionLabel(item.action) }}
+              </div>
+              <div class="text-xs text-gray-400">
+                {{ formatAuditTime(item.created_at) }}
+              </div>
+            </div>
+            <div class="mt-0.5 text-xs text-gray-400">
+              {{ item.operator_name || (item.operator_id === 0 ? "系统" : `#${item.operator_id}`) }}
+              · laID {{ item.target_id ?? "—" }}
+            </div>
+            <pre
+              v-if="item.after_json"
+              class="mt-2 max-h-36 overflow-auto whitespace-pre-wrap break-all rounded bg-white/60 p-2 text-[11px] leading-relaxed text-gray-500 dark:bg-zinc-900/40 dark:text-gray-400"
+            >{{ formatAuditJson(item.after_json) }}</pre>
+          </div>
+        </div>
       </NDrawerContent>
     </NDrawer>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { h } from "vue";
+import { h, type VNode } from "vue";
 import { Icon } from "@iconify/vue";
 import type { DataTableColumns } from "naive-ui";
-import { NButton } from "naive-ui";
+import { NButton, NPopconfirm } from "naive-ui";
 
 definePageMeta({ layout: "admin" });
 useHead({ title: "番剧编辑" });
@@ -513,10 +601,19 @@ interface LibraryAnimeRow {
   deleted: number;
 }
 
+interface LibraryRenamedItem {
+  id: number;
+  path: string;
+  reason: string;
+  before: LibraryAnimeRow;
+  after: LibraryDirectoryItem;
+}
+
 interface LibrarySyncPreview {
   discovered: LibraryDirectoryItem[];
   restorable: LibraryAnimeRow[];
   missing: LibraryAnimeRow[];
+  renamed: LibraryRenamedItem[];
   unmatched: { path: string; reason: string; driveIds: string[] }[];
   directoryCount: number;
   canMarkMissing: boolean;
@@ -559,10 +656,25 @@ interface LibraryDriveOption {
   librarySync: boolean;
 }
 
+interface AdminAuditItem {
+  id: number;
+  operator_id: number;
+  operator_name: string | null;
+  action: string;
+  target_type: string;
+  target_id: number | null;
+  before_json: string | null;
+  after_json: string | null;
+  created_at: string;
+}
+
 const searchValue = ref("");
-const filterDeleted = ref<"" | "0" | "1">("");
+const activeTab = ref<"library" | "recycle">("library");
+const checkedRowKeys = ref<Array<string | number>>([]);
+const batchRestoring = ref(false);
 const list = ref<AnimeListItem[]>([]);
 const listLoading = ref(false);
+const isMobile = ref(false);
 
 const pagination = reactive({
   page: 1,
@@ -572,13 +684,8 @@ const pagination = reactive({
   pageSizes: [20, 50, 100],
 });
 
-const deletedOptions = [
-  { label: "全部", value: "" },
-  { label: "有效", value: "0" },
-  { label: "已删除", value: "1" },
-];
-
-const tableColumns = computed<DataTableColumns<AnimeListItem>>(() => [
+const tableColumns = computed<DataTableColumns<AnimeListItem>>(() => {
+  const columns: DataTableColumns<AnimeListItem> = [
   {
     title: "laID",
     key: "id",
@@ -648,21 +755,60 @@ const tableColumns = computed<DataTableColumns<AnimeListItem>>(() => [
   {
     title: "操作",
     key: "actions",
-    width: 90,
+    width: 150,
     fixed: "right",
-    render: (row) =>
-      h(
-        NButton,
-        {
-          size: "small",
-          type: "primary",
-          quaternary: true,
-          onClick: () => openEdit(row.id),
-        },
-        { default: () => "编辑" },
-      ),
+    render: (row) => {
+      const actionNodes: VNode[] = [
+        h(
+          NButton,
+          {
+            size: "small",
+            secondary: true,
+            onClick: () => openEdit(row.id),
+          },
+          { default: () => "编辑" },
+        ),
+      ];
+      if (row.deleted === 1) {
+        actionNodes.push(
+          h(
+            NButton,
+            {
+              size: "small",
+              secondary: true,
+              type: "primary",
+              onClick: () => restoreAnime(row),
+            },
+            { default: () => "恢复" },
+          ),
+        );
+      } else {
+        actionNodes.push(
+          h(
+            NPopconfirm,
+            { onPositiveClick: () => deleteAnime(row) },
+            {
+              trigger: () =>
+                h(
+                  NButton,
+                  { size: "small", secondary: true, type: "error" },
+                  { default: () => "删除" },
+                ),
+              default: () => `确认删除《${row.name}》？`,
+            },
+          ),
+        );
+      }
+      return h("div", { class: "flex items-center gap-1" }, actionNodes);
+    },
   },
-]);
+  ];
+
+  if (activeTab.value === "recycle") {
+    columns.unshift({ type: "selection" });
+  }
+  return columns;
+});
 
 async function loadList() {
   listLoading.value = true;
@@ -672,7 +818,7 @@ async function loadList() {
       pageSize: pagination.pageSize,
     };
     if (searchValue.value.trim()) params.search = searchValue.value.trim();
-    if (filterDeleted.value) params.deleted = Number(filterDeleted.value);
+    params.deleted = activeTab.value === "recycle" ? 1 : 0;
     const result = await api.get("/v2/admin/anime/list", { params });
     if (result.data?.code === 200) {
       const data = result.data.data as { list: AnimeListItem[]; total: number };
@@ -700,6 +846,113 @@ function handlePageSizeChange(pageSize: number) {
   pagination.pageSize = pageSize;
   pagination.page = 1;
   loadList();
+}
+
+function onTabChange(value: string) {
+  activeTab.value = value === "recycle" ? "recycle" : "library";
+  pagination.page = 1;
+  checkedRowKeys.value = [];
+  loadList();
+}
+
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === "object" && "response" in error) {
+    const response = (error as { response?: { data?: { message?: unknown } } }).response;
+    const message = response?.data?.message;
+    if (typeof message === "string" && message) return message;
+  }
+  return fallback;
+}
+
+async function deleteAnime(row: AnimeListItem) {
+  try {
+    await api.post("/v2/admin/anime/delete", { laID: row.id });
+    window.$message?.success("已移入回收站");
+    checkedRowKeys.value = [];
+    await loadList();
+  } catch (error: unknown) {
+    window.$message?.error(getApiErrorMessage(error, "删除失败"));
+  }
+}
+
+async function restoreAnime(row: AnimeListItem) {
+  try {
+    await api.post("/v2/admin/anime/restore", { laID: row.id });
+    window.$message?.success("已恢复");
+    checkedRowKeys.value = [];
+    await loadList();
+  } catch (error: unknown) {
+    window.$message?.error(getApiErrorMessage(error, "恢复失败"));
+  }
+}
+
+async function batchRestore() {
+  if (checkedRowKeys.value.length === 0) return;
+  batchRestoring.value = true;
+  try {
+    const laIDs = checkedRowKeys.value.map((id) => Number(id));
+    const result = await api.post("/v2/admin/anime/batch-restore", { laIDs });
+    if (result.data?.code === 200) {
+      window.$message?.success(result.data?.message ?? "批量恢复完成");
+    }
+    checkedRowKeys.value = [];
+    await loadList();
+  } catch (error: unknown) {
+    window.$message?.error(getApiErrorMessage(error, "批量恢复失败"));
+  } finally {
+    batchRestoring.value = false;
+  }
+}
+
+// ---- 最近操作 ----
+const auditDrawer = ref(false);
+const auditLoading = ref(false);
+const auditList = ref<AdminAuditItem[]>([]);
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  create: "新建番剧",
+  update: "编辑番剧",
+  delete: "删除番剧",
+  restore: "恢复番剧",
+  batch_restore: "批量恢复",
+  episode_start: "集数起点",
+  library_sync: "识别入库",
+  library_rename: "识别改名",
+};
+
+function auditActionLabel(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action;
+}
+
+function formatAuditTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("zh-CN", { hour12: false });
+}
+
+function formatAuditJson(value: string): string {
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2);
+  } catch {
+    return value;
+  }
+}
+
+async function openAudit() {
+  auditDrawer.value = true;
+  auditLoading.value = true;
+  try {
+    const result = await api.get("/v2/admin/audit/list", {
+      params: { targetType: "anime", page: 1, pageSize: 50 },
+    });
+    if (result.data?.code === 200) {
+      auditList.value = result.data.data?.list ?? [];
+    }
+  } catch (_error) {
+    auditList.value = [];
+  } finally {
+    auditLoading.value = false;
+  }
 }
 
 // ---- 识别入库 ----
@@ -733,6 +986,7 @@ const librarySelection = reactive({
   discovered: {} as Record<string, boolean>,
   restorable: {} as Record<string, boolean>,
   missing: {} as Record<string, boolean>,
+  renamed: {} as Record<string, boolean>,
 });
 const librarySelectionJobId = ref<string | null>(null);
 
@@ -762,13 +1016,17 @@ const selectedCounts = computed(() => {
     missing:
       preview?.missing.filter((row) => librarySelection.missing[row.id])
         .length ?? 0,
+    renamed:
+      preview?.renamed.filter((row) => librarySelection.renamed[row.id])
+        .length ?? 0,
   };
 });
 const totalSelected = computed(
   () =>
     selectedCounts.value.discovered +
     selectedCounts.value.restorable +
-    selectedCounts.value.missing,
+    selectedCounts.value.missing +
+    selectedCounts.value.renamed,
 );
 const canExecuteLibrarySync = computed(
   () =>
@@ -798,6 +1056,9 @@ function initLibrarySelection(preview: LibrarySyncPreview) {
   for (const key of Object.keys(librarySelection.missing)) {
     delete librarySelection.missing[key];
   }
+  for (const key of Object.keys(librarySelection.renamed)) {
+    delete librarySelection.renamed[key];
+  }
   for (const item of preview.discovered) {
     librarySelection.discovered[item.path] = true;
   }
@@ -807,10 +1068,14 @@ function initLibrarySelection(preview: LibrarySyncPreview) {
   for (const row of preview.missing) {
     librarySelection.missing[row.id] = true;
   }
+  // 名称不一致默认不勾选，必须人工确认。
+  for (const row of preview.renamed) {
+    librarySelection.renamed[row.id] = false;
+  }
 }
 
 function selectAll(
-  kind: "discovered" | "restorable" | "missing",
+  kind: "discovered" | "restorable" | "missing" | "renamed",
   checked: boolean,
 ) {
   const preview = libraryPreview.value;
@@ -823,9 +1088,13 @@ function selectAll(
     for (const row of preview.restorable) {
       librarySelection.restorable[row.id] = checked;
     }
-  } else {
+  } else if (kind === "missing") {
     for (const row of preview.missing) {
       librarySelection.missing[row.id] = checked;
+    }
+  } else {
+    for (const row of preview.renamed) {
+      librarySelection.renamed[row.id] = checked;
     }
   }
 }
@@ -851,7 +1120,7 @@ async function pollLibraryScanStatus() {
   try {
     const result = await api.get("/v2/admin/anime/library/scan/status", {
       noCatch: true,
-    } as any);
+    });
     if (result.data?.code !== 200) return;
     const status = result.data.data as LibraryScanStatus;
     applyLibraryScanStatus(status);
@@ -978,6 +1247,9 @@ async function executeLibrarySync() {
       missing: preview.missing
         .filter((row) => librarySelection.missing[row.id])
         .map((row) => row.id),
+      renamed: preview.renamed
+        .filter((row) => librarySelection.renamed[row.id])
+        .map((row) => row.id),
     };
     const result = await api.post("/v2/admin/anime/library/sync", {
       jobId,
@@ -1002,12 +1274,18 @@ watch(libraryModal, (visible) => {
   if (!visible) stopLibraryPolling();
 });
 
-onBeforeUnmount(stopLibraryPolling);
+onBeforeUnmount(() => {
+  stopLibraryPolling();
+  window.removeEventListener("resize", updateIsMobile);
+});
 
-// ---- 编辑 drawer ----
-const editDrawer = ref(false);
+// ---- 新建 / 编辑 drawer ----
+const animeDrawer = ref(false);
+const drawerMode = ref<"create" | "edit">("edit");
 const record = ref<AnimeListItem | null>(null);
 const saving = ref(false);
+const deriving = ref(false);
+const formDirectoryPath = ref("");
 
 const form = reactive({
   name: "",
@@ -1023,6 +1301,21 @@ const form = reactive({
 const formManual = ref(false);
 const formEpisodeStart = ref<number | null>(null);
 
+function resetForm() {
+  form.name = "";
+  form.year = "";
+  form.type = "";
+  form.bgmid = null;
+  form.title = null;
+  form.poster = null;
+  form.nsfw = 0;
+  form.deleted = 0;
+  form.views = 0;
+  formManual.value = false;
+  formEpisodeStart.value = null;
+  formDirectoryPath.value = "";
+}
+
 function fillForm(r: AnimeListItem) {
   form.name = r.name;
   form.year = r.year;
@@ -1035,6 +1328,14 @@ function fillForm(r: AnimeListItem) {
   form.views = r.views;
   formManual.value = r.episode_start_manual === 1;
   formEpisodeStart.value = r.episode_start;
+  formDirectoryPath.value = `${r.year}/${r.type}/${r.name}`;
+}
+
+function openCreate() {
+  record.value = null;
+  drawerMode.value = "create";
+  resetForm();
+  animeDrawer.value = true;
 }
 
 async function openEdit(laID: number) {
@@ -1042,16 +1343,42 @@ async function openEdit(laID: number) {
     const result = await api.get("/v2/admin/anime", { params: { laID } });
     if (result.data?.code === 200) {
       record.value = result.data.data as AnimeListItem;
+      drawerMode.value = "edit";
       fillForm(record.value);
-      editDrawer.value = true;
+      animeDrawer.value = true;
     }
-  } catch (error: any) {
-    window.$message?.error(error?.response?.data?.message ?? "加载失败");
+  } catch (error: unknown) {
+    window.$message?.error(getApiErrorMessage(error, "加载失败"));
+  }
+}
+
+async function fillFromDirectory() {
+  const path = formDirectoryPath.value.trim();
+  if (!path) {
+    window.$message?.warning("请先填写目录路径");
+    return;
+  }
+  deriving.value = true;
+  try {
+    const result = await api.post("/v2/admin/anime/derive", { path });
+    if (result.data?.code === 200) {
+      const data = result.data.data as LibraryDirectoryItem;
+      form.year = data.year;
+      form.type = data.type;
+      form.name = data.name;
+      form.bgmid = data.bgmid;
+      form.title = data.title;
+      form.nsfw = data.nsfw === 1 ? 1 : 0;
+      window.$message?.success("已从目录名填充");
+    }
+  } catch (error: unknown) {
+    window.$message?.error(getApiErrorMessage(error, "解析失败"));
+  } finally {
+    deriving.value = false;
   }
 }
 
 async function saveAll() {
-  if (!record.value) return;
   if (
     formManual.value &&
     (!formEpisodeStart.value || formEpisodeStart.value < 1)
@@ -1059,9 +1386,43 @@ async function saveAll() {
     window.$message?.error("manual 模式下 episode_start 必须 >= 1");
     return;
   }
+  if (!form.name.trim() || !form.year.trim() || !form.type.trim()) {
+    window.$message?.error("year / type / name 不能为空");
+    return;
+  }
+
   saving.value = true;
   try {
-    // 1) 保存基本信息
+    if (drawerMode.value === "create") {
+      const payload: Record<string, unknown> = {
+        year: form.year.trim(),
+        type: form.type.trim(),
+        name: form.name.trim(),
+        bgmid: form.bgmid?.trim() || null,
+        title: form.title?.trim() || null,
+        nsfw: form.nsfw,
+        poster: form.poster?.trim() || null,
+      };
+      if (formManual.value) payload.episode_start = formEpisodeStart.value;
+
+      const result = await api.post("/v2/admin/anime/create", payload);
+      const data = result.data?.data as { created: boolean; row: AnimeListItem };
+      if (data?.created) {
+        window.$message?.success("创建成功");
+        animeDrawer.value = false;
+        pagination.page = 1;
+        await loadList();
+      } else {
+        window.$message?.info("番剧已存在，已为你打开该条目编辑");
+        record.value = data.row;
+        fillForm(data.row);
+        drawerMode.value = "edit";
+        await loadList();
+      }
+      return;
+    }
+
+    if (!record.value) return;
     await api.post("/v2/admin/anime/update", {
       laID: record.value.id,
       name: form.name,
@@ -1074,7 +1435,6 @@ async function saveAll() {
       deleted: form.deleted,
       views: form.views,
     });
-    // 2) 保存 episode_start (若 manual 状态或值有变化)
     const oldManual = record.value.episode_start_manual === 1;
     if (
       formManual.value !== oldManual ||
@@ -1089,16 +1449,25 @@ async function saveAll() {
       await api.post("/v2/admin/anime/episode-start", payload);
     }
     window.$message?.success("已保存");
-    editDrawer.value = false;
+    animeDrawer.value = false;
     await loadList();
-  } catch (error: any) {
-    window.$message?.error(error?.response?.data?.message ?? "保存失败");
+  } catch (error: unknown) {
+    window.$message?.error(getApiErrorMessage(error, "保存失败"));
   } finally {
     saving.value = false;
   }
 }
 
-onMounted(loadList);
+function updateIsMobile() {
+  isMobile.value = typeof window !== "undefined" && window.innerWidth < 768;
+}
+
+onMounted(() => {
+  updateIsMobile();
+  window.addEventListener("resize", updateIsMobile);
+  loadList();
+});
+
 </script>
 
 <style scoped></style>

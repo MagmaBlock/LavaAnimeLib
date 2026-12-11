@@ -24,6 +24,36 @@ export const getAnimesAdminByIdsBodySchema = z.object({
   ids: z.array(z.number().int().positive()).min(1).max(500),
 });
 
+export const createAnimeBodySchema = z.object({
+  year: z.string().trim().min(1).max(32),
+  type: z.string().trim().min(1).max(64),
+  name: z.string().trim().min(1).max(512),
+  bgmid: z.string().trim().max(32).nullable().optional(),
+  title: z.string().trim().max(512).nullable().optional(),
+  nsfw: z.union([z.literal(0), z.literal(1)]).optional(),
+  poster: z.string().trim().max(2048).nullable().optional(),
+  episode_start: z.number().int().min(1).nullable().optional(),
+});
+
+export const deriveAnimeBodySchema = z.object({
+  path: z.string().trim().min(3).max(2000),
+});
+
+export const animeIdBodySchema = z.object({
+  laID: z.number().int().positive(),
+});
+
+export const batchRestoreAnimeBodySchema = z.object({
+  laIDs: z.array(z.number().int().positive()).min(1).max(500),
+});
+
+export const adminAuditListQuerySchema = z.object({
+  page: z.coerce.number().int().positive().optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).optional().default(50),
+  targetType: z.string().trim().max(32).optional(),
+  action: z.string().trim().max(32).optional(),
+});
+
 export const listAnimeAdminQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional().default(1),
   pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
@@ -40,6 +70,8 @@ export const librarySelectionSchema = z.object({
   restorable: z.array(z.number().int().positive()).max(5000).optional().default([]),
   /** 标记缺失条目: anime.id */
   missing: z.array(z.number().int().positive()).max(5000).optional().default([]),
+  /** 名称不一致/疑似改名: anime.id（默认不在前端勾选） */
+  renamed: z.array(z.number().int().positive()).max(5000).optional().default([]),
 });
 
 /** 手动执行：必须携带本次扫描的 jobId 与管理员勾选的条目。 */

@@ -306,8 +306,8 @@ GET /v2/anime/file?id=1&drive=tky1&endpoint=1
 
 - `POST /v2/admin/anime/library/scan` 启动后台扫描，body 可带 `driveIds` 只扫描部分「参与番剧库同步」的节点，不传则扫描全部库节点；
 - `GET /v2/admin/anime/library/scan/status` 返回扫描阶段、逐节点进度与识别结果快照；
-- 扫描完成后，管理员在后台逐条勾选新增 / 恢复 / 缺失结果（默认全选），无法识别目录只展示；
-- `POST /v2/admin/anime/library/sync` 必须携带本次扫描的 `jobId` 与 `selection`（`discovered` 使用目录 path，`restorable` / `missing` 使用 `anime.id`）。服务端用该 `jobId` 对应的扫描结果快照逐项核对，提交了不在结果中的条目、结果已过期或扫描不健康时整次拒绝，且不写库；
+- 扫描完成后，管理员在后台逐条勾选新增 / 恢复 / 缺失 / 名称不一致结果；新增、恢复、缺失默认全选，名称不一致默认不勾选，无法识别目录只展示；
+- `POST /v2/admin/anime/library/sync` 必须携带本次扫描的 `jobId` 与 `selection`（`discovered` 使用目录 path，`restorable` / `missing` / `renamed` 使用 `anime.id`）。服务端用该 `jobId` 对应的扫描结果快照逐项核对，提交了不在结果中的条目、结果已过期或扫描不健康时整次拒绝，且不写库；
 - 自动流程与手动流程复用同一套识别与写库逻辑，手动执行只处理勾选条目。
 
 手动只选部分节点时，缺失判断只按**本次选中的节点**做覆盖判定：某个 `年/分类` 只有在所有选中节点都覆盖到它时，才会把其中未出现在索引里的番剧列为缺失。扫描不健康时手动也不能标记缺失。
@@ -321,7 +321,22 @@ GET /v2/anime/file?id=1&drive=tky1&endpoint=1
 | GET | `/v2/admin/anime/library/preview` | 按当前规则预览自动识别结果（不写库） |
 | POST | `/v2/admin/anime/library/scan` | 触发后台扫描，可指定 `driveIds` |
 | GET | `/v2/admin/anime/library/scan/status` | 查询扫描进度与结果快照 |
-| POST | `/v2/admin/anime/library/sync` | 执行本次扫描中勾选的条目 |
+| POST | `/v2/admin/anime/library/sync` | 执行本次扫描中勾选的条目（含改名） |
+
+**名称不一致（renamed）**：当目录的末尾 bgmid 已存在于 anime 表、但目录名/年份/分类与既有行不同，预览会把该既有行提升为 `renamed` diff，展示「现有名称 → 目录名称」。自动流程不会自动改名；管理员在后台确认勾选后，`library/sync` 才会更新目标行的 `year/type/name/bgmid/title/nsfw`。写入前会再次检查目标 key 与 bgmid 是否已被其他行占用，冲突则整次拒绝。
+
+**后台 CRUD 与审计**：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/v2/admin/anime/create` | 幂等创建；同 `year+type+name` 返回既有行（`created=false`），同 bgmid 冲突返回 409 |
+| POST | `/v2/admin/anime/derive` | 从 `/年/分类/番剧名+末尾数字` 目录路径派生表单字段，不写库 |
+| POST | `/v2/admin/anime/delete` | 单条软删除 |
+| POST | `/v2/admin/anime/restore` | 单条恢复 |
+| POST | `/v2/admin/anime/batch-restore` | 批量恢复，body `{ laIDs }` |
+| GET | `/v2/admin/audit/list` | 查询后台操作审计（`targetType=anime` 可筛番剧） |
+
+后台写操作（create/update/delete/restore/batch-restore/episode-start/library-sync/library-rename）会写入 `admin_audit_log`，记录 `operator_id`、`action`、`target_type/target_id`、`before_json/after_json` 与时间；`operator_id=0` 表示系统任务（如 `pnpm sync`）。
 
 **当前阶段的行为边界**：
 

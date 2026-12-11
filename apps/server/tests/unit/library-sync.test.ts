@@ -13,6 +13,7 @@ import {
   previewLibrarySync,
 } from "../../services/v2/anime/library-sync.js";
 import { updateAnimeLibraryRules } from "../../services/v2/anime/library-rules.js";
+import { listAdminAudit } from "../../services/v2/admin/audit.js";
 
 const DRIVE = "1A";
 const SECOND_DRIVE = "2B";
@@ -39,6 +40,7 @@ async function cleanup() {
   await db.execute(
     sql.raw("DELETE FROM settings WHERE `key` = 'anime_library_rules'")
   );
+  await db.execute(sql.raw("DELETE FROM admin_audit_log WHERE operator_id = 777"));
 }
 
 async function markScanHealthy(
@@ -400,7 +402,7 @@ describe("previewLibrarySync", () => {
     expect(result.restored).toBe(0);
   });
 
-  it("同一 bgmid 已存在于不同名称时不应自动插入", async () => {
+  it("同一 bgmid 改名应作为 renamed diff 而非 unmatched", async () => {
     await seedIndexDir(`/${TEST_YEAR}/1月冬/改名后的番剧 990008`);
     await seedAnime({
       year: TEST_YEAR,
@@ -413,15 +415,62 @@ describe("previewLibrarySync", () => {
     const preview = await previewLibrarySync();
 
     expect(preview.discovered.some((item) => item.bgmid === "990008")).toBe(false);
-    const conflict = preview.unmatched.find(
-      (item) => item.path === `/${TEST_YEAR}/1月冬/改名后的番剧 990008`
-    );
-    expect(conflict?.reason).toContain("990008");
-    expect(conflict?.reason).toContain("人工");
+    expect(preview.renamed).toHaveLength(1);
+    expect(preview.renamed[0].before.name).toBe("旧名字 990008");
+    expect(preview.renamed[0].after.name).toBe("改名后的番剧 990008");
+    expect(preview.renamed[0].after.title).toBe("改名后的番剧");
+    expect(preview.unmatched).toEqual([]);
+    expect(preview.missing.some((row) => row.bgmid === "990008")).toBe(false);
 
-    const result = await applyLibrarySync();
-    expect(result.inserted).toBe(0);
-    expect(await countAnime()).toBe(1);
+    // 自动流程不自动改名, 仍需人工确认
+    const auto = await applyLibrarySync();
+    expect(auto.renamed).toBe(0);
+    expect((await getAnimeByBgmid("990008"))?.name).toBe("旧名字 990008");
+  });
+
+  it("手动勾选 renamed 应更新目标行并记录审计", async () => {
+    await seedIndexDir(`/${TEST_YEAR}/1月冬/改名后的番剧 990009`);
+    await seedAnime({
+      year: TEST_YEAR,
+      type: "1月冬",
+      name: "旧名字 990009",
+      bgmid: "990009",
+      title: "旧名字",
+    });
+
+    const preview = await previewLibrarySync();
+    const rename = preview.renamed.find((item) => item.before.bgmid === "990009")!;
+    const result = await applyLibrarySyncSelection(
+      preview,
+      { renamed: [rename.id] },
+      777,
+    );
+
+    expect(result.renamed).toBe(1);
+    const row = await getAnimeByBgmid("990009");
+    expect(row?.name).toBe("改名后的番剧 990009");
+    expect(row?.title).toBe("改名后的番剧");
+    expect(row?.year).toBe(TEST_YEAR);
+    expect(row?.type).toBe("1月冬");
+
+    const audits = await listAdminAudit({
+      page: 1,
+      pageSize: 100,
+      targetType: "anime",
+    });
+    expect(
+      audits.list.some(
+        (item) =>
+          item.operator_id === 777 &&
+          item.action === "library_rename" &&
+          item.target_id === rename.id,
+      ),
+    ).toBe(true);
+    expect(
+      audits.list.some(
+        (item) => item.operator_id === 777 && item.action === "library_sync",
+      ),
+    ).toBe(true);
   });
 
   it("unmatched 应按 path 跨节点去重并记录 driveIds", async () => {
