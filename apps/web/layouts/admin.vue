@@ -3,13 +3,12 @@
     <NavBar class="fixed h-screen z-50" />
     <div class="lg:pl-[84px] w-full h-screen">
       <NLayout has-sider class="h-full">
-        <!-- 桌面端侧边栏 -->
+        <!-- 桌面端侧边栏（保持原生滚动容器，让 AdminSidebar 的菜单区拿到确定高度） -->
         <NLayoutSider
           v-if="!isMobile && canAccessAdmin"
           collapse-mode="transform"
           :collapsed-width="0"
           :width="240"
-          :native-scrollbar="false"
           show-trigger="bar"
           class="z-40"
         >
