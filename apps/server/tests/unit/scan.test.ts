@@ -332,4 +332,47 @@ describe("scanAllDrives", () => {
     expect(bad.ok).toBe(false);
     expect(bad.error).toContain("config 无效");
   });
+
+  it("应返回本次新增或 size 变化的有效视频，供扫盘后自动探测", async () => {
+    mockListing({
+      "/": [
+        file("/a.mkv", "a.mkv", 100),
+        file("/b.txt", "b.txt", 10),
+        file("/c.mp4", "c.mp4", 200),
+      ],
+    });
+
+    const first = await scanAllDrives();
+    expect(first.drives[0].changedVideoFiles?.map((item) => item.path).sort()).toEqual([
+      "/a.mkv",
+      "/c.mp4",
+    ]);
+
+    mockListing({
+      "/": [
+        file("/a.mkv", "a.mkv", 100),
+        file("/b.txt", "b.txt", 10),
+        file("/c.mp4", "c.mp4", 200),
+      ],
+    });
+    const unchanged = await scanAllDrives();
+    expect(unchanged.drives[0].changedVideoFiles).toEqual([]);
+
+    mockListing({
+      "/": [
+        file("/a.mkv", "a.mkv", 999),
+        file("/b.txt", "b.txt", 10),
+        file("/c.mp4", "c.mp4", 200),
+      ],
+    });
+    const changed = await scanAllDrives();
+    expect(changed.drives[0].changedVideoFiles?.map((item) => item.path)).toEqual([
+      "/a.mkv",
+    ]);
+    expect(changed.drives[0].changedVideoFiles?.[0]).toMatchObject({
+      driveId: "1A",
+      name: "a.mkv",
+      size: 999,
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, like, lt, notLike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, like, lt, notLike, or, sql } from "drizzle-orm";
 import { db } from "../../../common/database/connection.js";
 import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { withDeadlockRetry } from "../../../common/database/retry.js";
@@ -105,23 +105,58 @@ export async function findActiveByDrive(
 export async function upsertEntries(
   entries: FileIndexUpsert[],
   options: UpsertEntriesOptions = {}
-): Promise<void> {
+): Promise<FileIndexUpsert[]> {
   const recordFirstSeen = options.recordFirstSeen !== false;
   const firstSeenAt = recordFirstSeen ? new Date() : null;
+  const changed: FileIndexUpsert[] = [];
 
   for (let offset = 0; offset < entries.length; offset += UPSERT_BATCH_SIZE) {
     const batch = entries.slice(offset, offset + UPSERT_BATCH_SIZE);
-    const values = batch.map((entry) => ({
-      driveId: entry.driveId,
-      animeId: entry.animeId ?? null,
-      path: entry.path,
-      name: entry.name,
-      size: entry.size ?? 0,
-      type: entry.type,
-      modified: entry.modified ?? null,
-      firstSeenAt,
-      deleted: 0,
-    }));
+    const existingRows = await db
+      .select({
+        path: fileIndex.path,
+        size: fileIndex.size,
+        modified: fileIndex.modified,
+        deleted: fileIndex.deleted,
+      })
+      .from(fileIndex)
+      .where(
+        and(
+          eq(fileIndex.driveId, batch[0].driveId),
+          inArray(
+            fileIndex.path,
+            batch.map((entry) => entry.path),
+          ),
+        ),
+      );
+    const existing = new Map(existingRows.map((row) => [row.path, row]));
+
+    const values = batch.map((entry) => {
+      const previous = existing.get(entry.path);
+      const nextSize = entry.size ?? 0;
+      const nextModified = entry.modified?.getTime() ?? null;
+      const previousModified = previous?.modified?.getTime() ?? null;
+      if (
+        !previous ||
+        previous.deleted === 1 ||
+        previous.size !== nextSize ||
+        previousModified !== nextModified
+      ) {
+        changed.push(entry);
+      }
+
+      return {
+        driveId: entry.driveId,
+        animeId: entry.animeId ?? null,
+        path: entry.path,
+        name: entry.name,
+        size: nextSize,
+        type: entry.type,
+        modified: entry.modified ?? null,
+        firstSeenAt,
+        deleted: 0,
+      };
+    });
 
     await withDeadlockRetry(
       () =>
@@ -143,6 +178,8 @@ export async function upsertEntries(
       { label: `file_index.upsert:${batch[0]?.driveId ?? "unknown"}` },
     );
   }
+
+  return changed;
 }
 
 /**

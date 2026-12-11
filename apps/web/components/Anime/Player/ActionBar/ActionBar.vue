@@ -1,6 +1,12 @@
 <template>
   <NCollapseTransition :show="hasActiveFile">
-    <AnimeNoBrowserNotice v-if="isNoBrowser" class="mb-2" />
+    <AnimeNoBrowserNotice
+      v-if="isNoBrowser"
+      class="mb-2"
+      :capability="capability"
+      :alternative-name="alternativeSource?.name"
+      :switch-source="switchSource"
+    />
     <NScrollbar x-scrollable>
       <div class="flex flex-nowrap flex-shrink-0 gap-1 md:gap-2">
         <AnimePlayerActionBarIcons ref="icons" v-model:is-file-browser-open="isFileBrowserOpen" :active-file-url="activeFileUrl" :active-file-name="activeFileName" :disable-download="disableDownload" :report-view="reportView">
@@ -60,6 +66,8 @@
 </template>
 
 <script setup lang="ts">
+import type { MediaCapabilityResult } from "~/composables/media-capability";
+
 const isFileBrowserOpen = defineModel<boolean>('isFileBrowserOpen', { default: false })
 
 defineProps<{
@@ -70,6 +78,9 @@ defineProps<{
   activeFileName?: string
   disableDownload?: boolean
   reportView: (type: string) => void
+  capability?: MediaCapabilityResult | null
+  alternativeSource?: { index: number; name: string } | null
+  switchSource?: (() => void) | null
 }>()
 
 const moreModel = ref(false);

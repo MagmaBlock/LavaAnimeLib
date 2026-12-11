@@ -6,6 +6,7 @@ import { log } from "./common/tools/logger.js";
 import { startBangumiCacheScheduler } from "./services/v2/bangumi/cache.js";
 import { bootstrapFirstAdmin } from "./tasks/v2/bootstrap.js";
 import { startEmailCodeCleanupScheduler } from "./services/v2/user/email-code.js";
+import { startFileProbeDripScheduler } from "./services/v2/anime/file-probe-jobs.js";
 
 process.on("unhandledRejection", (reason) => {
   log.error(reason, "Unhandled rejection");
@@ -18,4 +19,5 @@ const server = app.listen(config.server.port, () => {
   const address = server.address() as AddressInfo;
   log.info("服务器已在 %s:%s 上启动", address.address, address.port);
   startBangumiCacheScheduler();
+  startFileProbeDripScheduler();
 });

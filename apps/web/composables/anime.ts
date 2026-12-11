@@ -6,7 +6,18 @@ import type {
   AnimeDetail,
   FileParseResult,
   AnimeFileItem,
+  FileProbeMeta,
 } from "@lavaanime/shared";
+import {
+  createBrowserEnvironment,
+  evaluateMediaCapability,
+  type MediaCapabilityResult,
+} from "./media-capability";
+import {
+  createProbeRequestGuard,
+  deriveProbeUiState,
+  type ProbeUiState,
+} from "./probe-playback";
 
 export type ParseResult = FileParseResult;
 export type FileData = Array<AnimeFileItem>;
@@ -300,15 +311,92 @@ export function useAnime() {
     };
   });
 
+  const mediaCapability = ref<MediaCapabilityResult | null>(null);
+  const probeUiState = ref<ProbeUiState>("idle");
+  const capabilityGuard = createProbeRequestGuard();
+
+  const probeRequests = new WeakMap<
+    AnimeFileItem,
+    { driveId: string; generation: number; pending: boolean }
+  >();
+  const probeRequestVersion = ref(0);
+
+  watch(
+    () => [
+      fileData.activeFileIndex,
+      activeFile.value?.name,
+      activeFile.value?.probeMeta,
+      activeFile.value?.parseResult?.noBrowser,
+      activeFile.value?.parseResult?.videoQuality,
+      probeRequestVersion.value,
+    ],
+    async () => {
+      const token = capabilityGuard.begin();
+      const file = activeFile.value;
+      if (!file || file.parseResult?.extensionName?.type !== "video") {
+        probeUiState.value = "idle";
+        mediaCapability.value = null;
+        return;
+      }
+
+      const request = probeRequests.get(file);
+      const state = deriveProbeUiState(file.probeMeta ?? null, request?.pending ?? false);
+      probeUiState.value = state;
+
+      const result = await evaluateMediaCapability(
+        {
+          probe: file.probeMeta ?? null,
+          fileName: file.name,
+          noBrowser: file.parseResult?.noBrowser,
+          qualityText: (file.parseResult?.videoQuality ?? [])
+            .map((quality) => quality.result)
+            .join(" "),
+          probePending: state === "probing",
+        },
+        createBrowserEnvironment()
+      );
+      if (capabilityGuard.isCurrent(token)) {
+        mediaCapability.value = result;
+      }
+    },
+    { immediate: true }
+  );
+
   const isNoBrowser = computed((): boolean => {
-    const file = activeFile.value as
-      | (FileData[number] & { parseResult: ParseResult })
-      | null;
-    return (
-      !!file?.parseResult?.noBrowser ||
-      file?.parseResult?.extensionName?.raw == "mkv"
-    );
+    const capability = mediaCapability.value;
+    if (!capability) return false;
+    return capability.verdict === "unsupported" || !!capability.audioWarning;
   });
+
+  const alternativeSource = computed((): { index: number; name: string } | null => {
+    const current = activeFile.value;
+    const episode = current?.parseResult?.episode;
+    if (!current || !episode || fileData.activeFileIndex === null) return null;
+
+    const env = createBrowserEnvironment();
+    const index = fileData.fileList.findIndex((file, fileIndex) => {
+      if (fileIndex === fileData.activeFileIndex) return false;
+      if (file.type !== "file" || file.parseResult?.extensionName?.type !== "video") return false;
+      if (file.parseResult?.episode !== episode) return false;
+      if (file.parseResult?.noBrowser === true) return false;
+      if (
+        (env.isSafari || env.isIOS) &&
+        file.parseResult?.extensionName?.raw?.toLowerCase() === "mkv"
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    if (index === -1) return null;
+    return { index, name: fileData.fileList[index].name };
+  });
+
+  async function switchToAlternativeSource() {
+    const alternative = alternativeSource.value;
+    if (!alternative) return;
+    await selectAndPlayVideo(alternative.index);
+  }
 
   const findNextEpisode = computed(() => {
     return (episode?: string) => {
@@ -487,10 +575,50 @@ export function useAnime() {
     }
   }
 
+  const probeMetaState = new WeakMap<
+    AnimeFileItem,
+    { driveId: string; promise: Promise<FileProbeMeta | null> }
+  >();
+
+  function requestProbeMeta(
+    file: AnimeFileItem,
+    driveId: string,
+    path: string
+  ): Promise<FileProbeMeta | null> {
+    const state = probeRequests.get(file);
+    if (state?.driveId === driveId) {
+      const tracked = probeMetaState.get(file);
+      if (tracked) return tracked.promise;
+    }
+
+    if (file.probeMeta && state && state.driveId !== driveId) {
+      file.probeMeta = null;
+    }
+
+    const generation = (state?.generation ?? 0) + 1;
+    probeRequests.set(file, { driveId, generation, pending: true });
+    probeRequestVersion.value += 1;
+
+    const promise = api
+      .get("/v2/anime/file/meta", { params: { drive: driveId, path }, timeout: 6000 })
+      .then((result) => (result.data?.data ?? null) as FileProbeMeta | null)
+      .catch(() => null)
+      .then((meta) => {
+        const current = probeRequests.get(file);
+        if (current?.generation !== generation) return meta;
+        if (meta) file.probeMeta = meta;
+        probeRequests.set(file, { driveId, generation, pending: false });
+        probeRequestVersion.value += 1;
+        return meta;
+      });
+
+    probeMetaState.set(file, { driveId, promise });
+    return promise;
+  }
+
   async function resolveFileUrl(fileIndex: number, force = false): Promise<string> {
     const file = fileData.fileList[fileIndex];
     if (!file) throw new Error("File not found");
-    if (file.url && !force) return file.url;
 
     const drives = file.drives;
     if (!drives?.length) throw new Error("No drives available for this file");
@@ -508,13 +636,21 @@ export function useAnime() {
         driveInfo.endpoints?.[0]?.id;
     }
 
+    void requestProbeMeta(file, targetDrive.driveId, targetDrive.path);
+
+    if (file.url && !force) {
+      return file.url;
+    }
+
     const params: Record<string, string | number> = {
       drive: targetDrive!.driveId,
       path: targetDrive!.path,
     };
     if (endpointId != null) params.endpoint = endpointId;
 
-    const result = await api.get("/v2/anime/file/url", { params });
+    const urlPromise = api.get("/v2/anime/file/url", { params });
+
+    const result = await urlPromise;
     const resolvedUrl = result.data?.data?.url;
     if (!resolvedUrl) throw new Error("获取文件链接失败");
     file.url = resolvedUrl;
@@ -1056,6 +1192,9 @@ export function useAnime() {
     subtitleList,
     episodeListFind,
     isNoBrowser,
+    mediaCapability,
+    probeUiState,
+    alternativeSource,
     findNextEpisode,
     getColorEgg,
 
@@ -1082,6 +1221,7 @@ export function useAnime() {
     selectAndPlayVideo,
     selectAndPlayMusic,
     openAttachment,
+    switchToAlternativeSource,
 
     // reset
     $reset,

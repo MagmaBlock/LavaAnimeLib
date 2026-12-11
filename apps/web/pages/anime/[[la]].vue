@@ -16,13 +16,6 @@ const router = useRouter();
 
 const breakpoints = useBreakpoints(breakpointsTailwind);
 
-const refreshPlayer = async () => {
-  anime.showArtPlayer = false;
-  await nextTick();
-  anime.showArtPlayer = true;
-};
-provide("refreshPlayer", refreshPlayer);
-
 const buildPage = () => {
   anime.buildPage(route.params.la, route.query.episode);
   watchOnce(

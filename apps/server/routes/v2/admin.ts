@@ -17,6 +17,13 @@ import { adminRefreshDir } from "../../controllers/v2/admin/file-index/refresh-d
 import { adminRefreshDrive } from "../../controllers/v2/admin/file-index/refresh-drive.js";
 import { adminRefreshStatus } from "../../controllers/v2/admin/file-index/refresh-status.js";
 import { adminIndexStats } from "../../controllers/v2/admin/file-index/stats.js";
+import { adminFileProbeSummary } from "../../controllers/v2/admin/file-probe/summary.js";
+import { adminFileProbeList } from "../../controllers/v2/admin/file-probe/list.js";
+import { adminRefreshFileProbe } from "../../controllers/v2/admin/file-probe/refresh.js";
+import {
+  getFileProbeAdminSettings,
+  updateFileProbeAdminSettings,
+} from "../../controllers/v2/admin/file-probe/settings.js";
 import { listBangumiCache } from "../../controllers/v2/admin/bangumi-cache/list.js";
 import {
   refreshBangumiCacheController,
@@ -89,6 +96,11 @@ router.post("/file-index/refresh-dir", requireAdmin, adminRefreshDir);
 router.post("/file-index/refresh-drive", requireAdmin, adminRefreshDrive);
 router.get("/file-index/refresh-status", requireAdmin, adminRefreshStatus);
 router.get("/file-index/stats", requireAdmin, adminIndexStats);
+router.get("/file-probe/summary", requireAdmin, adminFileProbeSummary);
+router.get("/file-probe/list", requireAdmin, adminFileProbeList);
+router.post("/file-probe/refresh", requireAdmin, adminRefreshFileProbe);
+router.get("/file-probe/settings", requireAdmin, getFileProbeAdminSettings);
+router.post("/file-probe/settings", requireAdmin, updateFileProbeAdminSettings);
 router.get(
   "/bangumi-cache/list",
   requireAdmin,

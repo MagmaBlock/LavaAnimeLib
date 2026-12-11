@@ -5,7 +5,9 @@ import { drives } from "../../common/database/schema/drive.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { createDriver } from "../../common/filesystem/factory.js";
 import type { FileSystemDriver, FileSystemEntry } from "../../common/filesystem/types.js";
+import { isVideoFileName } from "../../common/media/video-file.js";
 import * as fileIndexService from "../../services/v2/anime/file-index.js";
+import type { ProbeChangedFile } from "../../services/v2/anime/file-probe-jobs.js";
 import {
   sanitizeScanError,
   updateDriveScanHealth,
@@ -24,6 +26,8 @@ export interface ScanDriveResult {
   librarySync: boolean;
   rows: number;
   finishedAt: Date;
+  /** 本次扫描新增或 size/modified 变化的有效视频，用于扫盘后自动探测 */
+  changedVideoFiles?: ProbeChangedFile[];
   error?: string;
 }
 
@@ -45,6 +49,7 @@ interface ScanStats {
 interface DirectoryScanResult {
   stats: ScanStats;
   failures: string[];
+  changedEntries: fileIndexService.FileIndexUpsert[];
 }
 
 interface ScanContext {
@@ -114,6 +119,7 @@ async function scanSingleDrive(row: {
   let rows = 0;
   let error: string | undefined;
   let config: unknown = null;
+  let outcome: DirectoryScanResult | null = null;
   const librarySync = row.librarySync === 1;
 
   try {
@@ -135,7 +141,7 @@ async function scanSingleDrive(row: {
       (await fileIndexService.countByDrive(row.id)) === 0;
     log.info(`[${row.id}] 开始全量扫描...`);
 
-    const outcome = await scanDirectory(
+    outcome = await scanDirectory(
       {
         driveId: row.id,
         driver,
@@ -165,6 +171,22 @@ async function scanSingleDrive(row: {
   }
 
   const finishedAt = new Date();
+  const changedVideoFiles: ProbeChangedFile[] = [
+    ...new Map<string, ProbeChangedFile>(
+      (outcome?.changedEntries ?? [])
+        .filter((entry) => entry.type === "file" && isVideoFileName(entry.name))
+        .map((entry): [string, ProbeChangedFile] => [
+          `${entry.driveId}\u0000${entry.path}`,
+          {
+            driveId: entry.driveId,
+            path: entry.path,
+            name: entry.name,
+            size: entry.size ?? 0,
+            modified: entry.modified ?? null,
+          },
+        ]),
+    ).values(),
+  ];
 
   try {
     await updateDriveScanHealth(row.id, {
@@ -178,8 +200,8 @@ async function scanSingleDrive(row: {
   }
 
   return error
-    ? { driveId: row.id, ok, librarySync, rows, finishedAt, error }
-    : { driveId: row.id, ok, librarySync, rows, finishedAt };
+    ? { driveId: row.id, ok, librarySync, rows, finishedAt, changedVideoFiles, error }
+    : { driveId: row.id, ok, librarySync, rows, finishedAt, changedVideoFiles };
 }
 
 async function scanDirectory(
@@ -195,6 +217,7 @@ async function scanDirectory(
     return {
       stats: { total: 0, files: 0, dirs: 0, directories: 0 },
       failures: [`${currentPath}: ${error}`],
+      changedEntries: [],
     };
   }
 
@@ -221,10 +244,11 @@ async function scanDirectory(
     directories: 1,
   };
   const failures: string[] = [];
+  let changedEntries: fileIndexService.FileIndexUpsert[] = [];
 
   try {
     await context.writeLimit(async () => {
-      await fileIndexService.upsertEntries(upsertEntries, {
+      changedEntries = await fileIndexService.upsertEntries(upsertEntries, {
         recordFirstSeen: context.recordFirstSeen,
       });
       await fileIndexService.softDeleteStale(
@@ -237,7 +261,7 @@ async function scanDirectory(
     const error = sanitizeScanError(err);
     log.error(err, `写入目录索引失败: ${currentPath}`);
     // 写入失败时不再向下递归，避免继续放大不完整的索引状态
-    return { stats, failures: [`${currentPath}: ${error}`] };
+    return { stats, failures: [`${currentPath}: ${error}`], changedEntries: [] };
   }
 
   if (dirEntries.length > 0) {
@@ -250,8 +274,9 @@ async function scanDirectory(
       stats.dirs += sub.stats.dirs;
       stats.directories += sub.stats.directories;
       failures.push(...sub.failures);
+      changedEntries.push(...sub.changedEntries);
     }
   }
 
-  return { stats, failures };
+  return { stats, failures, changedEntries };
 }

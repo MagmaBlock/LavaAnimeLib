@@ -214,8 +214,115 @@ export interface FileParseResult {
   }>;
 }
 
+export type FileProbeStatus = "ok" | "partial" | "unsupported" | "failed";
+
+export interface VideoTrackInfo {
+  codec: string;
+  codecString: string;
+  profile: string | null;
+  bitDepth: number | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface AudioTrackInfo {
+  codec: string;
+  codecString: string;
+  channels: number | null;
+  language: string | null;
+  default: boolean;
+}
+
+export interface SubtitleTrackInfo {
+  codec: string;
+  codecString: string | null;
+  language: string | null;
+  default: boolean;
+  title: string | null;
+}
+
+export interface FileProbeMeta {
+  driveId: string;
+  path: string;
+  size: number;
+  modified: string | null;
+  container: string | null;
+  durationMs: number | null;
+  video: VideoTrackInfo | null;
+  audio: AudioTrackInfo[];
+  subtitles: SubtitleTrackInfo[];
+  status: FileProbeStatus;
+  engine: string;
+  engineVersion: string;
+  error: string | null;
+  probedAt: string;
+}
+
+export type FileProbeAdminStatus = FileProbeStatus | "unprobed";
+
+export interface FileProbeAdminSettings {
+  autoProbeOnSync: boolean;
+  dripEnabled: boolean;
+  dripIntervalMinutes: number;
+  dripBatchSize: number;
+}
+
+export interface FileProbeCodecCount {
+  codec: string;
+  count: number;
+}
+
+export interface FileProbeDripStatus {
+  enabled: boolean;
+  intervalMinutes: number;
+  batchSize: number;
+  running: boolean;
+  lastRunAt: string | null;
+  lastRunProcessed: number;
+  lastRunSuccess: number;
+  lastRunFailed: number;
+}
+
+export interface FileProbeAdminSummary {
+  totalVideos: number;
+  statusCounts: Record<FileProbeAdminStatus, number>;
+  videoCodecs: FileProbeCodecCount[];
+  audioCodecs: FileProbeCodecCount[];
+  drip: FileProbeDripStatus;
+}
+
+export interface FileProbeAdminItem {
+  id: number;
+  driveId: string;
+  driveName: string;
+  path: string;
+  name: string;
+  size: number;
+  modified: string | null;
+  status: FileProbeAdminStatus;
+  container: string | null;
+  videoSummary: string | null;
+  audioSummary: string | null;
+  subtitleSummary: string | null;
+  probedAt: string | null;
+  error: string | null;
+}
+
+export interface FileProbeAdminListData {
+  items: FileProbeAdminItem[];
+  total: number;
+}
+
+export interface FileProbeBatchRefreshResult {
+  requested: number;
+  processed: number;
+  succeeded: number;
+  failed: number;
+}
+
 export interface AnimeFileItem extends AggregatedFileItem {
   url?: string;
+  probeMeta?: FileProbeMeta | null;
   driver?: string;
   thumbnail?: string;
   updated?: string;
