@@ -78,7 +78,10 @@ html:not(.dark) .n-modal .n-base-selection {
 html:not(.dark) .n-modal .n-card .n-input:not(.n-input--disabled),
 html:not(.dark) .n-modal .n-card .n-base-selection,
 html:not(.dark) .n-modal .surface-inset .n-input:not(.n-input--disabled),
-html:not(.dark) .n-modal .surface-inset .n-base-selection {
+html:not(.dark) .n-modal .surface-inset .n-base-selection,
+/* <NModal> 里直接放 <NCard> 时，n-modal / n-card 是同一个根节点 */
+html:not(.dark) .n-modal.n-card .n-input:not(.n-input--disabled),
+html:not(.dark) .n-modal.n-card .n-base-selection {
   background-color: #ffffff;
 }
 
