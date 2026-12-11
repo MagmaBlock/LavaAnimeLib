@@ -91,9 +91,9 @@
       </NCard>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+    <div class="grid grid-cols-1 2xl:grid-cols-2 gap-4 mt-4">
       <NCard title="快捷操作" :bordered="false" class="!rounded-xl">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
           <NButton secondary @click="router.push({ name: 'admin-header' })" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:image-24-regular" width="18" height="18" />
