@@ -31,11 +31,13 @@ export interface MediaCapabilityInput {
   fileName: string;
   noBrowser?: boolean;
   qualityText?: string;
+  /** 探测请求仍在进行中；此时不能使用文件名启发式，避免先闪一下误报再消失 */
+  probePending?: boolean;
 }
 
 export interface MediaCapabilityResult {
   verdict: MediaVerdict;
-  checkedBy: "probe" | "filename";
+  checkedBy: "probe" | "filename" | "pending";
   container: string | null;
   videoSupported: boolean | null;
   audioWarning: string | null;
@@ -88,6 +90,18 @@ export async function evaluateMediaCapability(
   const codecBadges = buildCodecBadges(probe);
 
   if (!probe) {
+    if (input.probePending) {
+      return {
+        verdict: "unknown",
+        checkedBy: "pending",
+        container,
+        videoSupported: null,
+        audioWarning: null,
+        reason: null,
+        codecBadges,
+        codecSummary: null,
+      };
+    }
     return evaluateFromFilename(input, env, container, codecBadges);
   }
 
@@ -366,7 +380,7 @@ function audioFamily(track: AudioTrackInfo): string {
 function videoLabel(video: VideoTrackInfo): string {
   switch (video.codec) {
     case "avc":
-      return video.bitDepth && video.bitDepth > 8 ? "H.264 10-bit" : "H.264";
+      return "H.264";
     case "hevc":
       return "HEVC";
     case "av1":

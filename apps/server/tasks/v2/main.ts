@@ -2,18 +2,28 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { pool } from "../../common/database/connection.js";
 import { log } from "../../common/tools/logger.js";
+import type { FileProbeBatchRefreshResult } from "@lavaanime/shared";
 import scanAllDrives from "./scan.js";
 import type { ScanReport } from "./scan.js";
 import { applyLibrarySync } from "../../services/v2/anime/library-sync.js";
 import type { LibrarySyncApplyResult } from "../../services/v2/anime/library-sync.js";
+import {
+  probeChangedVideosAfterScan,
+  type ProbeChangedFile,
+} from "../../services/v2/anime/file-probe-jobs.js";
 
 export interface MainTaskDeps {
   scan: () => Promise<ScanReport>;
   applySync: () => Promise<LibrarySyncApplyResult>;
+  probeChanged?: (files: ProbeChangedFile[]) => Promise<FileProbeBatchRefreshResult>;
 }
 
 export async function doAll(
-  deps: MainTaskDeps = { scan: scanAllDrives, applySync: applyLibrarySync },
+  deps: MainTaskDeps = {
+    scan: scanAllDrives,
+    applySync: applyLibrarySync,
+    probeChanged: probeChangedVideosAfterScan,
+  },
 ): Promise<number> {
   log.info("开始全量扫描文件系统索引...");
 
@@ -23,6 +33,25 @@ export async function doAll(
   } catch (error) {
     log.error(error, "全量扫描异常终止");
     return 1;
+  }
+
+  const changedVideoFiles = report.drives.flatMap(
+    (drive) => drive.changedVideoFiles ?? [],
+  );
+  if (changedVideoFiles.length > 0) {
+    try {
+      const result = await (deps.probeChanged ?? probeChangedVideosAfterScan)(
+        changedVideoFiles,
+      );
+      if (result.processed > 0) {
+        log.info(
+          `扫盘后自动探测完成: ${result.processed} 个视频，成功 ${result.succeeded}，失败 ${result.failed}`,
+        );
+      }
+    } catch (error) {
+      // 探测失败只记日志，绝不影响本次扫描/番剧识别结果
+      log.error(error, "扫盘后自动探测失败（不影响扫描结果）");
+    }
   }
 
   const failed = report.drives.filter((drive) => !drive.ok);

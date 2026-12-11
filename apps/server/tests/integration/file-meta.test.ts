@@ -11,6 +11,7 @@ import { driveEndpoints } from "../../common/database/schema/drive-endpoint.js";
 import { drives } from "../../common/database/schema/drive.js";
 import { fileIndex } from "../../common/database/schema/file-index.js";
 import { fileProbe } from "../../common/database/schema/file-probe.js";
+import { getFileProbeMeta } from "../../services/v2/anime/file-probe.js";
 
 const request = supertest(app);
 const DRIVE_ID = "PRB";
@@ -181,6 +182,14 @@ describe("GET /v2/anime/file/meta", () => {
     expect(count("/nonfast.mp4")).toBe(2);
   });
 
+  it("force 刷新应绕过正常缓存重新请求上游", async () => {
+    const before = count("/fast.mp4");
+    const meta = await getFileProbeMeta(DRIVE_ID, "/fast.mp4", { force: true });
+
+    expect(meta.status).toBe("ok");
+    expect(count("/fast.mp4")).toBeGreaterThan(before);
+  });
+
   it("文件 size/modified 变化后应重新探测", async () => {
     await callMeta("/hi10p.mkv");
     const initial = count("/hi10p.mkv");
@@ -220,6 +229,16 @@ describe("GET /v2/anime/file/meta", () => {
     expect(second.status).toBe(200);
     expect(second.body.data.status).toBe("failed");
     expect(count("/fail.mp4")).toBe(1);
+  });
+
+  it("force 刷新应绕过失败负缓存", async () => {
+    serverMode = "error";
+    const before = count("/fail.mp4");
+    const meta = await getFileProbeMeta(DRIVE_ID, "/fail.mp4", { force: true });
+    serverMode = "range";
+
+    expect(meta.status).toBe("failed");
+    expect(count("/fail.mp4")).toBeGreaterThan(before);
   });
 
   it("AC3 默认音轨应出现在元数据中", async () => {

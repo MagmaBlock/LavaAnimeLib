@@ -15,6 +15,7 @@ import SubtitlesOctopus from "libass-wasm/dist/js/subtitles-octopus.js";
 import { useLocalStorage, useThrottleFn, watchDebounced } from "@vueuse/core";
 import type { FileData, ParseResult } from "~/composables/anime";
 import type { MediaCapabilityResult } from "~/composables/media-capability";
+import { buildPlayerFatalReason } from "~/composables/probe-playback";
 
 const props = defineProps<{
   activeFile?: (FileData[number] & { parseResult: ParseResult }) | null
@@ -178,6 +179,7 @@ onMounted(() => {
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let networkRetries = 0;
   let fatalErrorUrl: string | null = null;
+  let fatalNotice: { reason: string; precise: boolean } | null = null;
 
   const clearRetryTimer = () => {
     if (retryTimer) {
@@ -193,6 +195,7 @@ onMounted(() => {
 
       networkRetries = 0;
       fatalErrorUrl = null;
+      fatalNotice = null;
       clearRetryTimer();
 
       try {
@@ -245,14 +248,29 @@ onMounted(() => {
     if (fatalErrorUrl === currentUrl) return;
     fatalErrorUrl = currentUrl;
 
-    const reason =
-      props.capability?.verdict === "unsupported" && props.capability.reason
-        ? props.capability.reason
-        : "当前浏览器不支持此视频的编码格式（如 HEVC 10-bit / Hi10P）";
-    message.error(`${reason} 请切换同一话的其他片源，或使用外部播放器。`, {
+    const fatal = buildPlayerFatalReason(props.capability);
+    fatalNotice = fatal;
+    message.error(`${fatal.reason} 请切换同一话的其他片源，或使用外部播放器。`, {
       duration: 10000,
     });
   };
+
+  // 播放器先报错、探测结果后到时，用具体编码原因补一条更精确的提示
+  watch(
+    () => props.capability,
+    (capability) => {
+      if (!fatalErrorUrl || props.activeFile?.url !== fatalErrorUrl) return;
+      if (fatalNotice?.precise) return;
+      const fatal = buildPlayerFatalReason(capability);
+      if (!fatal.precise || fatalNotice?.reason === fatal.reason) return;
+      fatalNotice = fatal;
+      notification.warning({
+        title: "已识别到具体编码",
+        content: `${fatal.reason} 请切换同一话的其他片源，或使用外部播放器。`,
+        duration: 10000,
+      });
+    },
+  );
 
   artInstance.on("video:error", handleVideoError);
   artInstance.on("video:canplaythrough", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AudioTrackInfo, FileProbeMeta, VideoTrackInfo } from "@lavaanime/shared";
 import {
   buildCodecSummary,
+  buildProbeBadges,
   evaluateMediaCapability,
   type MediaCapabilityEnvironment,
 } from "../composables/media-capability";
@@ -214,6 +215,24 @@ describe("evaluateMediaCapability", () => {
     expect(result.reason).toContain("Hi10P");
   });
 
+  it("探测进行中应保持静默，不用文件名启发式提前误报", async () => {
+    const env = chrome(true);
+    const result = await evaluateMediaCapability(
+      {
+        probe: null,
+        fileName: "[Group] Anime - 01 [Hi10P].mkv",
+        probePending: true,
+      },
+      env,
+    );
+
+    expect(result.checkedBy).toBe("pending");
+    expect(result.verdict).toBe("unknown");
+    expect(result.reason).toBeNull();
+    expect(result.codecSummary).toBeNull();
+    expect(env.decodingInfo).not.toHaveBeenCalled();
+  });
+
   it("decodingInfo 异常时应回退到 canPlayType", async () => {
     const supportedEnv: MediaCapabilityEnvironment = {
       isSafari: false,
@@ -249,5 +268,15 @@ describe("evaluateMediaCapability", () => {
   it("codec summary 在无有效探测结果时应为 null", () => {
     expect(buildCodecSummary(null)).toBeNull();
     expect(buildCodecSummary(probe({ status: "unsupported" }))).toBeNull();
+  });
+
+  it("Hi10P 摘要与徽标不应重复出现 10-bit 和 10bit", () => {
+    const hi10p = probe({
+      video: video({ bitDepth: 10, profile: "High 10", codecString: "avc1.6e000c" }),
+      audio: [audio()],
+    });
+
+    expect(buildCodecSummary(hi10p)).toBe("H.264 10bit · AAC");
+    expect(buildProbeBadges(hi10p)).toEqual(["H.264", "10bit", "AAC"]);
   });
 });

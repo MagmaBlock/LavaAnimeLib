@@ -25,19 +25,50 @@ const FAILED_NEGATIVE_CACHE_MS = 10 * 60 * 1000;
 const probeLimit = pLimit(3);
 const inflight = new Map<string, Promise<FileProbeMeta>>();
 
-export async function getFileProbeMeta(driveId: string, path: string): Promise<FileProbeMeta> {
-  const key = `${driveId}\u0000${path}`;
+export interface FileProbeOptions {
+  /** 跳过正常缓存与失败负缓存，供管理端手动刷新使用 */
+  force?: boolean;
+}
+
+export async function getFileProbeMeta(
+  driveId: string,
+  path: string,
+  options: FileProbeOptions = {},
+): Promise<FileProbeMeta> {
+  const force = options.force === true;
+  const key = `${driveId}\u0000${path}\u0000${force ? "force" : "cached"}`;
   const existing = inflight.get(key);
   if (existing) return existing;
 
-  const task = probeLimit(() => probeAndCache(driveId, path)).finally(() => {
+  const task = probeLimit(() => probeAndCache(driveId, path, force)).finally(() => {
     inflight.delete(key);
   });
   inflight.set(key, task);
   return task;
 }
 
-async function probeAndCache(driveId: string, filePath: string): Promise<FileProbeMeta> {
+export function isProbeCurrent(
+  probe: {
+    size: number;
+    modified: string;
+    engineVersion: string;
+    status: FileProbeStatus;
+  },
+  index: { size: number; modified: string },
+): boolean {
+  return (
+    probe.status !== "failed" &&
+    probe.size === index.size &&
+    probe.modified === index.modified &&
+    probe.engineVersion === PROBE_ENGINE_VERSION
+  );
+}
+
+async function probeAndCache(
+  driveId: string,
+  filePath: string,
+  force: boolean,
+): Promise<FileProbeMeta> {
   const driveRecord = await getDrive(driveId);
   if (!driveRecord) throw new Error("存储节点不存在");
 
@@ -62,7 +93,7 @@ async function probeAndCache(driveId: string, filePath: string): Promise<FilePro
     .where(and(eq(fileProbe.driveId, driveId), eq(fileProbe.path, filePath)))
     .limit(1);
 
-  if (cachedRow && isCacheValid(cachedRow, indexSize, modified)) {
+  if (!force && cachedRow && isCacheValid(cachedRow, indexSize, modified)) {
     const cached = mapProbeRow(cachedRow);
     if (cached.status !== "failed" || isFailedCacheFresh(cachedRow.probedAt)) {
       return cached;

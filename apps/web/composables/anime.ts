@@ -13,6 +13,11 @@ import {
   evaluateMediaCapability,
   type MediaCapabilityResult,
 } from "./media-capability";
+import {
+  createProbeRequestGuard,
+  deriveProbeUiState,
+  type ProbeUiState,
+} from "./probe-playback";
 
 export type ParseResult = FileParseResult;
 export type FileData = Array<AnimeFileItem>;
@@ -307,22 +312,37 @@ export function useAnime() {
   });
 
   const mediaCapability = ref<MediaCapabilityResult | null>(null);
-  let capabilitySeq = 0;
+  const probeUiState = ref<ProbeUiState>("idle");
+  const capabilityGuard = createProbeRequestGuard();
+
+  const probeRequests = new WeakMap<
+    AnimeFileItem,
+    { driveId: string; generation: number; pending: boolean }
+  >();
+  const probeRequestVersion = ref(0);
 
   watch(
     () => [
+      fileData.activeFileIndex,
       activeFile.value?.name,
       activeFile.value?.probeMeta,
       activeFile.value?.parseResult?.noBrowser,
       activeFile.value?.parseResult?.videoQuality,
+      probeRequestVersion.value,
     ],
     async () => {
-      const seq = ++capabilitySeq;
+      const token = capabilityGuard.begin();
       const file = activeFile.value;
-      if (!file) {
+      if (!file || file.parseResult?.extensionName?.type !== "video") {
+        probeUiState.value = "idle";
         mediaCapability.value = null;
         return;
       }
+
+      const request = probeRequests.get(file);
+      const state = deriveProbeUiState(file.probeMeta ?? null, request?.pending ?? false);
+      probeUiState.value = state;
+
       const result = await evaluateMediaCapability(
         {
           probe: file.probeMeta ?? null,
@@ -331,10 +351,11 @@ export function useAnime() {
           qualityText: (file.parseResult?.videoQuality ?? [])
             .map((quality) => quality.result)
             .join(" "),
+          probePending: state === "probing",
         },
         createBrowserEnvironment()
       );
-      if (seq === capabilitySeq) {
+      if (capabilityGuard.isCurrent(token)) {
         mediaCapability.value = result;
       }
     },
@@ -564,17 +585,32 @@ export function useAnime() {
     driveId: string,
     path: string
   ): Promise<FileProbeMeta | null> {
-    const state = probeMetaState.get(file);
-    if (state?.driveId === driveId) return state.promise;
+    const state = probeRequests.get(file);
+    if (state?.driveId === driveId) {
+      const tracked = probeMetaState.get(file);
+      if (tracked) return tracked.promise;
+    }
 
     if (file.probeMeta && state && state.driveId !== driveId) {
       file.probeMeta = null;
     }
 
+    const generation = (state?.generation ?? 0) + 1;
+    probeRequests.set(file, { driveId, generation, pending: true });
+    probeRequestVersion.value += 1;
+
     const promise = api
       .get("/v2/anime/file/meta", { params: { drive: driveId, path }, timeout: 6000 })
       .then((result) => (result.data?.data ?? null) as FileProbeMeta | null)
-      .catch(() => null);
+      .catch(() => null)
+      .then((meta) => {
+        const current = probeRequests.get(file);
+        if (current?.generation !== generation) return meta;
+        if (meta) file.probeMeta = meta;
+        probeRequests.set(file, { driveId, generation, pending: false });
+        probeRequestVersion.value += 1;
+        return meta;
+      });
 
     probeMetaState.set(file, { driveId, promise });
     return promise;
@@ -600,12 +636,9 @@ export function useAnime() {
         driveInfo.endpoints?.[0]?.id;
     }
 
-    const metaPromise = requestProbeMeta(file, targetDrive.driveId, targetDrive.path);
+    void requestProbeMeta(file, targetDrive.driveId, targetDrive.path);
 
     if (file.url && !force) {
-      void metaPromise.then((meta) => {
-        if (meta) file.probeMeta = meta;
-      });
       return file.url;
     }
 
@@ -616,11 +649,6 @@ export function useAnime() {
     if (endpointId != null) params.endpoint = endpointId;
 
     const urlPromise = api.get("/v2/anime/file/url", { params });
-    void Promise.allSettled([urlPromise, metaPromise]).then(([, metaResult]) => {
-      if (metaResult.status === "fulfilled" && metaResult.value) {
-        file.probeMeta = metaResult.value;
-      }
-    });
 
     const result = await urlPromise;
     const resolvedUrl = result.data?.data?.url;
@@ -1165,6 +1193,7 @@ export function useAnime() {
     episodeListFind,
     isNoBrowser,
     mediaCapability,
+    probeUiState,
     alternativeSource,
     findNextEpisode,
     getColorEgg,

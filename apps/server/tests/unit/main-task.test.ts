@@ -203,4 +203,80 @@ describe("doAll", () => {
     expect(exitCode).toBe(1);
     expect(log.error).toHaveBeenCalled();
   });
+
+  it("无新增/变化视频时不触发自动探测", async () => {
+    const probeChanged = vi.fn();
+    const exitCode = await doAll({
+      scan: async () => report(true, [drive({ driveId: "gd_uni", ok: true })]),
+      applySync: async () => syncResult(),
+      probeChanged,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(probeChanged).not.toHaveBeenCalled();
+  });
+
+  it("扫盘后自动探测失败只记日志，不影响扫描结果和番剧识别", async () => {
+    const changed = {
+      driveId: "gd_uni",
+      path: "/anime/ep01.mkv",
+      name: "ep01.mkv",
+      size: 100,
+      modified: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const applySync = vi.fn(async () => syncResult());
+    const probeChanged = vi.fn(async () => {
+      throw new Error("probe boom");
+    });
+
+    const exitCode = await doAll({
+      scan: async () =>
+        report(true, [
+          drive({ driveId: "gd_uni", ok: true, changedVideoFiles: [changed] }),
+        ]),
+      applySync,
+      probeChanged,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(probeChanged).toHaveBeenCalledWith([changed]);
+    expect(applySync).toHaveBeenCalledTimes(1);
+    expect(log.error).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.stringContaining("自动探测失败"),
+    );
+  });
+
+  it("自动探测完成结果不影响退出码", async () => {
+    const exitCode = await doAll({
+      scan: async () =>
+        report(true, [
+          drive({
+            driveId: "gd_uni",
+            ok: true,
+            changedVideoFiles: [
+              {
+                driveId: "gd_uni",
+                path: "/anime/ep01.mkv",
+                name: "ep01.mkv",
+                size: 100,
+                modified: null,
+              },
+            ],
+          }),
+        ]),
+      applySync: async () => syncResult(),
+      probeChanged: async () => ({
+        requested: 1,
+        processed: 1,
+        succeeded: 0,
+        failed: 1,
+      }),
+    });
+
+    expect(exitCode).toBe(0);
+    expect(log.info).toHaveBeenCalledWith(
+      expect.stringContaining("扫盘后自动探测完成"),
+    );
+  });
 });

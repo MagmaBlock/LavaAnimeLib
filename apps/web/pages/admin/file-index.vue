@@ -5,6 +5,8 @@
       <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">文件索引</h1>
     </div>
 
+    <NTabs v-model:value="activeTab" type="line" animated class="px-3">
+      <NTabPane name="index" tab="文件索引">
     <NCard :bordered="false" class="!rounded-xl mb-4">
       <div class="flex flex-wrap items-end gap-4">
         <div class="flex-1 min-w-[200px]">
@@ -227,6 +229,12 @@
         />
       </NCard>
     </template>
+      </NTabPane>
+
+      <NTabPane name="probe" tab="编码探测">
+        <AdminFileProbePanel />
+      </NTabPane>
+    </NTabs>
 
     <NModal v-model:show="refreshDirModal" preset="card" title="刷新目录索引" class="!max-w-md">
       <NForm label-placement="top">
@@ -256,6 +264,8 @@ import {
   NButton,
   NDivider,
   NSpace,
+  NTabPane,
+  NTabs,
   NTag,
   type DataTableColumns,
   type DataTableSortState,
@@ -273,6 +283,7 @@ type SortKey = "name" | "size" | "indexedAt" | "type";
 
 const message = useMessage();
 
+const activeTab = ref<"index" | "probe">("index");
 const mode = ref<"browse" | "list">("browse");
 const selectedDrive = ref<string | null>(null);
 const driveOptions = ref<{ label: string; value: string }[]>([]);
