@@ -17,6 +17,9 @@ export interface UserRow {
   email: string;
   name: string;
   password: string;
+  /** 0 未验证 / 1 已验证 */
+  email_verified: number;
+  email_verified_at: Date | null;
   create_time: Date | null;
   data: string | null;
   settings: string | null;
@@ -27,6 +30,9 @@ export interface User {
   email: string;
   name: string;
   password: string;
+  /** 0 未验证 / 1 已验证 */
+  email_verified: number;
+  email_verified_at: Date | string | null;
   create_time: Date | string | null;
   data: UserData | null;
   settings: UserSettings | null;

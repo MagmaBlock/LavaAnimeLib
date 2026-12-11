@@ -41,7 +41,7 @@
     │   │   │   ├── connection.ts   # DB 连接（Drizzle ORM + mysql2 + 自动迁移）
     │   │   │   └── schema/         # Drizzle ORM 表定义（10 张表）
     │   │   ├── api-clients/        # Bangumi / AList API 客户端
-    │   │   ├── response/           # 统一 HTTP 响应封装 (200/400/401/403/404/500)
+    │   │   ├── response/           # 统一 HTTP 响应封装 (200/400/401/403/404/429/500/503)
     │   │   ├── cache.ts            # 内存缓存 + GC
     │   │   └── tools/              # logger, validate 等
     │   ├── middleware/             # auth, logger, preprocess, validate

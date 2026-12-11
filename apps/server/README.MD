@@ -24,6 +24,7 @@ LavaAnimeLibServerV2/
 
 * 基于 [AList](https://github.com/alist-org/alist) 提供的 HTTP API 进行资源管理和链接获取。 AList 是一个使用 Go 语言编写的云存储管理工具，支持 OneDrive、S3 等各种云存储。
 * 基于 [Bangumi 番组计划](http://bgm.tv/)及其 [API](https://bangumi.github.io/api/#/) 提供的番剧百科资料信息和番剧封面图。
+* 通过管理员后台配置的 SMTP 提供邮箱验证码登录、找回密码、邮箱验证与换绑；未配置时自动隐藏相关入口，不影响账号密码登录。
 
 ## 主要 npm 依赖
 
@@ -108,19 +109,24 @@ tests/
 ├── unit/                          # 单元测试（纯函数 + service 层）
 │   ├── password.test.ts           #   密码加密与验证，零依赖
 │   ├── token.test.ts              #   token 创建/保存/验证/注销
+│   ├── email-code.test.ts         #   邮箱验证码、限流、跨用途/跨账号
+│   ├── mail-settings.test.ts      #   SMTP 配置、密码保留与脱敏
+│   ├── mailer.test.ts             #   SMTP 传输器与错误映射
 │   └── user.test.ts               #   用户 CRUD、查询
 ├── integration/                   # 集成测试（supertest × 完整 HTTP 请求）
 │   ├── anime.test.ts              #   番剧查询、批量查询、Bangumi 查询、近期更新
 │   ├── user-flow.test.ts          #   注册→登录→鉴权→登出全链路
 │   ├── follow.test.ts             #   追番添加/移除/列表/统计
 │   ├── history.test.ts            #   观看记录上报与查询
+│   ├── user-email-auth.test.ts    #   邮箱验证码登录、重置密码、换绑
+│   ├── admin-mail.test.ts         #   管理后台邮件配置与脱敏
 │   └── remaining.test.ts          #   index、search、home、drive、site、report 等
 ├── seed.sql                       # 测试种子数据
 ├── setup.ts                       # 全局 setup：mock config、重置 cache、加载种子数据
 └── vitest.config.ts               # Vitest 配置
 ```
 
-共 **241 个测试用例**，覆盖全部 34 个 API 端点的正常路径与异常路径。
+共 **700+ 个测试用例**，覆盖全部 API 端点的正常路径与异常路径，以及邮箱验证码、SMTP 配置与脱敏等新增流程。
 
 ## 运行测试
 

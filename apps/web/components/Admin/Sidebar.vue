@@ -88,6 +88,11 @@ const menuOptions = [
         key: "admin-home-collection",
         icon: renderIcon("fluent:star-24-regular"),
       },
+      {
+        label: "邮件服务",
+        key: "admin-mail",
+        icon: renderIcon("fluent:mail-24-regular"),
+      },
     ],
   },
   {
