@@ -155,12 +155,22 @@ export function useAnime() {
     return false;
   });
 
+  const episodeStart = computed(() => {
+    const value = animeData.value?.episode_start;
+    return typeof value === "number" && Number.isInteger(value) && value > 1
+      ? value
+      : null;
+  });
+
   const externalSubtitleTracks = computed(() =>
     buildSubtitleTracks(
       fileData.fileList,
       activeFile.value,
       subtitlePreference.value,
-      { singleEpisode: isSingleEpisode.value },
+      {
+        singleEpisode: isSingleEpisode.value,
+        episodeStart: episodeStart.value,
+      },
     ),
   );
 
@@ -196,6 +206,7 @@ export function useAnime() {
       preference: subtitlePreference.value,
       preferredGroup: getGroupPreference(subtitlePreference.value, laID.value),
       singleEpisode: isSingleEpisode.value,
+      episodeStart: episodeStart.value,
     }).track;
   });
 
@@ -212,6 +223,7 @@ export function useAnime() {
     if (subtitleData.manualOverride) return track;
     return isTrackForVideo(track, video, {
       singleEpisode: isSingleEpisode.value,
+      episodeStart: episodeStart.value,
     })
       ? track
       : null;
@@ -238,7 +250,11 @@ export function useAnime() {
   }));
 
   watch(
-    [() => animeData.value?.eps, () => animeData.value?.total_episodes],
+    [
+      () => animeData.value?.eps,
+      () => animeData.value?.total_episodes,
+      () => episodeStart.value,
+    ],
     () => {
       if (!subtitleData.enabled) return;
       const video = activeFile.value;
@@ -255,6 +271,7 @@ export function useAnime() {
       if (
         !isTrackForVideo(current, video, {
           singleEpisode: isSingleEpisode.value,
+          episodeStart: episodeStart.value,
         })
       ) {
         autoSubtitle("initial");
@@ -707,6 +724,16 @@ export function useAnime() {
     { driveId: string; promise: Promise<FileProbeMeta | null> }
   >();
 
+  interface FileUrlResponse {
+    data?: { data?: { url?: string } };
+  }
+
+  // 字幕直链解析可能被自动预取和 Player 同时触发，复用同一个请求避免重复。
+  const pendingSubtitleUrlRequests = new WeakMap<
+    AnimeFileItem,
+    Promise<FileUrlResponse>
+  >();
+
   function requestProbeMeta(
     file: AnimeFileItem,
     driveId: string,
@@ -780,7 +807,33 @@ export function useAnime() {
     };
     if (endpointId != null) params.endpoint = endpointId;
 
-    const urlPromise = api.get("/v2/anime/file/url", { params });
+    let urlPromise: Promise<FileUrlResponse>;
+    const pending = isSubtitle && !force
+      ? pendingSubtitleUrlRequests.get(file)
+      : undefined;
+    if (pending) {
+      urlPromise = pending;
+    } else {
+      // AxiosResponse 的 data 结构与这里的局部响应类型一致。
+      urlPromise = api.get("/v2/anime/file/url", {
+        params,
+      }) as unknown as Promise<FileUrlResponse>;
+      if (isSubtitle) {
+        pendingSubtitleUrlRequests.set(file, urlPromise);
+        urlPromise.then(
+          () => {
+            if (pendingSubtitleUrlRequests.get(file) === urlPromise) {
+              pendingSubtitleUrlRequests.delete(file);
+            }
+          },
+          () => {
+            if (pendingSubtitleUrlRequests.get(file) === urlPromise) {
+              pendingSubtitleUrlRequests.delete(file);
+            }
+          },
+        );
+      }
+    }
 
     const result = await urlPromise;
     const resolvedUrl = result.data?.data?.url;
@@ -900,13 +953,18 @@ export function useAnime() {
         };
         const bestIndex = findResult() != -1 ? findResult() : findResult(false);
 
+        const previousIndex = fileData.activeFileIndex;
+        fileData.activeFileIndex = bestIndex;
+        // 先选字幕并预取字幕直链/文本，与视频直链解析并行，避免串行等待。
+        autoSubtitle("episode-change");
+
         try {
           await resolveFileUrl(bestIndex);
         } catch (err) {
+          fileData.activeFileIndex = previousIndex;
+          autoSubtitle("initial");
           return reject(err);
         }
-
-        fileData.activeFileIndex = bestIndex;
 
         if (!artInstance.value)
           return reject(new Error("Artplayer instance not initialized"));
@@ -922,7 +980,6 @@ export function useAnime() {
             reject(error);
           }
         });
-        autoSubtitle("episode-change");
       })();
     });
   }
@@ -1180,6 +1237,7 @@ export function useAnime() {
       preference: subtitlePreference.value,
       preferredGroup: getGroupPreference(subtitlePreference.value, laID.value),
       singleEpisode: isSingleEpisode.value,
+      episodeStart: episodeStart.value,
     });
 
     subtitleData.activeTrackId = result.track?.id ?? null;
@@ -1187,6 +1245,13 @@ export function useAnime() {
     subtitleData.autoReason = result.reason;
     subtitleData.error = null;
     subtitleData.status = result.track ? "loading" : "idle";
+    // 选中后立即预取字幕直链，与视频直链/首帧并行，Player 直接复用该请求。
+    if (
+      result.track?.source === "external" &&
+      result.track.fileIndex != null
+    ) {
+      void resolveFileUrl(result.track.fileIndex).catch(() => undefined);
+    }
     return result.track;
   }
 
@@ -1256,6 +1321,7 @@ export function useAnime() {
         subtitleData.manualOverride ||
         isTrackForVideo(current, video, {
           singleEpisode: isSingleEpisode.value,
+          episodeStart: episodeStart.value,
         }));
 
     if (valid) {

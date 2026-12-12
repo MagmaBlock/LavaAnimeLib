@@ -17,6 +17,12 @@ export type SubtitleSource = "external" | "local" | "embedded";
 
 export type SubtitleStatus = "idle" | "loading" | "ready" | "error";
 
+export type SubtitleEpisodeMatchKind =
+  | "exact"
+  | "offset"
+  | "stem"
+  | "single";
+
 export type SubtitlePreferenceLanguage =
   | "auto"
   | "bilingual"
@@ -45,6 +51,8 @@ export interface SubtitleTrack {
   isSpecial?: boolean;
   /** 是否属于当前视频的集数（含剧场版兜底） */
   matchesCurrentEpisode?: boolean;
+  /** 本话匹配方式：精确 / 集数偏移 / 文件名主干 / 单集兜底 */
+  matchKind?: SubtitleEpisodeMatchKind | null;
   sameGroup?: boolean;
   score?: number;
   fileIndex?: number;
