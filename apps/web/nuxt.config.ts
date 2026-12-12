@@ -560,6 +560,20 @@ export default defineNuxtConfig({
     workbox: {
       globPatterns: ["**/*.{js,css,ico,png,svg}"],
       maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+      runtimeCaching: [
+        {
+          // libass 的 worker/wasm/字体按需缓存，首次使用后可离线/弱网复用。
+          urlPattern: /\/libass-wasm\/.*\.(?:js|wasm|woff2)$/,
+          handler: "CacheFirst",
+          options: {
+            cacheName: "libass-wasm",
+            expiration: {
+              maxEntries: 8,
+              maxAgeSeconds: 60 * 60 * 24 * 30,
+            },
+          },
+        },
+      ],
     },
     devOptions: {
       enabled: false,

@@ -18,6 +18,31 @@ import {
   deriveProbeUiState,
   type ProbeUiState,
 } from "./probe-playback";
+import {
+  buildSubtitleTracks,
+  detectSubtitleLanguage,
+  isTrackForVideo,
+  selectAutoSubtitle,
+} from "./subtitle-selection";
+import { decodeSubtitleBuffer } from "./subtitle-encoding";
+import { detectSubtitleFormat } from "./subtitle-format";
+import {
+  clearAnimePreference,
+  createDefaultSubtitlePreference,
+  getEnabledPreference,
+  getGroupPreference,
+  languagePreferenceFromTrack,
+  setEnabledPreference,
+  setGroupPreference,
+  setLanguagePreference,
+} from "./subtitle-preference";
+import type {
+  LocalSubtitle,
+  SubtitleControllerState,
+  SubtitlePreference,
+  SubtitleStatus,
+  SubtitleTrack,
+} from "./subtitle-types";
 
 export type ParseResult = FileParseResult;
 export type FileData = Array<AnimeFileItem>;
@@ -66,13 +91,20 @@ export function useAnime() {
 
   const subtitleData = reactive({
     enabled: true,
-    subtitleFileName: null as string | null,
-    localSubtitle: null as {
-      name: string;
-      content: string;
-      type: string;
-    } | null,
+    activeTrackId: null as string | null,
+    localSubtitle: null as LocalSubtitle | null,
+    offset: 0,
+    retryToken: 0,
+    status: "idle" as SubtitleStatus,
+    error: null as string | null,
+    manualOverride: false,
+    autoReason: null as string | null,
   });
+
+  const subtitlePreference = useStorage<SubtitlePreference>(
+    "subtitlePreference",
+    createDefaultSubtitlePreference(),
+  );
 
   const artInstance = ref<Artplayer | null>(null);
   const showArtPlayer = ref(false);
@@ -111,34 +143,124 @@ export function useAnime() {
     return file ? { ...file, parseResult: file.parseResult } : null;
   });
 
-  const activeSubtitle = computed(() => {
-    if (!subtitleData.enabled) return null;
-
-    if (subtitleData.localSubtitle) {
-      return {
-        name: subtitleData.localSubtitle.name,
-        url: URL.createObjectURL(
-          new Blob([subtitleData.localSubtitle.content], {
-            type: `text/${subtitleData.localSubtitle.type}`,
-          })
-        ),
-        type: "file",
-        parseResult: {
-          extensionName: {
-            type: "subtitle",
-            result: subtitleData.localSubtitle.type,
-            raw: subtitleData.localSubtitle.type,
-            trueName: subtitleData.localSubtitle.type,
-          },
-        },
-      };
+  const isSingleEpisode = computed(() => {
+    const anime = animeData.value;
+    if (anime?.eps === 1 || anime?.total_episodes === 1) return true;
+    if (!anime) {
+      const videos = fileData.fileList.filter(
+        (file) => file.parseResult?.extensionName?.type === "video",
+      );
+      return videos.length === 1;
     }
-
-    if (subtitleData.subtitleFileName === null) return null;
-    return fileData.fileList.find(
-      (file) => file.name === subtitleData.subtitleFileName
-    );
+    return false;
   });
+
+  const externalSubtitleTracks = computed(() =>
+    buildSubtitleTracks(
+      fileData.fileList,
+      activeFile.value,
+      subtitlePreference.value,
+      { singleEpisode: isSingleEpisode.value },
+    ),
+  );
+
+  const localSubtitleTrack = computed<SubtitleTrack | null>(() => {
+    const local = subtitleData.localSubtitle;
+    if (!local) return null;
+    const detected = detectSubtitleLanguage(local.name);
+    return {
+      id: "local",
+      source: "local",
+      name: local.name,
+      displayName: local.name.replace(/\.[^.]+$/, ""),
+      language: detected.language,
+      languageLabel: detected.label,
+      format: local.format,
+      content: local.content,
+    };
+  });
+
+  const subtitleTracks = computed<SubtitleTrack[]>(() => {
+    const local = localSubtitleTrack.value;
+    return local
+      ? [local, ...externalSubtitleTracks.value]
+      : externalSubtitleTracks.value;
+  });
+
+  const recommendedSubtitle = computed<SubtitleTrack | null>(() => {
+    const video = activeFile.value;
+    if (!video || video.parseResult?.extensionName?.type !== "video") return null;
+    return selectAutoSubtitle({
+      video,
+      tracks: externalSubtitleTracks.value,
+      preference: subtitlePreference.value,
+      preferredGroup: getGroupPreference(subtitlePreference.value, laID.value),
+      singleEpisode: isSingleEpisode.value,
+    }).track;
+  });
+
+  const activeSubtitle = computed<SubtitleTrack | null>(() => {
+    if (!subtitleData.enabled) return null;
+    const video = activeFile.value;
+    if (!video || video.parseResult?.extensionName?.type !== "video") return null;
+
+    const track = subtitleTracks.value.find(
+      (item) => item.id === subtitleData.activeTrackId,
+    );
+    if (!track) return null;
+    if (track.source === "local") return track;
+    if (subtitleData.manualOverride) return track;
+    return isTrackForVideo(track, video, {
+      singleEpisode: isSingleEpisode.value,
+    })
+      ? track
+      : null;
+  });
+
+  const subtitleEpisodeLabel = computed(() => {
+    const episode = activeFile.value?.parseResult?.episode;
+    if (episode) return `第 ${episode} 话`;
+    return isSingleEpisode.value ? "剧场版" : "无集数";
+  });
+
+  const subtitleController = computed<SubtitleControllerState>(() => ({
+    tracks: subtitleTracks.value,
+    activeTrackId: activeSubtitle.value?.id ?? null,
+    enabled: subtitleData.enabled,
+    status: subtitleData.status,
+    error: subtitleData.error,
+    offset: subtitleData.offset,
+    retryToken: subtitleData.retryToken,
+    recommendedTrackId: recommendedSubtitle.value?.id ?? null,
+    episodeLabel: subtitleEpisodeLabel.value,
+    singleEpisode: isSingleEpisode.value,
+    localSubtitle: subtitleData.localSubtitle,
+  }));
+
+  watch(
+    [() => animeData.value?.eps, () => animeData.value?.total_episodes],
+    () => {
+      if (!subtitleData.enabled) return;
+      const video = activeFile.value;
+      if (!video || video.parseResult?.extensionName?.type !== "video") return;
+
+      const current = subtitleTracks.value.find(
+        (track) => track.id === subtitleData.activeTrackId,
+      );
+      if (!current) {
+        autoSubtitle("initial");
+        return;
+      }
+      if (subtitleData.manualOverride || current.source === "local") return;
+      if (
+        !isTrackForVideo(current, video, {
+          singleEpisode: isSingleEpisode.value,
+        })
+      ) {
+        autoSubtitle("initial");
+      }
+    },
+  );
 
   const preferredDrive = computed(() => {
     if (driveData.value === null) return null;
@@ -292,17 +414,6 @@ export function useAnime() {
     return result;
   });
 
-  const subtitleList = computed(() => {
-    if (fileData.fileList === null) return [] as FileData;
-    return fileData.fileList.filter((file) => {
-      if (file?.parseResult?.extensionName?.type == "subtitle") {
-        const currentEpisode = activeFile.value?.parseResult?.episode;
-        if (currentEpisode == file.parseResult?.episode) return true;
-      }
-      return false;
-    });
-  });
-
   const episodeListFind = computed(() => {
     return (episode: string) => {
       return episodeList.value?.find((epObj) => {
@@ -411,7 +522,6 @@ export function useAnime() {
       if (currentIndex === -1 || !episodeList.value) return undefined;
 
       const nextEpisode = episodeList.value[currentIndex + 1]?.episode;
-      console.log("当前集:", currentEpisode, "下一集:", nextEpisode);
       return nextEpisode;
     };
   });
@@ -423,6 +533,18 @@ export function useAnime() {
   // ========== ACTIONS ==========
   async function buildPage(laIDStr: string, forceEpisode: string | null) {
     laID.value = parseInt(laIDStr);
+    subtitleData.enabled = getEnabledPreference(
+      subtitlePreference.value,
+      laID.value,
+    );
+    subtitleData.activeTrackId = null;
+    subtitleData.localSubtitle = null;
+    subtitleData.offset = 0;
+    subtitleData.retryToken = 0;
+    subtitleData.status = "idle";
+    subtitleData.error = null;
+    subtitleData.manualOverride = false;
+    subtitleData.autoReason = null;
     getAnimeData(laIDStr);
     (async () => {
       await getDriveData();
@@ -484,7 +606,7 @@ export function useAnime() {
       });
       animeData.value = result.data.data;
     } catch (error: any) {
-      console.log("获取信息时发生", error, "错误");
+      console.error("获取信息时发生", error, "错误");
       state.animeData.errorCode = error.response?.status;
       state.animeData.errorMessage = error.response?.data?.message;
     } finally {
@@ -509,7 +631,7 @@ export function useAnime() {
         myDrive.value.selectedDrive = null;
       }
     } catch (error: any) {
-      console.log("获取存储节点信息时发生", error, "错误");
+      console.error("获取存储节点信息时发生", error, "错误");
       state.driveData.errorCode = error.response?.status;
       state.driveData.errorMessage = error.response?.data?.message;
     } finally {
@@ -524,6 +646,11 @@ export function useAnime() {
     fileData.fileList = [];
     fileData.actualDriveId = null;
     fileData.actualEndpointId = null;
+    // 文件列表重载后 external 索引会失效；本地字幕内容仍可继续使用。
+    subtitleData.activeTrackId = subtitleData.localSubtitle ? "local" : null;
+    subtitleData.manualOverride = !!subtitleData.localSubtitle;
+    subtitleData.status = "idle";
+    subtitleData.error = null;
     state.fileData = {
       isLoading: true,
       errorCode: null,
@@ -566,7 +693,7 @@ export function useAnime() {
         showArtPlayer.value = true;
       }
     } catch (error: any) {
-      console.log("获取聚合文件列表时发生", error, "错误");
+      console.error("获取聚合文件列表时发生", error, "错误");
       state.fileData.errorCode = error?.response?.status ?? error.code;
       state.fileData.errorMessage =
         error?.response?.data?.message ?? error.message;
@@ -619,6 +746,7 @@ export function useAnime() {
   async function resolveFileUrl(fileIndex: number, force = false): Promise<string> {
     const file = fileData.fileList[fileIndex];
     if (!file) throw new Error("File not found");
+    const isSubtitle = file.parseResult?.extensionName?.type === "subtitle";
 
     const drives = file.drives;
     if (!drives?.length) throw new Error("No drives available for this file");
@@ -636,9 +764,13 @@ export function useAnime() {
         driveInfo.endpoints?.[0]?.id;
     }
 
-    void requestProbeMeta(file, targetDrive.driveId, targetDrive.path);
+    // 字幕文件不需要编码探测；视频才需要。
+    if (!isSubtitle) {
+      void requestProbeMeta(file, targetDrive.driveId, targetDrive.path);
+    }
 
-    if (file.url && !force) {
+    // 字幕 URL 可能是短时签名链接，不复用缓存；视频继续复用。
+    if (file.url && !force && !isSubtitle) {
       return file.url;
     }
 
@@ -655,8 +787,11 @@ export function useAnime() {
     if (!resolvedUrl) throw new Error("获取文件链接失败");
     file.url = resolvedUrl;
 
-    fileData.actualDriveId = targetDrive!.driveId;
-    fileData.actualEndpointId = endpointId ?? null;
+    // 解析字幕 URL 不能覆盖当前视频的实际线路状态。
+    if (!isSubtitle) {
+      fileData.actualDriveId = targetDrive!.driveId;
+      fileData.actualEndpointId = endpointId ?? null;
+    }
 
     return resolvedUrl;
   }
@@ -706,7 +841,6 @@ export function useAnime() {
       if (!episodeListFind.value(newEpisode)) return reject("episodeNotFound");
       (async () => {
         const oldGroups = activeFile.value?.parseResult?.groups || [];
-        console.log("当前发布组:", oldGroups);
 
         const calculateGroupSimilarity = (
           groups: Array<{ result: string }>
@@ -722,6 +856,14 @@ export function useAnime() {
           return matched.length / oldGroups.length;
         };
 
+        // 本地字幕是针对当前这一集的；切集时清掉，避免下一集继续显示上一集的字幕。
+        if (subtitleData.localSubtitle) {
+          subtitleData.localSubtitle = null;
+          if (subtitleData.activeTrackId === "local") {
+            subtitleData.activeTrackId = null;
+          }
+        }
+
         fileData.activeEpisode = newEpisode;
         const findResult = (findBetter = true) => {
           let bestMatchIndex = -1;
@@ -736,7 +878,6 @@ export function useAnime() {
               const similarity = calculateGroupSimilarity(
                 file.parseResult.groups || []
               );
-              console.log(`文件 ${file.name} 发布组相似度: ${similarity}`);
 
               if (similarity > bestSimilarity) {
                 bestSimilarity = similarity;
@@ -781,20 +922,32 @@ export function useAnime() {
             reject(error);
           }
         });
-        autoSubtitle();
+        autoSubtitle("episode-change");
       })();
     });
   }
 
   function changeVideo(newVideoUrl: string, noEp = false) {
     return new Promise((resolve, reject) => {
+      const previousEpisode = fileData.activeEpisode;
       fileData.activeFileIndex = fileData.fileList.findIndex(
         (file) => {
           return file?.url == newVideoUrl;
         }
       );
-      if (activeFile.value?.parseResult?.episode && !noEp) {
-        fileData.activeEpisode = activeFile.value?.parseResult?.episode;
+
+      const nextFile = activeFile.value;
+      if (!nextFile || nextFile.parseResult?.extensionName?.type !== "video") {
+        clearSubtitleSelection();
+      } else {
+        const nextEpisode = nextFile.parseResult?.episode ?? null;
+        if (!noEp) fileData.activeEpisode = nextEpisode;
+
+        const episodeChanged = previousEpisode !== fileData.activeEpisode;
+        if (episodeChanged && subtitleData.localSubtitle) {
+          subtitleData.localSubtitle = null;
+        }
+        autoSubtitle(episodeChanged ? "episode-change" : "file-change");
       }
 
       if (!artInstance.value)
@@ -858,7 +1011,6 @@ export function useAnime() {
       });
 
       if (findThisFile) {
-        console.log("匹配到和上次播放完全相同的文件", findThisFile);
         try {
           const fileIndex = fileData.fileList.findIndex((f) => f.name === findThisFile.name);
           if (fileIndex !== -1) {
@@ -870,7 +1022,6 @@ export function useAnime() {
           console.error("切换视频时失败", error);
         }
       } else {
-        console.log("找不到文件, 同话数模式...", lastRecord?.episode);
         try {
           await changeEpisode(lastRecord?.episode);
           seekByHistory(lastRecord);
@@ -964,110 +1115,243 @@ export function useAnime() {
     }
   }
 
-  async function autoSubtitle() {
-    const subtitles = subtitleList.value;
-    console.log(
-      "可用的字幕列表",
-      subtitles.map((sub) => sub.name)
+  type AutoSubtitleReason =
+    | "episode-change"
+    | "file-change"
+    | "enable"
+    | "reset"
+    | "initial";
+
+  function clearSubtitleSelection() {
+    subtitleData.activeTrackId = null;
+    subtitleData.manualOverride = false;
+    subtitleData.status = "idle";
+    subtitleData.error = null;
+    subtitleData.autoReason = null;
+  }
+
+  function setSubtitleStatus(status: SubtitleStatus, error: string | null = null) {
+    subtitleData.status = status;
+    subtitleData.error = error;
+  }
+
+  function retrySubtitle() {
+    if (!subtitleData.activeTrackId) {
+      autoSubtitle("initial");
+      return;
+    }
+    subtitleData.status = "loading";
+    subtitleData.error = null;
+    subtitleData.retryToken += 1;
+  }
+
+  function autoSubtitle(reason: AutoSubtitleReason): SubtitleTrack | null {
+    const video = activeFile.value;
+    if (!video || video.parseResult?.extensionName?.type !== "video") {
+      clearSubtitleSelection();
+      return null;
+    }
+
+    if (reason === "episode-change" && subtitleData.localSubtitle) {
+      subtitleData.localSubtitle = null;
+      if (subtitleData.activeTrackId === "local") {
+        subtitleData.activeTrackId = null;
+      }
+    }
+
+    if (!subtitleData.enabled) return null;
+
+    if (reason === "episode-change" || reason === "reset") {
+      subtitleData.manualOverride = false;
+    }
+
+    // 用户手动选择的字幕（含本地上传）在切片源时保留；
+    // 但切集时上面的逻辑已经清掉 manualOverride，会重新自动选择。
+    if (subtitleData.manualOverride && reason === "file-change") {
+      const current = subtitleTracks.value.find(
+        (track) => track.id === subtitleData.activeTrackId,
+      );
+      if (current) return current;
+    }
+
+    const result = selectAutoSubtitle({
+      video,
+      tracks: externalSubtitleTracks.value,
+      preference: subtitlePreference.value,
+      preferredGroup: getGroupPreference(subtitlePreference.value, laID.value),
+      singleEpisode: isSingleEpisode.value,
+    });
+
+    subtitleData.activeTrackId = result.track?.id ?? null;
+    subtitleData.manualOverride = false;
+    subtitleData.autoReason = result.reason;
+    subtitleData.error = null;
+    subtitleData.status = result.track ? "loading" : "idle";
+    return result.track;
+  }
+
+  function selectSubtitle(trackId: string) {
+    const track = subtitleTracks.value.find((item) => item.id === trackId);
+    if (!track) return;
+
+    if (track.source !== "local") {
+      subtitleData.localSubtitle = null;
+    }
+
+    subtitleData.activeTrackId = track.id;
+    subtitleData.enabled = true;
+    subtitleData.manualOverride = true;
+    subtitleData.offset = 0;
+    subtitleData.status = "loading";
+    subtitleData.error = null;
+    subtitleData.autoReason = null;
+
+    subtitlePreference.value = setLanguagePreference(
+      subtitlePreference.value,
+      languagePreferenceFromTrack(track.language),
+    );
+    if (track.groupKey) {
+      subtitlePreference.value = setGroupPreference(
+        subtitlePreference.value,
+        laID.value,
+        track.groupKey,
+      );
+    } else if (track.source === "local") {
+      subtitlePreference.value = setGroupPreference(
+        subtitlePreference.value,
+        laID.value,
+        null,
+      );
+    }
+    subtitlePreference.value = setEnabledPreference(
+      subtitlePreference.value,
+      laID.value,
+      true,
+    );
+  }
+
+  function setSubtitleEnabled(enabled: boolean) {
+    subtitleData.enabled = enabled;
+    subtitlePreference.value = setEnabledPreference(
+      subtitlePreference.value,
+      laID.value,
+      enabled,
     );
 
-    const priorityConfig = [
-      {
-        pattern: /(?:^|[._-])sc(?:h(?:i|s|_simp)?)?(?:[._-]|$)/i,
-        log: "简体中文",
-      },
-      {
-        pattern: /(?:^|[._-])chs(?:[._-]|$)/i,
-        log: "简体中文",
-      },
-      {
-        pattern: /(?:^|[._-])tc(?:h(?:t|_trad)?)?(?:[._-]|$)/i,
-        log: "繁体中文",
-      },
-      {
-        pattern: /(?:^|[._-])cht(?:[._-]|$)/i,
-        log: "繁体中文",
-      },
-      {
-        pattern: /(?:^|[._-])chi(?:n(?:ese|_sub))?(?:[._-]|$)/i,
-        log: "中文",
-      },
-      {
-        pattern: /(?:^|[._-])zho(?:[._-]|$)/i,
-        log: "中文",
-      },
-    ];
-
-    const matchedConfig = priorityConfig.find(({ pattern }) =>
-      subtitles.some((sub) => pattern.test(sub.name))
-    );
-
-    if (matchedConfig) {
-      const targetSub = subtitles.find((sub) =>
-        matchedConfig.pattern.test(sub.name)
-      )!;
-      subtitleData.subtitleFileName = targetSub.name;
-      console.log(`自动选择${matchedConfig.log}字幕: ${targetSub.name}`);
+    if (!enabled) {
+      subtitleData.status = "idle";
+      subtitleData.error = null;
       return;
     }
 
-    if (subtitles.length > 0) {
-      subtitleData.subtitleFileName = subtitles[0].name;
-      console.log("自动选择首个字幕:", subtitles[0].name);
-      return;
-    }
+    const video = activeFile.value;
+    const current = subtitleTracks.value.find(
+      (track) => track.id === subtitleData.activeTrackId,
+    );
+    const valid =
+      !!video &&
+      video.parseResult?.extensionName?.type === "video" &&
+      !!current &&
+      (current.source === "local" ||
+        subtitleData.manualOverride ||
+        isTrackForVideo(current, video, {
+          singleEpisode: isSingleEpisode.value,
+        }));
 
-    subtitleData.subtitleFileName = null;
-    console.log("未找到匹配的字幕文件");
+    if (valid) {
+      subtitleData.status = "loading";
+      subtitleData.error = null;
+    } else {
+      autoSubtitle("enable");
+    }
+  }
+
+  function setSubtitleOffset(offset: number) {
+    subtitleData.offset = Math.max(
+      -5,
+      Math.min(5, Math.round(offset * 10) / 10),
+    );
+  }
+
+  function resetSubtitlePreference() {
+    subtitlePreference.value = clearAnimePreference(
+      subtitlePreference.value,
+      laID.value,
+    );
+    subtitlePreference.value = setLanguagePreference(
+      subtitlePreference.value,
+      "auto",
+    );
+    subtitlePreference.value = setEnabledPreference(
+      subtitlePreference.value,
+      laID.value,
+      true,
+    );
+    subtitleData.enabled = true;
+    subtitleData.manualOverride = false;
+    autoSubtitle("reset");
   }
 
   async function uploadLocalSubtitle(file: File) {
-    return new Promise<void>((resolve, reject) => {
-      const fileExtension = file.name.split(".").pop()?.toLowerCase();
-      if (!["srt", "ass", "ssa", "vtt"].includes(fileExtension || "")) {
-        reject("不支持的字幕格式，请上传.srt、.ass、.ssa或.vtt格式的字幕");
-        return;
-      }
+    const fileExtension = file.name.split(".").pop()?.toLowerCase();
+    if (!["srt", "ass", "ssa", "vtt"].includes(fileExtension || "")) {
+      throw new Error("不支持的字幕格式，请上传 .srt、.ass、.ssa 或 .vtt 格式的字幕");
+    }
 
-      if (file.size > 2 * 1024 * 1024) {
-        reject("字幕文件过大，请上传小于2MB的文件");
-        return;
-      }
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error("字幕文件过大，请上传小于 10MB 的文件");
+    }
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const content = e.target?.result as string;
-          if (!content) {
-            reject("读取字幕文件失败");
-            return;
-          }
+    const buffer = await file.arrayBuffer();
+    const decoded = decodeSubtitleBuffer(buffer);
+    if (!decoded.text.trim()) throw new Error("字幕文件为空或无法解码");
 
-          subtitleData.localSubtitle = {
-            name: file.name,
-            content: content,
-            type: fileExtension || "srt",
-          };
+    const format = detectSubtitleFormat(decoded.text, file.name);
+    if (format === "unknown") {
+      throw new Error("无法识别字幕格式，请确认文件内容为 SRT/ASS/SSA/VTT");
+    }
 
-          subtitleData.enabled = true;
-          subtitleData.subtitleFileName = null;
+    subtitleData.localSubtitle = {
+      name: file.name,
+      content: decoded.text,
+      type: fileExtension || format,
+      format,
+    };
+    subtitleData.enabled = true;
+    subtitleData.activeTrackId = "local";
+    subtitleData.manualOverride = true;
+    subtitleData.offset = 0;
+    subtitleData.status = "loading";
+    subtitleData.error = null;
+    subtitleData.autoReason = null;
+    // 同名本地字幕替换时 activeTrackId 仍是 local，需要显式让 Player 重新加载内容。
+    subtitleData.retryToken += 1;
 
-          resolve();
-        } catch (error) {
-          reject(`处理字幕文件失败: ${error}`);
-        }
-      };
-
-      reader.onerror = () => {
-        reject("读取字幕文件失败");
-      };
-
-      reader.readAsText(file);
-    });
+    const detected = detectSubtitleLanguage(file.name);
+    subtitlePreference.value = setLanguagePreference(
+      subtitlePreference.value,
+      languagePreferenceFromTrack(detected.language),
+    );
+    subtitlePreference.value = setGroupPreference(
+      subtitlePreference.value,
+      laID.value,
+      null,
+    );
+    subtitlePreference.value = setEnabledPreference(
+      subtitlePreference.value,
+      laID.value,
+      true,
+    );
   }
 
   function clearLocalSubtitle() {
+    const wasLocal = subtitleData.activeTrackId === "local";
     subtitleData.localSubtitle = null;
+    if (wasLocal) {
+      subtitleData.activeTrackId = null;
+      subtitleData.manualOverride = false;
+      autoSubtitle("file-change");
+    }
   }
 
   async function selectAndPlayVideo(fileIndex: number) {
@@ -1144,8 +1428,14 @@ export function useAnime() {
     fileData.actualDriveId = null;
     fileData.actualEndpointId = null;
     subtitleData.enabled = true;
-    subtitleData.subtitleFileName = null;
+    subtitleData.activeTrackId = null;
     subtitleData.localSubtitle = null;
+    subtitleData.offset = 0;
+    subtitleData.retryToken = 0;
+    subtitleData.status = "idle";
+    subtitleData.error = null;
+    subtitleData.manualOverride = false;
+    subtitleData.autoReason = null;
     artInstance.value = null;
     showArtPlayer.value = false;
     showAdminTools.value = false;
@@ -1189,7 +1479,9 @@ export function useAnime() {
     noEpisodeList,
     musicList,
     otherList,
-    subtitleList,
+    subtitleTracks,
+    recommendedSubtitle,
+    subtitleController,
     episodeListFind,
     isNoBrowser,
     mediaCapability,
@@ -1216,6 +1508,12 @@ export function useAnime() {
     seekByHistory,
     changeEpisodeAutoHistory,
     autoSubtitle,
+    selectSubtitle,
+    setSubtitleEnabled,
+    setSubtitleOffset,
+    setSubtitleStatus,
+    retrySubtitle,
+    resetSubtitlePreference,
     uploadLocalSubtitle,
     clearLocalSubtitle,
     selectAndPlayVideo,
