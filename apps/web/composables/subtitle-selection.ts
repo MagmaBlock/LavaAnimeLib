@@ -1,6 +1,7 @@
 import type { AnimeFileItem, FileParseResult } from "@lavaanime/shared";
 import type {
   SubtitleAutoSelection,
+  SubtitleEpisodeMatchKind,
   SubtitleFormat,
   SubtitleLanguage,
   SubtitlePreference,
@@ -75,6 +76,72 @@ function tokensOf(name: string): Set<string> {
   );
 }
 
+function languageFromFlags(flags: {
+  hans: boolean;
+  hant: boolean;
+  ja: boolean;
+  en: boolean;
+  ko: boolean;
+  zh: boolean;
+  other: boolean;
+}): SubtitleLanguage {
+  const { hans, hant, ja, en, ko, zh, other } = flags;
+  if (hans && hant && ja) return "zh-Hans-Hant-JP";
+  if (hans && hant) return "zh-Hans-Hant";
+  if (hans && ja) return "zh-Hans-JP";
+  if (hant && ja) return "zh-Hant-JP";
+  if (hans) return "zh-Hans";
+  if (hant) return "zh-Hant";
+  if (zh) return "zh";
+  if (ja) return "ja";
+  if (en) return "en";
+  if (ko) return "ko";
+  if (other) return "other";
+  return "other";
+}
+
+/**
+ * 下载机剥离单一外挂字幕时，真正标识语言的是文件名末尾的轨道尾缀，
+ * 例如 `...[SC_TC].2.chi.Chinese Simplified.srt`。原视频主干里的 `[SC_TC]`
+ * 表示内封多轨合集，不能覆盖该条字幕自己的语言标记。
+ */
+function detectTrackSuffixLanguage(name: string): SubtitleLanguage | null {
+  const withoutExt = name.replace(/\.[^.]+$/, "");
+  const lastBracket = Math.max(
+    withoutExt.lastIndexOf("]"),
+    withoutExt.lastIndexOf("）"),
+    withoutExt.lastIndexOf(")"),
+  );
+  const suffix = lastBracket >= 0 ? withoutExt.slice(lastBracket + 1) : withoutExt;
+  if (!suffix.trim()) return null;
+
+  const lower = suffix.toLowerCase();
+  const hans =
+    /chinese\s+simplified|simplified\s+chinese|简体中文|简体|简中|簡體|简/.test(lower) ||
+    /\bsimplified\b/.test(lower) ||
+    /\bsimp\b/.test(lower) ||
+    /\b(?:sc|chs|gb|gbk|gb2312|hans)\b/.test(lower);
+  const hant =
+    /chinese\s+traditional|traditional\s+chinese|繁体中文|繁體中文|繁体|繁體|繁中|繁/.test(lower) ||
+    /\btraditional\b/.test(lower) ||
+    /\btrad\b/.test(lower) ||
+    /\b(?:tc|cht|big5|hant)\b/.test(lower);
+  const ja = /日本语|日本語|日语|日文|\bjapanese\b|\bjpn\b|\bjp\b/.test(lower);
+  const en = /英语|英文|\benglish\b|\beng\b/.test(lower);
+  const ko = /韩语|韩文|韓語|韓文|\bkorean\b|\bkor\b|\bkr\b/.test(lower);
+
+  if (!hans && !hant && !ja && !en && !ko) return null;
+  return languageFromFlags({
+    hans,
+    hant,
+    ja,
+    en,
+    ko,
+    zh: false,
+    other: false,
+  });
+}
+
 function parseResultExtra(parseResult: FileParseResult | undefined): {
   otherInfo?: Array<{ result?: string; raw?: string; type?: string }>;
 } {
@@ -91,6 +158,15 @@ export function detectSubtitleLanguage(
   name: string,
   parseResult?: FileParseResult | null,
 ): { language: SubtitleLanguage; label: string } {
+  // 轨道尾缀（剥离字幕自带的语言后缀）优先于视频主干的多轨标签。
+  const suffixLanguage = detectTrackSuffixLanguage(name);
+  if (suffixLanguage) {
+    return {
+      language: suffixLanguage,
+      label: LANGUAGE_LABELS[suffixLanguage],
+    };
+  }
+
   let hans = false;
   let hant = false;
   let ja = false;
@@ -151,6 +227,8 @@ export function detectSubtitleLanguage(
   if (/韩语|韩文/.test(lower)) ko = true;
   if (/泰语|泰文/.test(lower)) other = true;
   if (/多语|多语言|多語言/.test(lower)) multi = true;
+  if (/chinese\s+simplified|simplified\s+chinese/.test(lower)) hans = true;
+  if (/chinese\s+traditional|traditional\s+chinese/.test(lower)) hant = true;
 
   // 拉丁 token
   const has = (token: string) => tokens.has(token);
@@ -168,6 +246,8 @@ export function detectSubtitleLanguage(
   if (has("eng") || has("en") || has("english")) en = true;
   if (has("kor") || has("kr") || has("korean")) ko = true;
   if (has("multi") || has("multisub") || has("multilang")) multi = true;
+  if (has("simplified") || has("simp")) hans = true;
+  if (has("traditional") || has("trad")) hant = true;
 
   if (has("hans") && has("zh")) hans = true;
   if (has("hant") && has("zh")) hant = true;
@@ -203,19 +283,15 @@ export function detectSubtitleLanguage(
     zh = true;
   }
 
-  let language: SubtitleLanguage;
-  if (hans && hant && ja) language = "zh-Hans-Hant-JP";
-  else if (hans && hant) language = "zh-Hans-Hant";
-  else if (hans && ja) language = "zh-Hans-JP";
-  else if (hant && ja) language = "zh-Hant-JP";
-  else if (hans) language = "zh-Hans";
-  else if (hant) language = "zh-Hant";
-  else if (zh) language = "zh";
-  else if (ja) language = "ja";
-  else if (en) language = "en";
-  else if (ko) language = "ko";
-  else if (other) language = "other";
-  else language = "other";
+  const language = languageFromFlags({
+    hans,
+    hant,
+    ja,
+    en,
+    ko,
+    zh,
+    other,
+  });
 
   return { language, label: LANGUAGE_LABELS[language] };
 }
@@ -312,30 +388,212 @@ export function cleanSubtitleDisplayName(name: string): string {
   return value || name;
 }
 
-function episodeEquals(a: string | undefined, b: string | undefined): boolean {
-  if (a == null || a === "") return b == null || b === "";
-  return String(a) === String(b);
+const EPISODE_NOISE_PATTERNS = [
+  /\b(?:2160|1440|1080|720|480|360|240)p\b/gi,
+  /\b[48][kK]\b/g,
+  /\b\d{1,2}\s*bit\b/gi,
+  /\b[xh]\.?26[45]\b/gi,
+  /\b(?:aac|flac|opus|ac3|eac3|dts|mp3|truehd|atmos)\b/gi,
+  /\b\d\.\d\b/g,
+  /\bv\d+\b/gi,
+];
+
+const DUAL_EPISODE_HINT =
+  /(?:^|[^0-9])\d{1,4}\s*[_/&~]\s*\d{1,4}(?:[^0-9]|$)|\d{1,4}-\d{1,4}/;
+
+const RESOLUTION_NUMBERS = new Set([240, 360, 480, 720, 1080, 1440, 2160, 4320]);
+
+const STEM_NOISE_PATTERN =
+  /\b(1080p|720p|480p|2160p|4k|8k|webrip|web-dl|webdl|bdrip|bd|dvdrip|dvd|hevc|avc|x26[45]|h26[45]|10bit|8bit|aac|flac|opus|mp4|mkv|ass|ssa|srt|vtt|sub|subs|fonts?|v[23])\b/gi;
+
+const STEM_LANGUAGE_TAG =
+  /\.(?:chi|chs|cht|sc|tc|zh|zho|jpn|jp|eng|en|kor|kr|hans|hant|multi(?:sub)?|ass|ssa|srt|vtt)\b/gi;
+
+function parseEpisodeValue(value: string | undefined | null): number | null {
+  if (value == null) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  const match = /^(\d{1,4})(?:\.(\d{1,2}))?$/.exec(raw);
+  if (!match) return null;
+  const number = Number(
+    `${match[1]}${match[2] != null ? `.${match[2]}` : ""}`,
+  );
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizeEpisodeStart(start: number | null | undefined): number | null {
+  return typeof start === "number" && Number.isInteger(start) && start > 1
+    ? start
+    : null;
+}
+
+/**
+ * 从文件名提取候选集号。anime-file-parser 对 `[VARYG] Ranma 39.chi.srt`
+ * 这类点分隔文件会解析不出集号，这里做轻量兜底：保留双编号/区间（39、01_49、
+ * 39-40、S03E01、01v2），排除分辨率、码率、年份、音轨等噪声。
+ */
+export function extractEpisodeNumbers(name: string): {
+  numbers: number[];
+  ranged: boolean;
+} {
+  let value = name.replace(/\.[^.]+$/, "");
+  const ranged = DUAL_EPISODE_HINT.test(value);
+
+  const seasonEpisodes: number[] = [];
+  value = value.replace(
+    /\bS(\d{1,2})E(\d{1,4})(?:\.(\d{1,2}))?\b/gi,
+    (_match, _season: string, episode: string, fraction?: string) => {
+      const number = Number(
+        `${episode}${fraction != null ? `.${fraction}` : ""}`,
+      );
+      if (Number.isFinite(number)) seasonEpisodes.push(number);
+      return " ";
+    },
+  );
+
+  value = value.replace(
+    /[[【(（]([^\]】)）]*)[\]】)）]/g,
+    (_match, inner: string) =>
+      /[a-z\u4e00-\u9fff]/i.test(inner) ? " " : ` ${inner} `,
+  );
+  value = value.replace(STEM_LANGUAGE_TAG, " ");
+
+  for (const pattern of EPISODE_NOISE_PATTERNS) {
+    value = value.replace(pattern, " ");
+  }
+  value = value.replace(/(\d{1,4})v\d+/gi, "$1");
+
+  const numbers: number[] = [...seasonEpisodes];
+  for (const token of value.split(/[^0-9.]+/)) {
+    if (!/^\d{1,4}(?:\.\d{1,2})?$/.test(token)) continue;
+    const number = Number(token);
+    if (!Number.isFinite(number) || number <= 0) continue;
+    if (number >= 1900 && number <= 2099) continue;
+    if (RESOLUTION_NUMBERS.has(number)) continue;
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+  return { numbers, ranged };
+}
+
+/** 去掉组名/质量/语言标签后的文件名主干，用于同源字幕强匹配。 */
+function stemKey(name: string): string {
+  let value = name.replace(/\.[^.]+$/, "");
+  let bracketIndex = 0;
+  value = value.replace(/[[【]([^\]】]*)[\]】]/g, (_match, inner: string) => {
+    const first = bracketIndex === 0;
+    bracketIndex += 1;
+    // 第一个括号是字幕组；其余含字母/中文的括号基本都是质量与语言标签。
+    if (first || /[a-z\u4e00-\u9fff]/i.test(inner)) return " ";
+    return ` ${inner} `;
+  });
+  value = value.replace(/\(([^)]*)\)/g, (_match, inner: string) =>
+    /[a-z\u4e00-\u9fff]/i.test(inner) ? " " : ` ${inner} `,
+  );
+  value = value.replace(STEM_LANGUAGE_TAG, " ");
+  value = value.replace(STEM_NOISE_PATTERN, " ");
+  value = value.replace(/[._]+/g, " ");
+  return normalizeKey(value);
+}
+
+function candidateEpisodes(
+  parsed: number | null,
+  extraction: { numbers: number[]; ranged: boolean },
+  uncertain?: boolean,
+): number[] {
+  if (parsed == null) {
+    // 无解析集号时才使用文件名兜底；多个编号必须来自明确的区间/双编号写法。
+    if (extraction.numbers.length <= 1 || extraction.ranged) {
+      return extraction.numbers;
+    }
+    return [];
+  }
+  if (uncertain || extraction.ranged) {
+    return [...new Set([parsed, ...extraction.numbers])];
+  }
+  return [parsed];
+}
+
+function isOffsetEpisode(
+  videoEpisode: number,
+  trackEpisode: number,
+  start: number,
+): boolean {
+  if (videoEpisode >= start && trackEpisode >= 1) {
+    if (videoEpisode - start + 1 === trackEpisode) return true;
+  }
+  if (trackEpisode >= start && videoEpisode >= 1) {
+    if (trackEpisode - start + 1 === videoEpisode) return true;
+  }
+  return false;
+}
+
+export function matchSubtitleToVideo(
+  track: SubtitleTrack,
+  video: AnimeFileItem,
+  options: {
+    singleEpisode: boolean;
+    showAll?: boolean;
+    episodeStart?: number | null;
+  },
+): SubtitleEpisodeMatchKind | null {
+  if (track.source === "local") return "exact";
+  if (options.showAll) return "exact";
+
+  const videoSpecial = isSpecialFile(video.name, video.parseResult);
+  if (track.isSpecial && !videoSpecial) return null;
+  if (videoSpecial && !track.isSpecial) return null;
+
+  const start = normalizeEpisodeStart(options.episodeStart);
+  const videoParsed = parseEpisodeValue(video.parseResult?.episode);
+  const trackParsed = parseEpisodeValue(track.episode);
+  const videoNumbers = candidateEpisodes(
+    videoParsed,
+    extractEpisodeNumbers(video.name),
+    video.parseResult?.episodeUncertain,
+  );
+  const trackNumbers = candidateEpisodes(
+    trackParsed,
+    extractEpisodeNumbers(track.name),
+    track.episodeUncertain,
+  );
+
+  if (options.singleEpisode && trackNumbers.length === 0) return "single";
+
+  for (const trackEpisode of trackNumbers) {
+    if (videoNumbers.includes(trackEpisode)) return "exact";
+  }
+
+  if (start) {
+    for (const videoEpisode of videoNumbers) {
+      for (const trackEpisode of trackNumbers) {
+        if (isOffsetEpisode(videoEpisode, trackEpisode, start)) {
+          return "offset";
+        }
+      }
+    }
+  }
+
+  const trackStem = stemKey(track.name);
+  const videoStem = stemKey(video.name);
+  if (trackStem && videoStem && trackStem === videoStem) return "stem";
+
+  if (!trackNumbers.length && !videoNumbers.length && options.singleEpisode) {
+    return "single";
+  }
+
+  return null;
 }
 
 export function isTrackForVideo(
   track: SubtitleTrack,
   video: AnimeFileItem,
-  options: { singleEpisode: boolean; showAll?: boolean },
+  options: {
+    singleEpisode: boolean;
+    showAll?: boolean;
+    episodeStart?: number | null;
+  },
 ): boolean {
-  if (track.source === "local") return true;
-  if (options.showAll) return true;
-
-  const videoSpecial = isSpecialFile(video.name, video.parseResult);
-  if (track.isSpecial && !videoSpecial) return false;
-
-  const trackEpisode = track.episode;
-  const videoEpisode = video.parseResult?.episode;
-
-  if (episodeEquals(trackEpisode, videoEpisode)) return true;
-  if (trackEpisode == null && videoEpisode != null && options.singleEpisode) {
-    return true;
-  }
-  return false;
+  return matchSubtitleToVideo(track, video, options) != null;
 }
 
 function hasCommonGroup(track: SubtitleTrack, video: AnimeFileItem): boolean {
@@ -545,7 +803,18 @@ export function scoreSubtitleTrack(
   if (track.version) score += 2;
   const videoVersion = extractVersion(video.name);
   if (track.version && videoVersion && track.version === videoVersion) score += 5;
-  if (track.episodeUncertain) score -= 10;
+  const matchBonus =
+    track.matchKind === "exact"
+      ? 60
+      : track.matchKind === "stem"
+        ? 55
+        : track.matchKind === "offset"
+          ? 50
+          : track.matchKind === "single"
+            ? 30
+            : 0;
+  score += matchBonus;
+  if (track.episodeUncertain && !track.matchKind) score -= 10;
   if (track.isSpecial && !isSpecialFile(video.name, video.parseResult)) score -= 1000;
 
   if (preferredGroup) {
@@ -562,7 +831,7 @@ export function buildSubtitleTracks(
   files: AnimeFileItem[],
   video: AnimeFileItem | null,
   preference: SubtitlePreference,
-  options: { singleEpisode: boolean },
+  options: { singleEpisode: boolean; episodeStart?: number | null },
 ): SubtitleTrack[] {
   const tracks: SubtitleTrack[] = [];
 
@@ -596,9 +865,11 @@ export function buildSubtitleTracks(
     };
 
     if (video) {
-      track.matchesCurrentEpisode = isTrackForVideo(track, video, {
+      track.matchKind = matchSubtitleToVideo(track, video, {
         singleEpisode: options.singleEpisode,
+        episodeStart: options.episodeStart,
       });
+      track.matchesCurrentEpisode = track.matchKind != null;
       track.sameGroup = hasCommonGroup(track, video);
       track.score = scoreSubtitleTrack(track, video, preference);
     }
@@ -627,9 +898,13 @@ export function selectAutoSubtitle(input: {
   preference: SubtitlePreference;
   preferredGroup?: string | null;
   singleEpisode: boolean;
+  episodeStart?: number | null;
 }): SubtitleAutoSelection {
   const candidates = input.tracks.filter((track) =>
-    isTrackForVideo(track, input.video, { singleEpisode: input.singleEpisode }),
+    isTrackForVideo(track, input.video, {
+      singleEpisode: input.singleEpisode,
+      episodeStart: input.episodeStart,
+    }),
   );
 
   if (!candidates.length) {

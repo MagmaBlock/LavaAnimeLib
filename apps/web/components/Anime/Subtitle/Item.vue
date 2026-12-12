@@ -36,6 +36,20 @@
         <span v-if="recommended" :class="[badgeBase, recommendClass]">推荐</span>
         <span v-if="track.sameGroup" :class="[badgeBase, sameGroupClass]">同组</span>
         <span v-else-if="track.group" :class="[badgeBase, differentGroupClass]">不同组</span>
+        <span
+          v-if="track.matchKind === 'offset'"
+          :class="[badgeBase, recommendClass]"
+          title="按 anime.episode_start 换算后与本话一致"
+        >
+          偏移匹配
+        </span>
+        <span
+          v-else-if="track.matchKind === 'stem'"
+          :class="[badgeBase, recommendClass]"
+          title="字幕与视频文件名主干一致"
+        >
+          同源文件
+        </span>
         <span v-if="showEpisode" :class="[badgeBase, mutedClass]">{{ episodeLabel }}</span>
       </span>
       <span

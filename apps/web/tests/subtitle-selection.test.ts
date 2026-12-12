@@ -4,9 +4,11 @@ import {
   buildSubtitleTracks,
   cleanSubtitleDisplayName,
   detectSubtitleLanguage,
+  extractEpisodeNumbers,
   extractGroupKeys,
   isSpecialFile,
   isTrackForVideo,
+  matchSubtitleToVideo,
   selectAutoSubtitle,
 } from "../composables/subtitle-selection";
 import { createDefaultSubtitlePreference } from "../composables/subtitle-preference";
@@ -74,6 +76,27 @@ function makeFile(name: string, options: MakeFileOptions = {}): AnimeFileItem {
 
 describe("detectSubtitleLanguage", () => {
   it.each([
+    [
+      "[Nix-Raws] Kusuriya no Hitorigoto S01E56 [CR WEB-DL 1080p AVC AAC][SC_TC].2.chi.Chinese Simplified.srt",
+      "zh-Hans",
+    ],
+    [
+      "[Nix-Raws] Kusuriya no Hitorigoto S01E56 [CR WEB-DL 1080p AVC AAC][SC_TC].3.chi.Chinese Traditional.srt",
+      "zh-Hant",
+    ],
+    [
+      "[LoliHouse] Kusuriya no Hitorigoto - 56 [简繁日内封].2.chi.简体中文.ass",
+      "zh-Hans",
+    ],
+    [
+      "[LoliHouse] Kusuriya no Hitorigoto - 56 [简繁日内封].3.chi.繁体中文.ass",
+      "zh-Hant",
+    ],
+    ["[Group] Anime - 01 [SC_TC].ass", "zh-Hans-Hant"],
+    ["[Group] Anime - 01 [简繁日].ass", "zh-Hans-Hant-JP"],
+    ["[Group] Anime - 01.sc.ass", "zh-Hans"],
+    ["[Group] Anime - 01.tc.ass", "zh-Hant"],
+    ["[Group] Anime - 01.chi.Chinese Simplified & Japanese.srt", "zh-Hans-JP"],
     ["[LoliHouse] Frieren - 01 [CHS].ass", "zh-Hans"],
     ["[LoliHouse] Frieren - 01 [SC].ass", "zh-Hans"],
     ["[LoliHouse] Frieren - 01 [GB].ass", "zh-Hans"],
@@ -259,6 +282,193 @@ describe("buildSubtitleTracks / selectAutoSubtitle", () => {
     })[0];
     expect(isTrackForVideo(track, video, { singleEpisode: false })).toBe(false);
     expect(isTrackForVideo(track, video, { singleEpisode: false, showAll: true })).toBe(true);
+  });
+});
+
+describe("episode matching with season offsets", () => {
+  const preference = createDefaultSubtitlePreference();
+
+  function trackFor(
+    video: AnimeFileItem,
+    subtitle: AnimeFileItem,
+    episodeStart: number | null,
+  ) {
+    return buildSubtitleTracks([subtitle], video, preference, {
+      singleEpisode: false,
+      episodeStart,
+    })[0];
+  }
+
+  it("matches absolute video 49 with season-relative subtitle 01 when episode_start=49", () => {
+    const video = makeFile("[ANi] Kusuriya no Hitorigoto - 49 [1080p].mkv", {
+      episode: "49",
+      groups: ["ANi"],
+    });
+    const subtitle = makeFile("[ANi] Kusuriya no Hitorigoto - 01 [CHS].ass", {
+      episode: "1",
+      groups: ["ANi"],
+    });
+    const track = trackFor(video, subtitle, 49);
+    expect(track.matchKind).toBe("offset");
+    expect(track.matchesCurrentEpisode).toBe(true);
+
+    const selection = selectAutoSubtitle({
+      video,
+      tracks: [track],
+      preference,
+      singleEpisode: false,
+      episodeStart: 49,
+    });
+    expect(selection.track?.name).toBe(subtitle.name);
+    expect(selection.reason).not.toContain("可能不是本话");
+  });
+
+  it("matches season-relative video 01 with absolute subtitle 49 when episode_start=49", () => {
+    const video = makeFile("[ANi] Kusuriya no Hitorigoto - 01 [1080p].mkv", {
+      episode: "1",
+    });
+    const subtitle = makeFile("[ANi] Kusuriya no Hitorigoto - 49 [CHS].ass", {
+      episode: "49",
+    });
+    expect(trackFor(video, subtitle, 49).matchKind).toBe("offset");
+  });
+
+  it("matches 25 <-> 1 on both directions when episode_start=25", () => {
+    const absoluteVideo = makeFile("[VARYG] Ranma - 25 [1080p].mkv", {
+      episode: "25",
+    });
+    const relativeSubtitle = makeFile("[VARYG] Ranma - 01 [CHS].ass", {
+      episode: "1",
+    });
+    expect(trackFor(absoluteVideo, relativeSubtitle, 25).matchKind).toBe(
+      "offset",
+    );
+
+    const relativeVideo = makeFile("[VARYG] Ranma - 01 [1080p].mkv", {
+      episode: "1",
+    });
+    const absoluteSubtitle = makeFile("[VARYG] Ranma - 25 [CHS].ass", {
+      episode: "25",
+    });
+    expect(trackFor(relativeVideo, absoluteSubtitle, 25).matchKind).toBe(
+      "offset",
+    );
+  });
+
+  it("does not offset-match a different episode", () => {
+    const video = makeFile("[ANi] Kusuriya no Hitorigoto - 53 [1080p].mkv", {
+      episode: "53",
+    });
+    const wrong = makeFile("[ANi] Kusuriya no Hitorigoto - 02 [CHS].ass", {
+      episode: "2",
+    });
+    expect(trackFor(video, wrong, 49).matchesCurrentEpisode).toBe(false);
+    expect(isTrackForVideo(trackFor(video, wrong, 49), video, {
+      singleEpisode: false,
+      episodeStart: 49,
+    })).toBe(false);
+  });
+
+  it("falls back to a strong filename stem match when parsed episodes differ", () => {
+    const video = makeFile("[VARYG] Ranma [1080p].mkv", {
+      episode: "39",
+    });
+    // 模拟跨组/解析差异：集号不同，但去掉组名与语言标签后主干一致。
+    const subtitle = makeFile("[VARYG] Ranma.chi.srt", {
+      episode: "1",
+    });
+    expect(trackFor(video, subtitle, null).matchKind).toBe("stem");
+  });
+
+  it("extracts point-separated episode numbers that the parser misses", () => {
+    expect(
+      matchSubtitleToVideo(
+        {
+          id: "external:0",
+          source: "external",
+          name: "[VARYG] Ranma 39.chi.srt",
+          displayName: "Ranma 39",
+          language: "zh",
+          languageLabel: "中文",
+          format: "srt",
+          episode: undefined,
+        },
+        makeFile("[VARYG] Ranma 39 [1080p].mkv", { episode: "39" }),
+        { singleEpisode: false },
+      ),
+    ).toBe("exact");
+    expect(extractEpisodeNumbers("[VARYG] Ranma 39.chi.srt").numbers).toContain(
+      39,
+    );
+  });
+
+  it("keeps dual-number subtitles such as 05_53 aligned", () => {
+    const absoluteVideo = makeFile("[ANi] Kusuriya no Hitorigoto - 53 [1080p].mkv", {
+      episode: "53",
+    });
+    const dualSubtitle = makeFile(
+      "[ANi] Kusuriya no Hitorigoto [05_53][CHS].ass",
+      { episode: "5" },
+    );
+    expect(trackFor(absoluteVideo, dualSubtitle, 49).matchKind).toBe("exact");
+
+    const relativeVideo = makeFile("[ANi] Kusuriya no Hitorigoto - 05 [1080p].mkv", {
+      episode: "5",
+    });
+    const dualAbsolute = makeFile(
+      "[ANi] Kusuriya no Hitorigoto [05_53][CHS].ass",
+      { episode: "53" },
+    );
+    expect(trackFor(relativeVideo, dualAbsolute, 49).matchKind).toBe("exact");
+  });
+
+  it("handles SxxExx and v2 suffixes", () => {
+    const video = makeFile("[ANi] Kusuriya no Hitorigoto - 49 [1080p].mkv", {
+      episode: "49",
+    });
+    const seasonSubtitle = makeFile(
+      "[ANi] Kusuriya no Hitorigoto S03E01 [CHS].ass",
+      { episode: "1" },
+    );
+    expect(trackFor(video, seasonSubtitle, 49).matchKind).toBe("offset");
+
+    const versioned = makeFile(
+      "[ANi] Kusuriya no Hitorigoto - 01v2 [CHS].ass",
+      { episode: "1" },
+    );
+    expect(trackFor(video, versioned, 49).matchKind).toBe("offset");
+    expect(extractEpisodeNumbers("[ANi] Anime - 01v2 [CHS].ass").numbers).toEqual(
+      [1],
+    );
+  });
+
+  it("never mixes SP/OVA/NCOP into a regular episode", () => {
+    const video = makeFile("[ANi] Kusuriya no Hitorigoto - 49 [1080p].mkv", {
+      episode: "49",
+    });
+    const special = makeFile("[ANi] Kusuriya no Hitorigoto - SP01 [CHS].ass", {
+      episode: "1",
+    });
+    expect(trackFor(video, special, 49).matchesCurrentEpisode).toBe(false);
+  });
+
+  it("never mixes a regular episode subtitle into a special video", () => {
+    const specialVideo = makeFile(
+      "[ANi] Kusuriya no Hitorigoto - SP01 [1080p].mkv",
+      { episode: "1" },
+    );
+    const regular = makeFile("[ANi] Kusuriya no Hitorigoto - 01 [CHS].ass", {
+      episode: "1",
+    });
+    expect(trackFor(specialVideo, regular, null).matchesCurrentEpisode).toBe(
+      false,
+    );
+  });
+
+  it("normalizes numeric episode strings such as 01 and 1", () => {
+    const video = makeFile("[G] Anime - 1 [1080p].mkv", { episode: "1" });
+    const subtitle = makeFile("[G] Anime - 01 [CHS].ass", { episode: "01" });
+    expect(trackFor(video, subtitle, null).matchKind).toBe("exact");
   });
 });
 

@@ -1,10 +1,10 @@
 <template>
   <div
     class="surface-card rounded-lg bg-[#F4F5F7] p-2 text-gray-800 dark:bg-zinc-900 dark:text-zinc-100"
-    :class="compact ? 'text-sm' : ''"
+    :class="compact ? 'flex min-h-0 flex-col overflow-hidden text-sm' : ''"
     @click.stop
   >
-    <div class="flex items-center gap-2 px-1">
+    <div class="flex shrink-0 items-center gap-2 px-1">
       <div class="min-w-0 flex-1">
         <div class="text-sm font-medium">选择字幕</div>
         <div class="truncate text-xs text-gray-500 dark:text-zinc-400">
@@ -28,8 +28,9 @@
       </NButton>
     </div>
 
-    <div
-      v-if="subtitle.status === 'error' && subtitle.error"
+    <div :class="compact ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
+      <div
+        v-if="subtitle.status === 'error' && subtitle.error"
       class="mt-2 rounded-md bg-red-50 px-2.5 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-200"
     >
       <div class="break-words">{{ subtitle.error }}</div>
@@ -150,8 +151,17 @@
       </NButton>
     </div>
 
+      <div
+        v-if="showHelp"
+        class="mt-2 rounded-md bg-black/5 p-2 text-xs leading-relaxed text-gray-600 dark:bg-white/5 dark:text-zinc-300"
+      >
+        外挂字幕与视频分离，可以切换不同字幕轨道，或选择设备上的字幕文件。通常中文字幕文件名里会带
+        CHS / CHT / 简中 / 繁中 等标记。
+      </div>
+    </div>
+
     <div
-      class="sticky bottom-0 z-10 -mx-2 mt-2 flex flex-wrap items-center gap-1 border-t border-black/5 bg-[#F4F5F7] px-2 pb-1 pt-2 dark:border-white/10 dark:bg-zinc-900"
+      class="shrink-0 -mx-2 mt-2 flex flex-wrap items-center gap-1 border-t border-black/5 bg-[#F4F5F7] px-2 pb-1 pt-2 dark:border-white/10 dark:bg-zinc-900"
     >
       <NButton size="small" secondary @click="pickFile">
         <template #icon>
@@ -175,14 +185,6 @@
       <NButton text size="small" @click="showHelp = !showHelp">
         这是什么
       </NButton>
-    </div>
-
-    <div
-      v-if="showHelp"
-      class="mt-2 rounded-md bg-black/5 p-2 text-xs leading-relaxed text-gray-600 dark:bg-white/5 dark:text-zinc-300"
-    >
-      外挂字幕与视频分离，可以切换不同字幕轨道，或选择设备上的字幕文件。通常中文字幕文件名里会带
-      CHS / CHT / 简中 / 繁中 等标记。
     </div>
 
     <input

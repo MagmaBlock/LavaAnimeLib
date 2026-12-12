@@ -181,6 +181,21 @@ async function fetchSubtitleContent(track: SubtitleTrack): Promise<string> {
   throw new Error("字幕加载失败");
 }
 
+let libassAssetsPreloaded = false;
+
+function preloadSubtitleRuntime() {
+  if (libassAssetsPreloaded) return;
+  libassAssetsPreloaded = true;
+  // 首次冷启动时字体 5.1MB、wasm 2.2MB 是渲染器初始化的主要耗时，
+  // 提前与字幕文本/视频首帧并行下载；PWA CacheFirst 会缓存后续命中。
+  void fetch("/libass-wasm/default.woff2", { cache: "force-cache" }).catch(
+    () => undefined,
+  );
+  void fetch("/libass-wasm/subtitles-octopus-worker.wasm", {
+    cache: "force-cache",
+  }).catch(() => undefined);
+}
+
 function ensureSubtitleInstance(initialContent: string): SubtitlesOctopusInstance {
   if (subtitleInstance) return subtitleInstance;
   if (!artInstance) throw new Error("播放器尚未就绪");
@@ -245,8 +260,14 @@ function bindSubtitleResize() {
   if (resizeBound || !artInstance) return;
   resizeBound = true;
 
-  artInstance.on("fullscreen", () => scheduleSubtitleRefresh(100));
-  artInstance.on("fullscreenWeb", () => scheduleSubtitleRefresh(100));
+  artInstance.on("fullscreen", () => {
+    closeSubtitlePanelOutsideFullscreen();
+    scheduleSubtitleRefresh(100);
+  });
+  artInstance.on("fullscreenWeb", () => {
+    closeSubtitlePanelOutsideFullscreen();
+    scheduleSubtitleRefresh(100);
+  });
   artInstance.on("resize", () => scheduleSubtitleRefresh(100));
   artInstance.on("aspectRatio", () => scheduleSubtitleRefresh(100));
   artInstance.on("video:loadedmetadata", () => scheduleSubtitleRefresh(50));
@@ -275,6 +296,8 @@ async function applySubtitle() {
     emitStatus("idle", null);
     return;
   }
+
+  preloadSubtitleRuntime();
 
   if (track.id === lastLoadedTrackId && subtitleInstance) {
     subtitleInstance.timeOffset = props.subtitle.offset;
@@ -336,18 +359,24 @@ function clearSubtitleOnNonVideo() {
   emitStatus("idle", null);
 }
 
+interface ArtplayerInternals {
+  template?: { $player?: HTMLElement };
+}
+
 function setupSubtitlePanel() {
   if (!artInstance) return;
-  const layer = artInstance.layers.add({
-    name: "lava-subtitle-panel",
-    html: "",
-    style: {
-      position: "absolute",
-      inset: "0",
-      pointerEvents: "none",
-    },
-  } as any);
-  subtitlePanelTarget.value = layer as HTMLElement;
+  // 面板必须挂在 .art-video-player 根节点下：.art-layers 自带 z-index:40 的
+  // 层叠上下文，放在里面的面板永远盖不过 .art-mask(50) / .art-bottom(60)。
+  // Artplayer 未公开 template，这里是唯一稳定的根节点访问方式。
+  const player = (artInstance as unknown as ArtplayerInternals).template?.$player;
+  if (player) subtitlePanelTarget.value = player;
+}
+
+function closeSubtitlePanelOutsideFullscreen() {
+  if (!artInstance) return;
+  if (!artInstance.fullscreen && !artInstance.fullscreenWeb) {
+    subtitlePanelOpen.value = false;
+  }
 }
 
 function setupPlatformNotices() {
@@ -744,6 +773,38 @@ onBeforeUnmount(() => {
 }
 
 /*
+ * 播放器内字幕按钮只在全屏/网页全屏出现：非全屏时页面已有字幕栏，
+ * 窄屏（360px）工具栏必须把宽度留给播放、下一话、时间与全屏按钮。
+ */
+.art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-control-subtitle {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  .art-video-player > .art-bottom {
+    padding-right: 4px !important;
+    padding-left: 4px !important;
+  }
+  .art-video-player > .art-bottom > .art-controls {
+    padding-right: 0 !important;
+    padding-left: 0 !important;
+  }
+  .art-video-player.art-mobile > .art-bottom > .art-controls > .art-controls-left {
+    margin-left: 0 !important;
+  }
+  .art-video-player.art-mobile > .art-bottom > .art-controls > .art-controls-right {
+    margin-right: 0 !important;
+  }
+  .art-video-player .art-controls .art-control {
+    min-width: 36px;
+  }
+  .art-video-player .art-controls .art-control-time {
+    padding: 0 3px !important;
+    font-size: 11px !important;
+  }
+}
+
+/*
  * 字幕画布样式。
  * 不能写成 #artContainer canvas：Artplayer 的网页全屏会把 .art-video-player
  * 移到 document.body，届时 #artContainer 不再是祖先，z-index 会失效。
@@ -757,19 +818,25 @@ onBeforeUnmount(() => {
   position: absolute;
   right: 12px;
   bottom: 64px;
-  width: min(380px, calc(100vw - 24px));
-  max-height: min(70vh, 560px);
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100vh - 84px);
   pointer-events: auto;
-  z-index: 70;
+  z-index: 80;
 }
 
-@media (max-width: 640px) {
+/* 让 Panel 根节点继承这个确定的 max-height，内部 flex 列表才能正确收缩滚动。 */
+.lava-subtitle-panel > * {
+  max-height: inherit;
+}
+
+@media (max-height: 480px) {
   .lava-subtitle-panel {
     right: 8px;
-    left: 8px;
-    bottom: 56px;
-    width: auto;
+    bottom: 52px;
+    width: min(360px, calc(100% - 16px));
+    max-height: calc(100vh - 64px);
   }
 }
 </style>
