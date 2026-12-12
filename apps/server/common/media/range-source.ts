@@ -1,11 +1,14 @@
-import type { FileSystemDriver } from "../filesystem/types.js";
+import type { FileSystemDriver, ReadRangeOptions, ReadRangeResult } from "../filesystem/types.js";
 import { ReadRangeError } from "../filesystem/types.js";
 
 export const PROBE_HEAD_BYTES = 256 * 1024;
-export const PROBE_TAIL_BYTES = 1024 * 1024;
+export const PROBE_READ_WINDOW_BYTES = 128 * 1024;
 export const PROBE_HARD_CAP = 4 * 1024 * 1024;
-export const PROBE_MAX_REQUESTS = 4;
-export const PROBE_RANGE_TIMEOUT_MS = 5000;
+export const PROBE_MAX_REQUESTS = 10;
+export const PROBE_RANGE_TIMEOUT_MS = 15_000;
+export const PROBE_RETRY_BACKOFF_MS = 600;
+
+const TRANSIENT_HTTP_STATUS = new Set([429, 500, 502, 503, 504]);
 
 export type ProbeFailureKind = "unsupported" | "failed";
 
@@ -28,8 +31,8 @@ interface Segment {
 }
 
 /**
- * 以最少 Range 请求支撑 MediaBunny 的随机读取：
- * 首次读头 256KB，之后按需读取尾部/缺口，单文件累计最多 4 次请求、4MB 数据。
+ * 以最少 Range 请求支撑结构化解析与 MediaBunny 的随机读取：
+ * 首次读头 256KB，之后按需读取尾部/缺口，单文件累计最多 10 次请求、4MB 数据。
  */
 export class ProbeRangeSource {
   readonly size: number;
@@ -73,7 +76,7 @@ export class ProbeRangeSource {
 
     let result;
     try {
-      result = await driver.readRange(path, {
+      result = await readRangeWithRetry(driver, path, {
         start: 0,
         end: PROBE_HEAD_BYTES - 1,
         maxBytes: PROBE_HEAD_BYTES,
@@ -152,7 +155,7 @@ export class ProbeRangeSource {
         throw new ProbeFailure("unsupported", "range_byte_limit", "探测所需数据超过 4MB 上限");
       }
 
-      const windowSize = Math.max(PROBE_TAIL_BYTES, gapLength);
+      const windowSize = Math.max(PROBE_READ_WINDOW_BYTES, gapLength);
       const fetchStart = gap.start;
       const fetchEnd = Math.min(this.size - 1, fetchStart + Math.min(windowSize, remaining) - 1);
       if (fetchEnd < gap.end) {
@@ -162,7 +165,7 @@ export class ProbeRangeSource {
       this.requestCount += 1;
       let result;
       try {
-        result = await this.driver.readRange!(this.path, {
+        result = await readRangeWithRetry(this.driver, this.path, {
           start: fetchStart,
           end: fetchEnd,
           maxBytes: Math.min(fetchEnd - fetchStart + 1, remaining),
@@ -202,6 +205,32 @@ export class ProbeRangeSource {
     }
     return cursor <= end ? { start: cursor, end } : null;
   }
+}
+
+async function readRangeWithRetry(
+  driver: FileSystemDriver,
+  path: string,
+  options: ReadRangeOptions,
+): Promise<ReadRangeResult> {
+  try {
+    return await driver.readRange!(path, options);
+  } catch (error) {
+    if (!isTransientReadError(error)) throw error;
+    await sleep(PROBE_RETRY_BACKOFF_MS);
+    return driver.readRange!(path, options);
+  }
+}
+
+function isTransientReadError(error: unknown): boolean {
+  if (!(error instanceof ReadRangeError)) return false;
+  if (error.code === "NETWORK_ERROR") return true;
+  if (error.code !== "HTTP_ERROR") return false;
+  const match = /HTTP\s+(\d{3})/i.exec(error.message);
+  return !!match && TRANSIENT_HTTP_STATUS.has(Number(match[1]));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function toProbeFailure(error: unknown): ProbeFailure {
