@@ -1,7 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ProbeFailure, ProbeRangeSource } from "../../common/media/range-source.js";
+import {
+  PROBE_MAX_REQUESTS,
+  ProbeFailure,
+  ProbeRangeSource,
+} from "../../common/media/range-source.js";
+import { ReadRangeError } from "../../common/filesystem/types.js";
 import { probeMediaMetadata } from "../../common/media/media-probe.js";
 
 const FIXTURES = path.resolve(import.meta.dirname, "../fixtures/probe");
@@ -82,7 +87,7 @@ describe("probeMediaMetadata", () => {
       width: 320,
       height: 180,
     });
-    expect(result.audio[0]).toMatchObject({ codec: "flac", codecString: "flac" });
+    expect(result.audio[0]).toMatchObject({ codec: "flac", codecString: "fLaC" });
     expect(result.status).toBe("ok");
   });
 
@@ -158,11 +163,64 @@ describe("probeMediaMetadata", () => {
     };
 
     const source = await ProbeRangeSource.open(driver as never, "/test/file", 100 * 1024 * 1024);
-    for (const offset of [10, 20, 30]) {
-      await source.read(offset * 1024 * 1024, offset * 1024 * 1024 + 1);
+    for (let index = 1; index < PROBE_MAX_REQUESTS; index++) {
+      const offset = index * 1024 * 1024;
+      await source.read(offset, offset + 1);
     }
-    await expect(source.read(40 * 1024 * 1024, 40 * 1024 * 1024 + 1)).rejects.toBeInstanceOf(
-      ProbeFailure,
+    const offset = PROBE_MAX_REQUESTS * 1024 * 1024;
+    await expect(source.read(offset, offset + 1)).rejects.toBeInstanceOf(ProbeFailure);
+  });
+});
+
+describe("readRange 瞬时故障重试", () => {
+  const buffer = Buffer.alloc(1024 * 1024, 7);
+
+  function createFlakyDriver(errorFactory: (attempt: number) => Error | null) {
+    let attempts = 0;
+    const driver = {
+      type: "alist",
+      list: async () => [],
+      getDownloadUrl: () => "",
+      readRange: async (
+        _path: string,
+        options: { start: number; end?: number },
+      ) => {
+        attempts += 1;
+        const error = errorFactory(attempts);
+        if (error) throw error;
+        const start = options.start;
+        const end = Math.min(options.end ?? buffer.length - 1, buffer.length - 1);
+        return {
+          data: buffer.subarray(start, end + 1),
+          start,
+          end,
+          totalSize: buffer.length,
+          status: 206,
+          truncated: false,
+        };
+      },
+    };
+    return { driver, getAttempts: () => attempts };
+  }
+
+  it.each([500, 429])("首次 HTTP %i 后自动重试一次并成功", async (status) => {
+    const { driver, getAttempts } = createFlakyDriver((attempt) =>
+      attempt === 1 ? new ReadRangeError("HTTP_ERROR", `上游返回 HTTP ${status}`) : null,
     );
+
+    const source = await ProbeRangeSource.open(driver as never, "/test/file", buffer.length);
+    expect(source.size).toBe(buffer.length);
+    expect(getAttempts()).toBe(2);
+  });
+
+  it("非瞬时 404 不应重试", async () => {
+    const { driver, getAttempts } = createFlakyDriver(() =>
+      new ReadRangeError("HTTP_ERROR", "上游返回 HTTP 404"),
+    );
+
+    await expect(
+      ProbeRangeSource.open(driver as never, "/test/file", buffer.length),
+    ).rejects.toMatchObject({ kind: "failed" });
+    expect(getAttempts()).toBe(1);
   });
 });

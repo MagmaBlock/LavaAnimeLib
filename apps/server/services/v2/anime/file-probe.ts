@@ -16,10 +16,11 @@ import {
   PROBE_ENGINE_VERSION,
   probeMediaMetadata,
 } from "../../../common/media/media-probe.js";
+import { isVideoFileName } from "../../../common/media/video-file.js";
 import { ProbeFailure, ProbeRangeSource } from "../../../common/media/range-source.js";
 import { getDrive } from "../drive/index.js";
 
-const PROBE_TIMEOUT_MS = 12000;
+const PROBE_TIMEOUT_MS = 35_000;
 const FAILED_NEGATIVE_CACHE_MS = 10 * 60 * 1000;
 
 const probeLimit = pLimit(3);
@@ -35,6 +36,10 @@ export async function getFileProbeMeta(
   path: string,
   options: FileProbeOptions = {},
 ): Promise<FileProbeMeta> {
+  if (!isVideoFileName(path)) {
+    return createNonVideoMeta(driveId, path);
+  }
+
   const force = options.force === true;
   const key = `${driveId}\u0000${path}\u0000${force ? "force" : "cached"}`;
   const existing = inflight.get(key);
@@ -60,8 +65,27 @@ export function isProbeCurrent(
     probe.status !== "failed" &&
     probe.size === index.size &&
     probe.modified === index.modified &&
-    probe.engineVersion === PROBE_ENGINE_VERSION
+    (probe.status === "ok" || probe.engineVersion === PROBE_ENGINE_VERSION)
   );
+}
+
+function createNonVideoMeta(driveId: string, path: string): FileProbeMeta {
+  return {
+    driveId,
+    path,
+    size: 0,
+    modified: null,
+    container: null,
+    durationMs: null,
+    video: null,
+    audio: [],
+    subtitles: [],
+    status: "unsupported",
+    engine: PROBE_ENGINE,
+    engineVersion: PROBE_ENGINE_VERSION,
+    error: "非视频文件，跳过编码探测",
+    probedAt: new Date().toISOString(),
+  };
 }
 
 async function probeAndCache(
@@ -188,11 +212,9 @@ function isCacheValid(
   size: number,
   modified: string,
 ): boolean {
-  return (
-    row.size === size &&
-    row.modified === modified &&
-    row.engineVersion === PROBE_ENGINE_VERSION
-  );
+  if (row.size !== size || row.modified !== modified) return false;
+  // 已成功的探测结果与文件内容一致时继续复用，避免升级探测引擎后全量重探
+  return row.status === "ok" || row.engineVersion === PROBE_ENGINE_VERSION;
 }
 
 function isFailedCacheFresh(probedAt: Date): boolean {

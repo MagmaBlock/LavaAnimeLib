@@ -11,6 +11,7 @@ import { driveEndpoints } from "../../common/database/schema/drive-endpoint.js";
 import { drives } from "../../common/database/schema/drive.js";
 import { fileIndex } from "../../common/database/schema/file-index.js";
 import { fileProbe } from "../../common/database/schema/file-probe.js";
+import { PROBE_ENGINE_VERSION } from "../../common/media/media-probe.js";
 import { getFileProbeMeta } from "../../services/v2/anime/file-probe.js";
 
 const request = supertest(app);
@@ -23,7 +24,11 @@ const fixtureByName: Record<string, string> = {
   "/ac3.mkv": "avc-ac3.mkv",
   "/full.mp4": "avc-aac-faststart.mp4",
   "/fail.mp4": "avc-aac-faststart.mp4",
+  "/old-ok.mp4": "avc-aac-faststart.mp4",
+  "/old-broken.mp4": "avc-aac-faststart.mp4",
+  "/old-partial.mkv": "hi10p-aac.mkv",
 };
+const FIXED_MODIFIED = new Date("2026-01-01T00:00:00.000Z");
 
 let token: string;
 let server: http.Server;
@@ -96,8 +101,8 @@ beforeAll(async () => {
       size,
       type: "file",
       deleted: 0,
-      modified: new Date("2026-01-01T00:00:00.000Z"),
-      firstSeenAt: new Date("2026-01-01T00:00:00.000Z"),
+      modified: FIXED_MODIFIED,
+      firstSeenAt: FIXED_MODIFIED,
     });
   }
 
@@ -223,12 +228,12 @@ describe("GET /v2/anime/file/meta", () => {
 
     expect(first.status).toBe(200);
     expect(first.body.data.status).toBe("failed");
-    expect(count("/fail.mp4")).toBe(1);
+    expect(count("/fail.mp4")).toBe(2);
 
     const second = await callMeta("/fail.mp4");
     expect(second.status).toBe(200);
     expect(second.body.data.status).toBe("failed");
-    expect(count("/fail.mp4")).toBe(1);
+    expect(count("/fail.mp4")).toBe(2);
   });
 
   it("force 刷新应绕过失败负缓存", async () => {
@@ -245,5 +250,122 @@ describe("GET /v2/anime/file/meta", () => {
     const res = await callMeta("/ac3.mkv");
     expect(res.status).toBe(200);
     expect(res.body.data.audio[0]).toMatchObject({ codec: "ac3", codecString: "ac-3" });
+  });
+
+  it("非视频文件应在入口拦截且不写入 file_probe", async () => {
+    const res = await callMeta("/subs.ass");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("unsupported");
+    expect(res.body.data.error).toContain("非视频");
+    expect(count("/subs.ass")).toBe(0);
+
+    const rows = await db
+      .select({ id: fileProbe.id })
+      .from(fileProbe)
+      .where(and(eq(fileProbe.driveId, DRIVE_ID), eq(fileProbe.path, "/subs.ass")));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("引擎升级后旧 ok 记录继续命中缓存，不重复探测", async () => {
+    const size = fs.statSync(path.join(FIXTURES, "avc-aac-faststart.mp4")).size;
+    await db.insert(fileProbe).values({
+      driveId: DRIVE_ID,
+      path: "/old-ok.mp4",
+      size,
+      modified: FIXED_MODIFIED.toISOString(),
+      container: "mp4",
+      durationMs: 24000,
+      video: {
+        codec: "avc",
+        codecString: "avc1.6e000c",
+        profile: "High 10",
+        bitDepth: 10,
+        width: 1920,
+        height: 1080,
+      },
+      audio: [],
+      subtitles: [],
+      status: "ok",
+      engine: "mediabunny",
+      engineVersion: "1.66.7",
+      error: null,
+      probedAt: new Date(),
+    });
+
+    const res = await callMeta("/old-ok.mp4");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.video.codecString).toBe("avc1.6e000c");
+    expect(res.body.data.video.bitDepth).toBe(10);
+    expect(count("/old-ok.mp4")).toBe(0);
+  });
+
+  it("引擎升级后旧 failed 记录应自动重探并恢复为 ok", async () => {
+    const size = fs.statSync(path.join(FIXTURES, "avc-aac-faststart.mp4")).size;
+    await db.insert(fileProbe).values({
+      driveId: DRIVE_ID,
+      path: "/old-broken.mp4",
+      size,
+      modified: FIXED_MODIFIED.toISOString(),
+      container: null,
+      durationMs: null,
+      video: null,
+      audio: [],
+      subtitles: [],
+      status: "failed",
+      engine: "mediabunny",
+      engineVersion: "1.66.7",
+      error: "探测所需数据超过 4MB 上限",
+      probedAt: new Date(),
+    });
+
+    const res = await callMeta("/old-broken.mp4");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("ok");
+    expect(res.body.data.video.codecString).toBe("avc1.64001e");
+    expect(count("/old-broken.mp4")).toBe(1);
+
+    const [row] = await db
+      .select({ engineVersion: fileProbe.engineVersion, status: fileProbe.status })
+      .from(fileProbe)
+      .where(and(eq(fileProbe.driveId, DRIVE_ID), eq(fileProbe.path, "/old-broken.mp4")));
+    expect(row).toMatchObject({ engineVersion: PROBE_ENGINE_VERSION, status: "ok" });
+  });
+
+  it("引擎升级后旧 partial 记录应自动重探并恢复为 ok", async () => {
+    const size = fs.statSync(path.join(FIXTURES, "hi10p-aac.mkv")).size;
+    await db.insert(fileProbe).values({
+      driveId: DRIVE_ID,
+      path: "/old-partial.mkv",
+      size,
+      modified: FIXED_MODIFIED.toISOString(),
+      container: "mkv",
+      durationMs: null,
+      video: {
+        codec: "avc",
+        codecString: "",
+        profile: null,
+        bitDepth: null,
+        width: null,
+        height: null,
+      },
+      audio: [],
+      subtitles: [],
+      status: "partial",
+      engine: "mediabunny",
+      engineVersion: "1.66.7",
+      error: null,
+      probedAt: new Date(),
+    });
+
+    const res = await callMeta("/old-partial.mkv");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("ok");
+    expect(res.body.data.video.codecString).toBeTruthy();
+    expect(res.body.data.video.bitDepth).toBe(10);
+    expect(count("/old-partial.mkv")).toBe(1);
   });
 });
