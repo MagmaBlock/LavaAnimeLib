@@ -12,6 +12,18 @@ const emit = defineEmits<{
 
 const breakpoints = useBreakpoints(breakpointsTailwind);
 const isDesktop = breakpoints.greaterOrEqual("lg");
+const message = useMessage();
+
+async function handleUploadLocalSubtitle(file: File) {
+  try {
+    await props.anime.uploadLocalSubtitle(file);
+    message.success(`字幕 "${file.name}" 已载入`);
+  } catch (error) {
+    message.error(
+      error instanceof Error ? error.message : `字幕上传失败: ${String(error)}`,
+    );
+  }
+}
 </script>
 
 <template>
@@ -21,16 +33,22 @@ const isDesktop = breakpoints.greaterOrEqual("lg");
       <AnimePlayer
         v-if="props.anime.showArtPlayer"
         :active-file="props.anime.activeFile"
-        :active-subtitle="props.anime.activeSubtitle"
-        :subtitle-enabled="props.anime.subtitleData.enabled"
-        :local-subtitle="props.anime.subtitleData.localSubtitle"
+        :subtitle="props.anime.subtitleController"
         :file-list="props.anime.fileData.fileList"
         :capability="props.anime.mediaCapability"
         :find-next-episode="(ep: any) => props.anime.findNextEpisode(ep)"
         :change-episode="(ep: string) => props.anime.changeEpisode(ep)"
         :report-view="(...args: any[]) => props.anime.reportView(...args as [boolean, string])"
-        :resolve-file-url="(idx: number) => props.anime.resolveFileUrl(idx)"
+        :resolve-file-url="(idx: number, force?: boolean) => props.anime.resolveFileUrl(idx, force)"
         @player-created="(inst: any) => props.anime.artInstance = inst"
+        @select-subtitle="(id: string) => props.anime.selectSubtitle(id)"
+        @update:subtitle-enabled="(value: boolean) => props.anime.setSubtitleEnabled(value)"
+        @update:subtitle-offset="(value: number) => props.anime.setSubtitleOffset(value)"
+        @upload-local-subtitle="handleUploadLocalSubtitle"
+        @clear-local-subtitle="props.anime.clearLocalSubtitle"
+        @retry-subtitle="props.anime.retrySubtitle"
+        @reset-subtitle-preference="props.anime.resetSubtitlePreference"
+        @subtitle-status="({ status, error }: { status: 'idle' | 'loading' | 'ready' | 'error'; error: string | null }) => props.anime.setSubtitleStatus(status, error)"
       />
       <AnimePlayerEmpty v-if="!props.anime.showArtPlayer" />
     </div>
@@ -46,13 +64,14 @@ const isDesktop = breakpoints.greaterOrEqual("lg");
       <AnimeCardBasic>
         <div class="flex flex-col gap-2">
           <AnimeSubtitleControl
-            v-model:subtitle-enabled="props.anime.subtitleData.enabled"
-            :local-subtitle="props.anime.subtitleData.localSubtitle"
-            :subtitle-list="props.anime.subtitleList"
-            :active-subtitle-name="props.anime.activeSubtitle?.name"
-            @select-subtitle="(name: string) => { props.anime.subtitleData.subtitleFileName = name; props.anime.subtitleData.enabled = true }"
-            @upload-local-subtitle="(file: File) => props.anime.uploadLocalSubtitle(file)"
-            @clear-local-subtitle="props.anime.clearLocalSubtitle"
+            :subtitle="props.anime.subtitleController"
+            @select-track="(id: string) => props.anime.selectSubtitle(id)"
+            @update:enabled="(value: boolean) => props.anime.setSubtitleEnabled(value)"
+            @upload-local="handleUploadLocalSubtitle"
+            @clear-local="props.anime.clearLocalSubtitle"
+            @retry="props.anime.retrySubtitle"
+            @update:offset="(value: number) => props.anime.setSubtitleOffset(value)"
+            @reset-preference="props.anime.resetSubtitlePreference"
           />
           <AnimePlayerActionBar
             v-model:is-file-browser-open="props.anime.isFileBrowserOpen"
@@ -146,13 +165,14 @@ const isDesktop = breakpoints.greaterOrEqual("lg");
     <AnimeCardBasic>
       <div class="flex flex-col gap-2">
         <AnimeSubtitleControl
-          v-model:subtitle-enabled="props.anime.subtitleData.enabled"
-          :local-subtitle="props.anime.subtitleData.localSubtitle"
-          :subtitle-list="props.anime.subtitleList"
-          :active-subtitle-name="props.anime.activeSubtitle?.name"
-          @select-subtitle="(name: string) => { props.anime.subtitleData.subtitleFileName = name; props.anime.subtitleData.enabled = true }"
-          @upload-local-subtitle="(file: File) => props.anime.uploadLocalSubtitle(file)"
-          @clear-local-subtitle="props.anime.clearLocalSubtitle"
+          :subtitle="props.anime.subtitleController"
+          @select-track="(id: string) => props.anime.selectSubtitle(id)"
+          @update:enabled="(value: boolean) => props.anime.setSubtitleEnabled(value)"
+          @upload-local="handleUploadLocalSubtitle"
+          @clear-local="props.anime.clearLocalSubtitle"
+          @retry="props.anime.retrySubtitle"
+          @update:offset="(value: number) => props.anime.setSubtitleOffset(value)"
+          @reset-preference="props.anime.resetSubtitlePreference"
         />
         <AnimePlayerActionBar
           v-model:is-file-browser-open="props.anime.isFileBrowserOpen"

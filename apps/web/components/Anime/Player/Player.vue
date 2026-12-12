@@ -7,120 +7,386 @@
       class="absolute top-0 w-full h-full select-none"
     ></div>
   </div>
+
+  <Teleport v-if="subtitlePanelTarget" :to="subtitlePanelTarget">
+    <div
+      v-show="subtitlePanelOpen"
+      class="lava-subtitle-panel"
+      @click.stop
+    >
+      <AnimeSubtitlePanel
+        :subtitle="props.subtitle"
+        compact
+        show-close
+        @select-track="(id: string) => emit('select-subtitle', id)"
+        @update:enabled="(value: boolean) => emit('update:subtitle-enabled', value)"
+        @upload-local="(file: File) => emit('upload-local-subtitle', file)"
+        @clear-local="emit('clear-local-subtitle')"
+        @retry="emit('retry-subtitle')"
+        @update:offset="(value: number) => emit('update:subtitle-offset', value)"
+        @reset-preference="emit('reset-subtitle-preference')"
+        @close="subtitlePanelOpen = false"
+      />
+    </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import Artplayer from "artplayer";
 import SubtitlesOctopus from "libass-wasm/dist/js/subtitles-octopus.js";
+import type { SubtitlesOctopusInstance } from "libass-wasm/dist/js/subtitles-octopus.js";
 import { useLocalStorage, useThrottleFn, watchDebounced } from "@vueuse/core";
 import type { FileData, ParseResult } from "~/composables/anime";
 import type { MediaCapabilityResult } from "~/composables/media-capability";
 import { buildPlayerFatalReason } from "~/composables/probe-playback";
+import type {
+  SubtitleControllerState,
+  SubtitleTrack,
+} from "~/composables/subtitle-types";
+import { convertSubtitleToAss } from "~/composables/subtitle-format";
+import { decodeSubtitleBuffer } from "~/composables/subtitle-encoding";
 
 const props = defineProps<{
-  activeFile?: (FileData[number] & { parseResult: ParseResult }) | null
-  activeSubtitle?: any | null
-  subtitleEnabled?: boolean
-  localSubtitle?: { name: string; content: string; type: string } | null
-  fileList?: FileData
-  capability?: MediaCapabilityResult | null
+  activeFile?: (FileData[number] & { parseResult: ParseResult }) | null;
+  subtitle: SubtitleControllerState;
+  fileList?: FileData;
+  capability?: MediaCapabilityResult | null;
 
-  findNextEpisode: (ep?: string) => string | undefined
-  changeEpisode: (ep: string) => Promise<string | undefined>
-  reportView: (isWebPlayer: boolean, watchMethod: string) => Promise<void>
-  resolveFileUrl: (index: number) => Promise<string>
-}>()
+  findNextEpisode: (ep?: string) => string | undefined;
+  changeEpisode: (ep: string) => Promise<string | undefined>;
+  reportView: (isWebPlayer: boolean, watchMethod: string) => Promise<void>;
+  resolveFileUrl: (index: number, force?: boolean) => Promise<string>;
+}>();
 
 const emit = defineEmits<{
-  'player-created': [instance: any]
-}>()
+  "player-created": [instance: any];
+  "select-subtitle": [id: string];
+  "update:subtitle-enabled": [value: boolean];
+  "update:subtitle-offset": [value: number];
+  "upload-local-subtitle": [file: File];
+  "clear-local-subtitle": [];
+  "retry-subtitle": [];
+  "reset-subtitle-preference": [];
+  "subtitle-status": [payload: { status: "idle" | "loading" | "ready" | "error"; error: string | null }];
+}>();
 
 const message = useMessage();
 const notification = useNotification();
 const route = useRoute();
 
 const rememberRate = useLocalStorage("rememberRate", false);
+const webFullscreenHintShown = useLocalStorage(
+  "subtitleWebFullscreenHint",
+  false,
+);
 
-let subtitleInstance: any = null;
+const MAX_SUBTITLE_BYTES = 10 * 1024 * 1024;
 
-const createSubtitles = async (subtitleFile: any) => {
-  let content: string;
+const subtitlePanelOpen = ref(false);
+const subtitlePanelTarget = shallowRef<HTMLElement | null>(null);
 
-  if (props.localSubtitle && subtitleFile.name === props.localSubtitle.name) {
-    content = props.localSubtitle.content;
-  } else {
-    let url = subtitleFile.url;
-    if (!url) {
-      const index = props.fileList?.indexOf(subtitleFile) ?? -1;
-      if (index === -1) throw new Error("字幕文件未找到");
-      url = await props.resolveFileUrl(index);
-    }
-    content = await fetch(url).then((res) => res.text());
+let artInstance: Artplayer | null = null;
+let subtitleInstance: SubtitlesOctopusInstance | null = null;
+let loadToken = 0;
+let lastLoadedTrackId: string | null = null;
+let subtitleWorkerBroken = false;
+let playerReady = false;
+let resizeBound = false;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let windowResizeHandler: (() => void) | null = null;
+let orientationHandler: (() => void) | null = null;
+let pipHandler: (() => void) | null = null;
+let nativeFullscreenHandler: (() => void) | null = null;
+let airplayHandler: (() => void) | null = null;
+
+const canElementFullscreen =
+  typeof document !== "undefined" &&
+  !!(
+    document.fullscreenEnabled ||
+    (document as any).webkitFullscreenEnabled ||
+    (document as any).mozFullScreenEnabled ||
+    (document as any).msFullscreenEnabled
+  );
+
+const activeTrack = computed<SubtitleTrack | null>(
+  () =>
+    props.subtitle.tracks.find(
+      (track) => track.id === props.subtitle.activeTrackId,
+    ) ?? null,
+);
+
+function emitStatus(
+  status: "idle" | "loading" | "ready" | "error",
+  error: string | null = null,
+) {
+  emit("subtitle-status", { status, error });
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+async function fetchSubtitleContent(track: SubtitleTrack): Promise<string> {
+  if (track.source === "local") {
+    if (!track.content) throw new Error("本地字幕内容为空");
+    return convertSubtitleToAss(track.content, track.format);
   }
 
-  const assContent = subtitleFile.name.match(/.srt$/i)
-    ? srtToAss(content)
-    : content;
+  if (track.fileIndex == null) throw new Error("字幕文件索引缺失");
 
-  subtitleInstance = new SubtitlesOctopus({
+  let url = await props.resolveFileUrl(track.fileIndex, false);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(url, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw new Error(`字幕请求失败（HTTP ${response.status}）`);
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      if (contentType.includes("text/html")) {
+        throw new Error("字幕地址返回了网页，可能已过期");
+      }
+      const contentLength = Number(response.headers.get("content-length") ?? 0);
+      if (contentLength > MAX_SUBTITLE_BYTES) {
+        throw new Error("字幕文件过大（超过 10MB）");
+      }
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength > MAX_SUBTITLE_BYTES) {
+        throw new Error("字幕文件过大（超过 10MB）");
+      }
+      const decoded = decodeSubtitleBuffer(buffer);
+      return convertSubtitleToAss(decoded.text, track.format);
+    } catch (error) {
+      if (attempt === 0) {
+        // 签名 URL 可能已过期；强制刷新一次再试。
+        url = await props.resolveFileUrl(track.fileIndex, true);
+        continue;
+      }
+      if ((error as Error)?.name === "AbortError") {
+        throw new Error("字幕请求超时，请重试");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  throw new Error("字幕加载失败");
+}
+
+function ensureSubtitleInstance(initialContent: string): SubtitlesOctopusInstance {
+  if (subtitleInstance) return subtitleInstance;
+  if (!artInstance) throw new Error("播放器尚未就绪");
+
+  const instance = new SubtitlesOctopus({
     video: artInstance.video,
-    subContent: assContent,
+    subContent: initialContent,
     workerUrl: "/libass-wasm/subtitles-octopus-worker.js",
     fallbackFont: "/libass-wasm/default.woff2",
-    canvasStyle: {
-      willReadFrequently: true,
-    },
-    width: 1280,
-    height: 720,
-    debug: true,
-    targetFps: 24,
+    debug: import.meta.dev,
+    targetFps: 30,
     renderMode: "wasm-blend",
-    onError: function (error: any) {
-      console.error("Subtitle Error:", error);
+    // 4K + DPR2 时避免生成 7680×4320 的巨型画布；2160 足够保留 4K 字幕清晰度。
+    maxRenderHeight: 2160,
+    onError: (error) => {
+      subtitleWorkerBroken = true;
+      emitStatus("error", errorMessage(error));
+      lastLoadedTrackId = null;
     },
   });
-};
 
-const disposeSubtitles = () => {
+  // 网页全屏会把 .art-video-player 移到 body，不能再依赖 #artContainer 的 CSS 作用域。
+  instance.canvas.style.zIndex = "20";
+  instance.canvas.style.pointerEvents = "none";
+
+  subtitleInstance = instance;
+  bindSubtitleResize();
+  return instance;
+}
+
+function disposeSubtitleInstance() {
+  subtitleWorkerBroken = false;
   if (subtitleInstance) {
-    subtitleInstance.dispose();
+    try {
+      subtitleInstance.dispose();
+    } catch {
+      // 播放器销毁过程中 worker 可能已经终止
+    }
     subtitleInstance = null;
-    const canvas = document.querySelector<HTMLCanvasElement>("#artContainer canvas");
-    if (canvas) {
-      canvas.style.display = "none";
-    }
   }
-};
+  lastLoadedTrackId = null;
+}
 
-watch(
-  () => props.activeSubtitle,
-  (subtitleFile) => {
-    if (subtitleFile) {
-      disposeSubtitles();
-      createSubtitles(subtitleFile);
+function refreshSubtitleGeometry() {
+  if (!subtitleInstance || !artInstance?.video) return;
+  subtitleInstance.pixelRatio = window.devicePixelRatio || 1;
+  subtitleInstance.resize();
+  subtitleInstance.setCurrentTime(
+    artInstance.video.currentTime + props.subtitle.offset,
+  );
+}
+
+function scheduleSubtitleRefresh(delay = 100) {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    resizeTimer = null;
+    refreshSubtitleGeometry();
+  }, delay);
+}
+
+function bindSubtitleResize() {
+  if (resizeBound || !artInstance) return;
+  resizeBound = true;
+
+  artInstance.on("fullscreen", () => scheduleSubtitleRefresh(100));
+  artInstance.on("fullscreenWeb", () => scheduleSubtitleRefresh(100));
+  artInstance.on("resize", () => scheduleSubtitleRefresh(100));
+  artInstance.on("aspectRatio", () => scheduleSubtitleRefresh(100));
+  artInstance.on("video:loadedmetadata", () => scheduleSubtitleRefresh(50));
+
+  windowResizeHandler = () => scheduleSubtitleRefresh(100);
+  orientationHandler = () => scheduleSubtitleRefresh(300);
+  window.addEventListener("resize", windowResizeHandler);
+  window.addEventListener("orientationchange", orientationHandler);
+}
+
+async function applySubtitle() {
+  if (!playerReady || !artInstance) return;
+
+  const token = ++loadToken;
+  const track = activeTrack.value;
+
+  if (!props.subtitle.enabled || !track) {
+    if (subtitleInstance) {
+      try {
+        subtitleInstance.freeTrack();
+      } catch {
+        // ignore
+      }
+    }
+    lastLoadedTrackId = null;
+    emitStatus("idle", null);
+    return;
+  }
+
+  if (track.id === lastLoadedTrackId && subtitleInstance) {
+    subtitleInstance.timeOffset = props.subtitle.offset;
+    subtitleInstance.setCurrentTime(
+      artInstance.video.currentTime + props.subtitle.offset,
+    );
+    emitStatus("ready", null);
+    return;
+  }
+
+  if (subtitleWorkerBroken) {
+    disposeSubtitleInstance();
+  }
+
+  emitStatus("loading", null);
+
+  try {
+    const assContent = await fetchSubtitleContent(track);
+    if (token !== loadToken || !playerReady || !artInstance) return;
+
+    if (!subtitleInstance) {
+      ensureSubtitleInstance(assContent);
     } else {
-      disposeSubtitles();
+      subtitleInstance.setTrack(assContent);
+    }
+
+    if (!subtitleInstance) throw new Error("字幕渲染器初始化失败");
+    if (subtitleWorkerBroken) throw new Error("字幕渲染器启动失败");
+    subtitleInstance.timeOffset = props.subtitle.offset;
+    subtitleInstance.setCurrentTime(
+      artInstance.video.currentTime + props.subtitle.offset,
+    );
+    lastLoadedTrackId = track.id;
+    emitStatus("ready", null);
+    scheduleSubtitleRefresh(50);
+  } catch (error) {
+    if (token !== loadToken) return;
+    lastLoadedTrackId = null;
+    if (subtitleInstance) {
+      try {
+        subtitleInstance.freeTrack();
+      } catch {
+        // ignore
+      }
+    }
+    emitStatus("error", errorMessage(error));
+  }
+}
+
+function clearSubtitleOnNonVideo() {
+  if (subtitleInstance) {
+    try {
+      subtitleInstance.freeTrack();
+    } catch {
+      // ignore
     }
   }
-);
+  lastLoadedTrackId = null;
+  emitStatus("idle", null);
+}
 
-watch(
-  () => props.subtitleEnabled,
-  (enabled) => {
-    if (!enabled) {
-      disposeSubtitles();
-    } else if (props.activeSubtitle) {
-      disposeSubtitles();
-      createSubtitles(props.activeSubtitle);
+function setupSubtitlePanel() {
+  if (!artInstance) return;
+  const layer = artInstance.layers.add({
+    name: "lava-subtitle-panel",
+    html: "",
+    style: {
+      position: "absolute",
+      inset: "0",
+      pointerEvents: "none",
+    },
+  } as any);
+  subtitlePanelTarget.value = layer as HTMLElement;
+}
+
+function setupPlatformNotices() {
+  if (!artInstance?.video) return;
+  const video = artInstance.video;
+
+  pipHandler = () => {
+    if (activeTrack.value) {
+      message.info("画中画不支持外挂字幕，退出画中画后字幕会恢复", {
+        duration: 4000,
+      });
     }
-  }
-);
+  };
+  nativeFullscreenHandler = () => {
+    if (activeTrack.value && !canElementFullscreen) {
+      message.info("原生全屏无法显示外挂字幕，建议使用网页全屏", {
+        duration: 4000,
+      });
+    }
+  };
+  airplayHandler = () => {
+    if ((video as any).webkitCurrentPlaybackTargetIsWireless && activeTrack.value) {
+      message.info("AirPlay 播放时外挂字幕不会显示", { duration: 4000 });
+    }
+  };
 
-let artInstance: any;
+  video.addEventListener("enterpictureinpicture", pipHandler);
+  (video as any).addEventListener("webkitbeginfullscreen", nativeFullscreenHandler);
+  (video as any).addEventListener(
+    "webkitcurrentplaybacktargetiswirelesschanged",
+    airplayHandler,
+  );
+}
 
 onMounted(() => {
   // 关闭 Artplayer 内置的盲目重连，改由 video:error 按错误码处理
   Artplayer.RECONNECT_TIME_MAX = 0;
+  // iPhone / 不支持元素全屏的浏览器：禁用双击原生全屏，避免字幕消失。
+  Artplayer.DBCLICK_FULLSCREEN = canElementFullscreen;
 
   const options = {
     autoMini: true,
@@ -130,7 +396,7 @@ onMounted(() => {
     volume: 1,
     pip: true,
     mutex: true,
-    fullscreen: true,
+    fullscreen: canElementFullscreen,
     fullscreenWeb: true,
     lock: true,
     autoOrientation: true,
@@ -170,13 +436,25 @@ onMounted(() => {
           }
         }, 1000),
       },
+      {
+        name: "subtitle",
+        index: 30,
+        position: "right",
+        html: '<i class="art-icon" style="display: flex;width: 26px;height: 26px;margin-top: 1px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 14H4V6h16v12zM6 10h2v2H6v-2zm0 4h8v2H6v-2zm10-4h2v2h-2v-2z" fill="currentColor"/></svg></i>',
+        tooltip: "字幕",
+        click: function () {
+          subtitlePanelOpen.value = !subtitlePanelOpen.value;
+        },
+      },
     ],
   };
 
-  artInstance = reactive(new Artplayer(options as any));
-  emit('player-created', artInstance);
+  artInstance = markRaw(new Artplayer(options as any));
+  emit("player-created", artInstance);
 
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  setupSubtitlePanel();
+  setupPlatformNotices();
+
   let networkRetries = 0;
   let fatalErrorUrl: string | null = null;
   let fatalNotice: { reason: string; precise: boolean } | null = null;
@@ -191,7 +469,7 @@ onMounted(() => {
   watchDebounced(
     () => props.activeFile,
     async (newFile) => {
-      if (!newFile?.url) return;
+      if (!newFile?.url || !artInstance) return;
 
       networkRetries = 0;
       fatalErrorUrl = null;
@@ -199,7 +477,8 @@ onMounted(() => {
       clearRetryTimer();
 
       try {
-        await artInstance.switchUrl(newFile?.url);
+        await artInstance.switchUrl(newFile.url);
+        scheduleSubtitleRefresh(100);
       } catch (error) {
         console.error("切换视频失败:", error);
       }
@@ -208,11 +487,12 @@ onMounted(() => {
         message.info(`正在播放音乐 ${newFile?.name}`);
       }
     },
-    { immediate: true, debounce: 500 }
+    { immediate: true, debounce: 500 },
   );
 
   const handleVideoError = () => {
-    const errorCode = artInstance?.video?.error?.code;
+    if (!artInstance) return;
+    const errorCode = artInstance.video?.error?.code;
     artInstance.mask.show = false;
     artInstance.notice.show = "";
 
@@ -232,7 +512,7 @@ onMounted(() => {
       message.info(`网络中断，正在重试（${networkRetries}/3）`);
       clearRetryTimer();
       retryTimer = setTimeout(() => {
-        if (props.activeFile?.url !== currentUrl) return;
+        if (!artInstance || props.activeFile?.url !== currentUrl) return;
         try {
           artInstance.video.load();
           artInstance.play().catch(() => {});
@@ -285,7 +565,6 @@ onMounted(() => {
       return;
     }
     if (route.query?.noReport) {
-      console.log("由于路由含 noReport 参数，不会进行播放历史上报");
       return;
     }
 
@@ -298,6 +577,7 @@ onMounted(() => {
 
   artInstance.on("ready", () => {
     setTimeout(async () => {
+      if (!artInstance) return;
       const count = usePageLifeCycle().getClickCount();
       if (count > 0) {
         artInstance.play();
@@ -310,12 +590,24 @@ onMounted(() => {
           title: "静音播放",
           description: "因浏览器限制，本次自动播放为静音，关闭此消息恢复。",
           onClose: () => {
-            artInstance.muted = false;
+            if (artInstance) artInstance.muted = false;
           },
           duration: 10000,
         });
       }
     }, 200);
+  });
+
+  artInstance.on("fullscreenWeb", (value: boolean) => {
+    if (value && !canElementFullscreen && !webFullscreenHintShown.value) {
+      webFullscreenHintShown.value = true;
+      // 等全屏布局稳定后再显示，避免被播放器自身的 notice 覆盖。
+      setTimeout(() => {
+        if (artInstance) {
+          artInstance.notice.show = "已使用网页全屏以显示 ASS 字幕";
+        }
+      }, 200);
+    }
   });
 
   artInstance.on("video:ratechange", (e: any) => {
@@ -328,32 +620,33 @@ onMounted(() => {
   artInstance.on("video:canplaythrough", () => {
     const rate = localStorage.getItem("playbackRate");
     if (typeof rate == "string" && rememberRate.value) {
-      artInstance.video.playbackRate = JSON.parse(rate);
+      artInstance!.video.playbackRate = JSON.parse(rate);
     }
   });
 
   watch(
     () => props.activeFile,
     () => {
-      artInstance.controls.update({
+      artInstance?.controls.update({
         ...options.controls[0],
         disable: !props.findNextEpisode(),
       });
     },
-    { immediate: true }
+    { immediate: true },
   );
 
   artInstance.on(
     "video:timeupdate",
     useThrottleFn(() => {
+      if (!artInstance) return;
       if (artInstance.duration < 20 || !props.findNextEpisode()) return;
       const endingTime = artInstance.duration - artInstance.currentTime;
       if (endingTime <= 10) {
         artInstance.notice.show = `将在 ${Math.round(
-          endingTime
+          endingTime,
         )} 秒后播放下一话`;
       }
-    }, 1000)
+    }, 1000),
   );
 
   artInstance.on("video:ended", () => {
@@ -361,10 +654,80 @@ onMounted(() => {
     if (nextEp) props.changeEpisode(nextEp);
   });
 
-  onBeforeUnmount(() => {
-    if (retryTimer) clearTimeout(retryTimer);
-    artInstance.destroy();
-  });
+  playerReady = true;
+  bindSubtitleResize();
+  void applySubtitle();
+
+  watch(
+    [
+      () => props.subtitle.activeTrackId,
+      () => props.subtitle.enabled,
+      () => props.subtitle.offset,
+    ],
+    () => {
+      void applySubtitle();
+    },
+    { flush: "post" },
+  );
+
+  watch(
+    () => props.subtitle.retryToken,
+    () => {
+      lastLoadedTrackId = null;
+      void applySubtitle();
+    },
+  );
+
+  watch(
+    () => props.activeFile?.parseResult?.extensionName?.type,
+    (type) => {
+      if (type !== "video") {
+        clearSubtitleOnNonVideo();
+        subtitlePanelOpen.value = false;
+      }
+    },
+  );
+});
+
+onBeforeUnmount(() => {
+  loadToken += 1;
+  playerReady = false;
+  if (retryTimer) clearTimeout(retryTimer);
+  if (resizeTimer) clearTimeout(resizeTimer);
+  disposeSubtitleInstance();
+
+  if (windowResizeHandler) {
+    window.removeEventListener("resize", windowResizeHandler);
+    windowResizeHandler = null;
+  }
+  if (orientationHandler) {
+    window.removeEventListener("orientationchange", orientationHandler);
+    orientationHandler = null;
+  }
+  if (artInstance?.video) {
+    if (pipHandler) {
+      artInstance.video.removeEventListener("enterpictureinpicture", pipHandler);
+      pipHandler = null;
+    }
+    if (nativeFullscreenHandler) {
+      (artInstance.video as any).removeEventListener(
+        "webkitbeginfullscreen",
+        nativeFullscreenHandler,
+      );
+      nativeFullscreenHandler = null;
+    }
+    if (airplayHandler) {
+      (artInstance.video as any).removeEventListener(
+        "webkitcurrentplaybacktargetiswirelesschanged",
+        airplayHandler,
+      );
+      airplayHandler = null;
+    }
+  }
+
+  subtitlePanelTarget.value = null;
+  artInstance?.destroy();
+  artInstance = null;
 });
 </script>
 
@@ -380,9 +743,33 @@ onMounted(() => {
   padding-left: 10px !important;
 }
 
-/* 字幕画布样式 */
-#artContainer canvas {
+/*
+ * 字幕画布样式。
+ * 不能写成 #artContainer canvas：Artplayer 的网页全屏会把 .art-video-player
+ * 移到 document.body，届时 #artContainer 不再是祖先，z-index 会失效。
+ */
+.libassjs-canvas {
   z-index: 20;
   pointer-events: none;
+}
+
+.lava-subtitle-panel {
+  position: absolute;
+  right: 12px;
+  bottom: 64px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  pointer-events: auto;
+  z-index: 70;
+}
+
+@media (max-width: 640px) {
+  .lava-subtitle-panel {
+    right: 8px;
+    left: 8px;
+    bottom: 56px;
+    width: auto;
+  }
 }
 </style>

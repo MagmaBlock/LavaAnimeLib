@@ -143,9 +143,6 @@ importers:
       naive-ui:
         specifier: ^2.44.1
         version: 2.44.1(vue@3.5.34(typescript@6.0.3))
-      srt-parser-2:
-        specifier: ^1.2.3
-        version: 1.2.3
       ua-parser-js:
         specifier: ^1.0.37
         version: 1.0.41
@@ -5989,10 +5986,6 @@ packages:
   sql-escaper@1.3.3:
     resolution: {integrity: sha512-BsTCV265VpTp8tm1wyIm1xqQCS+Q9NHx2Sr+WcnUrgLrQ6yiDIvHYJV5gHxsj1lMBy2zm5twLaZao8Jd+S8JJw==}
     engines: {bun: '>=1.0.0', deno: '>=2.0.0', node: '>=12.0.0'}
-
-  srt-parser-2@1.2.3:
-    resolution: {integrity: sha512-dANP1AyJTI503H0/kXwRza+7QxDB3BqeFvEKTF4MI9lQcBe8JbRUQTKVIGzGABJCwBovEYavZ2Qsdm/s8XKz8A==}
-    hasBin: true
 
   srvx@0.11.15:
     resolution: {integrity: sha512-iXsux0UcOjdvs0LCMa2Ws3WwcDUozA3JN3BquNXkaFPP7TpRqgunKdEgoZ/uwb1J6xaYHfxtz9Twlh6yzwM6Tg==}
@@ -13234,8 +13227,6 @@ snapshots:
   split2@4.2.0: {}
 
   sql-escaper@1.3.3: {}
-
-  srt-parser-2@1.2.3: {}
 
   srvx@0.11.15: {}
 
