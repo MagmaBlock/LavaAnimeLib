@@ -2,7 +2,7 @@ import type { User, UserRow } from "../../../types/models.js";
 import cache from "../../../common/cache.js";
 import { db } from "../../../common/database/connection.js";
 import { user } from "../../../common/database/schema/user.js";
-import { eq, or, sql } from "drizzle-orm";
+import { eq, inArray, or, sql } from "drizzle-orm";
 
 export async function findUser(account: string): Promise<User | false> {
   const rows = await db
@@ -33,6 +33,51 @@ export async function findUserByID(userID: number): Promise<User | false> {
   } else {
     return false;
   }
+}
+
+export interface UserBrief {
+  id: number;
+  name: string;
+  avatarUrl: string | null;
+  isAdmin: boolean;
+}
+
+interface UserBriefData {
+  avatar?: { url?: string } | string | null;
+  permission?: { admin?: boolean };
+}
+
+/**
+ * 批量取用户展示信息（在线列表用）。一次 IN 查询，显式选列，不读取 password。
+ */
+export async function findUsersByIDs(ids: number[]): Promise<Map<number, UserBrief>> {
+  const result = new Map<number, UserBrief>();
+  const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))];
+  if (unique.length === 0) return result;
+
+  const rows = await db
+    .select({ id: user.id, name: user.name, data: user.data })
+    .from(user)
+    .where(inArray(user.id, unique));
+
+  for (const row of rows) {
+    let data: UserBriefData | null = null;
+    try {
+      data = JSON.parse(row.data ?? "null") as UserBriefData | null;
+    } catch {
+      data = null;
+    }
+    const avatar = data?.avatar;
+    result.set(row.id, {
+      id: row.id,
+      name: row.name,
+      avatarUrl:
+        typeof avatar === "object" && avatar ? avatar.url ?? null : typeof avatar === "string" ? avatar : null,
+      isAdmin: Boolean(data?.permission?.admin),
+    });
+  }
+
+  return result;
 }
 
 export async function checkEmailExists(email: string): Promise<boolean> {

@@ -5,6 +5,39 @@
       <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">管理员仪表盘</h1>
     </div>
 
+    <NCard :bordered="false" class="!rounded-xl mb-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <div
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-900/30"
+        >
+          <Icon
+            icon="fluent:eye-24-regular"
+            class="text-blue-600 dark:text-blue-400"
+            width="22"
+            height="22"
+          />
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2">
+            <span class="text-2xl font-bold text-gray-800 dark:text-gray-200">
+              {{ onlineSummary?.total ?? '—' }}
+            </span>
+            <span class="text-sm text-gray-500 dark:text-gray-400">人在线</span>
+          </div>
+          <div class="text-xs text-gray-400">
+            登录 {{ onlineSummary?.users ?? 0 }} · 游客 {{ onlineSummary?.guests ?? 0 }} · 播放中
+            {{ onlineSummary?.playing ?? 0 }}
+          </div>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center gap-3">
+          <span class="text-xs text-gray-400">24h 峰值 {{ onlinePeakText }}</span>
+          <NButton secondary @click="router.push({ name: 'admin-online' })">
+            查看实时在线
+          </NButton>
+        </div>
+      </div>
+    </NCard>
+
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
       <NCard :bordered="false" class="!rounded-xl">
         <NSpace align="center" :wrap="false">
@@ -171,6 +204,7 @@
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
 import dayjs from "dayjs";
+import { NButton } from "naive-ui";
 
 definePageMeta({
   layout: "admin",
@@ -185,6 +219,13 @@ const userInfo = computed(() => (userStore.userInfo as Record<string, any>) || {
 
 const stats = ref({ userCount: 0, animeCount: 0, validInviteCodeCount: 0, weekViewCount: 0 });
 const statsLoading = ref(true);
+
+const onlinePresence = useAdminPresence({ users: false, history: false, intervalMs: 15_000 });
+const onlineSummary = onlinePresence.summary;
+const onlinePeakText = computed(() => {
+  const peak = onlineSummary.value?.peak24h;
+  return peak ? `${peak.total} 人` : "暂无";
+});
 
 onMounted(async () => {
   await Promise.allSettled([loadUserInfo(), loadStats()]);

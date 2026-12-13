@@ -36,6 +36,14 @@ export type {
   VideoTrackInfo,
   AudioTrackInfo,
   SubtitleTrackInfo,
+  PresenceStatus,
+  PresencePlaybackInfo,
+  PresenceUserItem,
+  PresencePoint,
+  PresencePeak,
+  PresenceSummary,
+  PresenceUserListData,
+  PresenceHistoryData,
 } from "./models.js";
 export type {
   BangumiImages,

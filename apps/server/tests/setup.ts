@@ -15,6 +15,7 @@ Object.assign(process.env, {
 });
 
 import cache from "../common/cache.js";
+import { resetPresenceForTest } from "../services/v2/presence/store.js";
 
 let seeded = false;
 
@@ -54,4 +55,5 @@ beforeEach(() => {
   cache.token = {};
   cache.user = {};
   cache.hot = [];
+  resetPresenceForTest();
 });

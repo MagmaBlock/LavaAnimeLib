@@ -338,3 +338,75 @@ export interface AnimeFileItem extends AggregatedFileItem {
   videoQuality?: FileParseResult["videoQuality"];
   videoSubtitle?: FileParseResult["videoSubtitle"];
 }
+
+// ========== 实时在线（presence） ==========
+
+export type PresenceStatus = "playing" | "paused" | "browsing";
+
+export interface PresencePlaybackInfo {
+  animeId: number;
+  title: string;
+  poster: string | null;
+  episode: string | null;
+  /** 秒 */
+  currentTime: number | null;
+  /** 秒 */
+  duration: number | null;
+  playing: boolean;
+}
+
+export interface PresenceUserItem {
+  userId: number;
+  name: string;
+  avatarUrl: string | null;
+  isAdmin: boolean;
+  status: PresenceStatus;
+  sessionCount: number;
+  deviceCount: number;
+  lastSeenAt: string;
+  /** 服务端映射的固定中文页面名，例如「番剧索引」 */
+  pageLabel: string;
+  playback: PresencePlaybackInfo | null;
+}
+
+export interface PresencePoint {
+  recordedAt: string;
+  total: number;
+  users: number;
+  guests: number;
+  playing: number;
+  animes: number;
+}
+
+export interface PresencePeak {
+  total: number;
+  users: number;
+  guests: number;
+  playing: number;
+  recordedAt: string;
+}
+
+export interface PresenceSummary {
+  total: number;
+  users: number;
+  guests: number;
+  playing: number;
+  animeCount: number;
+  sessions: number;
+  generatedAt: string;
+  ttlSeconds: number;
+  peak24h: PresencePeak | null;
+  allTimePeak: PresencePeak | null;
+}
+
+export interface PresenceUserListData {
+  generatedAt: string;
+  total: number;
+  items: PresenceUserItem[];
+}
+
+export interface PresenceHistoryData {
+  points: PresencePoint[];
+  peak24h: PresencePeak | null;
+  allTimePeak: PresencePeak | null;
+}
