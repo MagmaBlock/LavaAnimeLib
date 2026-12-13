@@ -75,6 +75,75 @@ useHead({
 });
 
 /**
+ * 在线状态：把当前播放的番剧 / 集数 / 进度同步给全局心跳。
+ * 不改 Player.vue，只在页面层监听 Artplayer 事件。
+ */
+const presence = usePresence();
+let presenceUnbind = null;
+
+const buildPresencePlayback = () => {
+  if (route.query?.noReport) return null;
+
+  const art = anime.artInstance;
+  const file = anime.activeFile;
+  const animeId = Number(anime.laID);
+
+  if (!art || !file || !Number.isInteger(animeId) || animeId <= 0) return null;
+
+  return {
+    animeId,
+    episode: anime.fileData.activeEpisode ?? file.parseResult?.episode ?? null,
+    fileName: file.name ?? null,
+    currentTime: Number.isFinite(art.currentTime) ? art.currentTime : null,
+    duration: Number.isFinite(art.duration) ? art.duration : null,
+    playing: art.video ? !art.video.paused : false,
+  };
+};
+
+const syncPresencePlayback = () => {
+  presence.setPlayback(buildPresencePlayback());
+};
+
+// 心跳发送前会回调这里，保证 currentTime 是最新进度
+presence.setPlaybackProvider(buildPresencePlayback);
+
+watch(
+  () => anime.artInstance,
+  (art) => {
+    presenceUnbind?.();
+    presenceUnbind = null;
+
+    if (!art) {
+      presence.clearPlayback();
+      return;
+    }
+
+    const handler = () => syncPresencePlayback();
+    const events = [
+      "video:play",
+      "video:pause",
+      "video:playing",
+      "seek",
+      "video:ended",
+      "video:loadedmetadata",
+    ];
+    for (const event of events) art.on(event, handler);
+
+    presenceUnbind = () => {
+      for (const event of events) art.off(event, handler);
+    };
+
+    syncPresencePlayback();
+  },
+  { immediate: true }
+);
+
+watch(
+  [() => anime.laID, () => anime.fileData.activeEpisode, () => anime.activeFile?.name],
+  () => syncPresencePlayback()
+);
+
+/**
  * 背景图相关
  */
 // 监听 poster 变化
@@ -98,6 +167,10 @@ function refreshBackground() {
 // 监听离开界面，解除背景
 onUnmounted(() => {
   background.resetBackground();
+  presenceUnbind?.();
+  presenceUnbind = null;
+  presence.clearPlaybackProvider(buildPresencePlayback);
+  presence.clearPlayback();
 });
 
 const isMobileOpenDetails = ref(false);

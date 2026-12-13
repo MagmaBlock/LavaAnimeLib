@@ -1,5 +1,6 @@
 import { useThrottleFn } from "@vueuse/core";
 import axios from "axios";
+import { getToken } from "~/utils/token";
 
 export const apiBaseUrl = useRuntimeConfig().public.apiBaseUrl;
 
@@ -49,12 +50,3 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
-
-export function getToken(): string | undefined {
-  const raw = localStorage.getItem("token");
-  if (!raw) return;
-  const token = JSON.parse(raw) as { expirationTime: string; value: string };
-  if (new Date(token.expirationTime) > new Date()) {
-    return token.value;
-  }
-}

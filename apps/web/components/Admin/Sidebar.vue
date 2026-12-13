@@ -138,6 +138,11 @@ const menuOptions = [
         icon: renderIcon("fluent:people-24-regular"),
       },
       {
+        label: "实时在线",
+        key: "admin-online",
+        icon: renderIcon("fluent:eye-24-regular"),
+      },
+      {
         label: "邀请码管理",
         key: "admin-invite",
         icon: renderIcon("fluent:key-24-regular"),
