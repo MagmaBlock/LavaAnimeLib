@@ -23,19 +23,16 @@ const posterUrl = computed(() => {
     class="relative box-content overflow-hidden select-none rounded-md transition ease-out border-2 border-white/0 hover:border-2 hover:border-blue-600 hover:lg:brightness-90"
     @contextmenu="handleMenu"
   >
-    <div class="surface-placeholder absolute h-full w-full dark:bg-gray-500"></div>
+    <div class="surface-placeholder absolute inset-0 h-full w-full dark:bg-gray-500"></div>
 
     <!-- 上半：海报 + 标题 -->
     <div class="relative cursor-pointer overflow-hidden">
       <NuxtLink :to="{ name: 'anime-la', params: { la: anime?.id } }">
         <!-- 图片容器 -->
         <div class="aspect-w-2 aspect-h-3 overflow-hidden">
-          <img
-            v-if="posterUrl"
-            :src="posterUrl"
-            class="absolute object-cover"
-            alt="封面图片"
-          />
+          <div v-if="posterUrl" class="absolute inset-0">
+            <UniLazyImage :src="posterUrl" alt="封面图片" />
+          </div>
           <!-- 已删除：纯色 + 文字标识 -->
           <div
             v-else-if="anime?.deleted"

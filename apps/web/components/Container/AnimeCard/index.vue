@@ -49,7 +49,11 @@ const visible = useElementVisibility(target);
         </template>
         <!-- 番剧卡片 -->
         <template v-for="(anime, index) in animes">
-          <AnimeCard class="self-start" :anime="anime" v-if="index <= page" />
+          <AnimeCard
+            class="self-start"
+            :anime="anime"
+            v-if="index <= page"
+          />
         </template>
       </div>
     </NSpin>
