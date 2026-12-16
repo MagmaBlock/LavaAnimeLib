@@ -41,22 +41,20 @@
       <div
         v-for="n in 3"
         :key="n"
-        class="surface-card flex h-[96px] w-[288px] shrink-0 items-center gap-3 rounded-xl bg-[#F4F5F7] p-2.5 dark:bg-zinc-800/80 sm:w-[320px]"
+        class="grid w-80 shrink-0 select-none grid-cols-7 gap-x-3"
       >
-        <div
-          class="surface-placeholder aspect-w-16 aspect-h-9 w-[112px] shrink-0 rounded-lg dark:bg-zinc-700 sm:w-[120px]"
-        ></div>
-        <div class="flex h-[76px] flex-1 flex-col justify-between py-0.5">
+        <div class="col-span-3">
           <div
-            class="surface-placeholder h-4 w-3/4 rounded dark:bg-zinc-700"
+            class="surface-placeholder aspect-w-16 aspect-h-9 w-full rounded-md"
           ></div>
-          <div class="space-y-1.5">
-            <div
-              class="surface-placeholder h-3 w-1/2 rounded dark:bg-zinc-700"
-            ></div>
-            <div
-              class="surface-placeholder h-3 w-2/3 rounded dark:bg-zinc-700"
-            ></div>
+        </div>
+        <div class="col-span-4 flex flex-col">
+          <div class="surface-placeholder h-6 w-3/4 rounded"></div>
+          <div class="flex-1"></div>
+          <div class="space-y-1">
+            <div class="surface-placeholder h-3 w-2/3 rounded"></div>
+            <div class="surface-placeholder h-3 w-1/2 rounded"></div>
+            <div class="surface-placeholder h-3 w-3/5 rounded"></div>
           </div>
         </div>
       </div>

@@ -8,6 +8,21 @@ export const SWIPE_VELOCITY_MIN_DISTANCE = 24;
 export const SWIPE_VELOCITY_WINDOW = 120;
 export const BOUNDARY_DAMPING = 0.25;
 export const BOUNDARY_MAX_RATIO = 0.28;
+export const SWIPE_PANEL_GAP = 24;
+
+export function resolveTrackOffset(
+  index: number,
+  containerWidth: number,
+  gap: number = SWIPE_PANEL_GAP,
+): number {
+  if (!Number.isFinite(containerWidth) || containerWidth <= 0) return 0;
+  const safeGap = Number.isFinite(gap) && gap > 0 ? gap : 0;
+  const safeIndex = Number.isFinite(index)
+    ? Math.max(0, Math.trunc(index))
+    : 0;
+  if (safeIndex === 0) return 0;
+  return -(safeIndex * (containerWidth + safeGap));
+}
 
 export interface SwipeAxisOptions {
   threshold?: number;

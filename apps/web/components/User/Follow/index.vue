@@ -122,6 +122,8 @@ import {
   resolveSwipeAxis,
   resolveSwipeTargetIndex,
   resolveSwipeVelocity,
+  resolveTrackOffset,
+  SWIPE_PANEL_GAP,
 } from "~/utils/follow-swipe";
 
 const tabs = [
@@ -276,10 +278,16 @@ const reducedMotion = usePreferredReducedMotion();
 const isReducedMotion = computed(() => reducedMotion.value === "reduce");
 
 const trackX = computed(
-  () => -(activeTab.value * containerWidth.value) + dragOffset.value,
+  () =>
+    resolveTrackOffset(
+      activeTab.value,
+      containerWidth.value,
+      SWIPE_PANEL_GAP,
+    ) + dragOffset.value,
 );
 const trackStyle = computed(() => ({
   transform: `translate3d(${trackX.value}px, 0, 0)`,
+  gap: `${SWIPE_PANEL_GAP}px`,
   transition:
     isDragging.value || isReducedMotion.value ? "none" : SWIPE_TRANSITION,
 }));

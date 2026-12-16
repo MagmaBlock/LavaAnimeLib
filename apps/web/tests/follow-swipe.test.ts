@@ -6,7 +6,47 @@ import {
   resolveSwipeAxis,
   resolveSwipeTargetIndex,
   resolveSwipeVelocity,
+  resolveTrackOffset,
+  SWIPE_PANEL_GAP,
 } from "../utils/follow-swipe";
+
+describe("resolveTrackOffset", () => {
+  const width = 343;
+
+  it("默认相邻面板间距 24px，静止时当前面板精确落在视口起点", () => {
+    expect(SWIPE_PANEL_GAP).toBe(24);
+    expect(resolveTrackOffset(0, width)).toBe(0);
+    expect(resolveTrackOffset(1, width)).toBe(-(width + SWIPE_PANEL_GAP));
+    expect(resolveTrackOffset(2, width)).toBe(-(2 * (width + SWIPE_PANEL_GAP)));
+  });
+
+  it("停在任意 Tab 时当前面板左缘为 0，相邻面板之间保留完整间距", () => {
+    const gap = SWIPE_PANEL_GAP;
+    for (const active of [0, 1, 2]) {
+      const offset = resolveTrackOffset(active, width, gap);
+      const activeLeft = active * (width + gap) + offset;
+      expect(activeLeft).toBe(0);
+      if (active > 0) {
+        const previousRight = (active - 1) * (width + gap) + width + offset;
+        expect(activeLeft - previousRight).toBe(gap);
+      }
+      if (active < 2) {
+        const nextLeft = (active + 1) * (width + gap) + offset;
+        expect(nextLeft).toBe(width + gap);
+      }
+    }
+  });
+
+  it("支持自定义间距、非法参数与越界索引兜底", () => {
+    expect(resolveTrackOffset(1, width, 20)).toBe(-(width + 20));
+    expect(resolveTrackOffset(1, width, 0)).toBe(-width);
+    expect(resolveTrackOffset(1, width, -12)).toBe(-width);
+    expect(resolveTrackOffset(-1, width)).toBe(0);
+    expect(resolveTrackOffset(Number.NaN, width)).toBe(0);
+    expect(resolveTrackOffset(1, 0)).toBe(0);
+    expect(resolveTrackOffset(1, -10)).toBe(0);
+  });
+});
 
 describe("resolveSwipeAxis", () => {
   it("未超过约 10px 时尚未锁定方向", () => {
