@@ -38,6 +38,7 @@ const STATUS_RANK: Record<PresenceStatus, number> = {
 const PAGE_LABELS: Array<[RegExp, string]> = [
   [/^\/$/, "首页"],
   [/^\/anime-index/, "番剧索引"],
+  [/^\/airing-schedule/, "新番时间表"],
   [/^\/anime\/[^/]+/, "番剧详情"],
   [/^\/search/, "搜索"],
   [/^\/user/, "个人中心"],

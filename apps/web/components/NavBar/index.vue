@@ -63,6 +63,9 @@
             <NavBarIcon name="anime-index" title="索引">
               <Icon name="fluent:collections-24-regular" />
             </NavBarIcon>
+            <NavBarIcon name="airing-schedule" title="新番">
+              <Icon name="fluent:calendar-ltr-24-regular" />
+            </NavBarIcon>
             <NavBarIcon name="user" title="我的">
               <Icon name="fluent:library-24-regular" />
             </NavBarIcon>
