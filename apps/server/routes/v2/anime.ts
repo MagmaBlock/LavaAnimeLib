@@ -13,6 +13,7 @@ import { getAnimeFollowTotal } from "../../controllers/v2/anime/follow/total.js"
 import { reportViewHistory } from "../../controllers/v2/anime/history/report.js";
 import { getMyViewHistory } from "../../controllers/v2/anime/history/my.js";
 import { getRecentUpdates } from "../../controllers/v2/anime/recent-update/get.js";
+import { getAiringSchedule } from "../../controllers/v2/anime/airing-schedule/get.js";
 import { requireLogin } from "../../middleware/auth/require-auth.js";
 
 const router = Router();
@@ -31,5 +32,6 @@ router.get("/follow/info", requireLogin, getAnimeFollowInfo);
 router.post("/history/report", requireLogin, reportViewHistory);
 router.post("/history/my", requireLogin, getMyViewHistory);
 router.get("/recent-update/get", getRecentUpdates);
+router.get("/airing-schedule/get", getAiringSchedule);
 
 export default router;

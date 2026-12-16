@@ -31,6 +31,11 @@ export async function getBangumiCharacters(
   return data;
 }
 
+export async function getBangumiCalendar(): Promise<unknown> {
+  const { data } = await bangumiAPI.get<unknown>("/calendar");
+  return data;
+}
+
 export async function getBangumiEpisodes(
   bgmID: number,
   offset = 0,

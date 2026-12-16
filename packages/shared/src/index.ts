@@ -46,6 +46,12 @@ export type {
   PresenceHistoryData,
 } from "./models.js";
 export type {
+  AiringWeekday,
+  AiringScheduleItem,
+  AiringScheduleDay,
+  AiringScheduleData,
+} from "./airing-schedule.js";
+export type {
   BangumiImages,
   BangumiRating,
   BangumiCollection,

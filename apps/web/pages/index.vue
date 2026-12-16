@@ -10,6 +10,22 @@
       我们建议使用 2021 年后的浏览器内核. Chrome / Edge > 84, FireFox > 100,
       Safari > 15.6。番剧库最低保证在 Blink 71 能够显示出界面。
     </div>
+    <!-- 新番时间表入口 -->
+    <div class="px-4 pt-4 sm:px-0 sm:pt-0">
+      <NuxtLink
+        to="/airing-schedule"
+        class="surface-control inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-gray-600 transition active:scale-[0.98] dark:text-gray-300"
+      >
+        <Icon name="fluent:calendar-ltr-24-regular" width="16" height="16" />
+        <span>新番时间表</span>
+        <Icon
+          name="fluent:chevron-right-24-regular"
+          width="14"
+          height="14"
+          class="opacity-60"
+        />
+      </NuxtLink>
+    </div>
     <!-- 主页 -->
     <HomeRecentUpdate />
     <HomeCollection />
