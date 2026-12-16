@@ -1,5 +1,5 @@
 <template>
-  <!-- 一起看视频弹窗 -->
+  <!-- VideoTogether 弹窗 -->
   <NModal
     :show="show"
     class="select-none"
@@ -18,7 +18,7 @@
             <Icon name="material-symbols:group" size="20" />
           </div>
           <div class="min-w-0">
-            <h3 class="truncate text-base font-semibold">一起看视频</h3>
+            <h3 class="truncate text-base font-semibold">VideoTogether</h3>
             <p class="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
               <span
                 class="h-1.5 w-1.5 rounded-full"

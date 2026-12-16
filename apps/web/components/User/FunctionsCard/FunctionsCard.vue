@@ -14,7 +14,7 @@
       </template>
       <template #name>邀请好友</template>
     </UserFunctionsCardBigButton>
-    <!-- 一起看视频 -->
+    <!-- VideoTogether -->
     <UserFunctionsCardBigButton
       :active="videoTogetherEnabled"
       @click="showVideoTogether = true"
@@ -22,7 +22,7 @@
       <template #icon="iconProps">
         <Icon name="material-symbols:group" :size="iconProps.size" />
       </template>
-      <template #name>一起看视频</template>
+      <template #name>VideoTogether</template>
     </UserFunctionsCardBigButton>
     <!-- 帮助 -->
     <UserFunctionsCardBigButton @click="router.push('/help')">
