@@ -56,7 +56,6 @@
         :animes="loading ? null : animeList"
         size="full"
         :loading="loading"
-        surface
         :style="{
           transform: translateVar,
         }"
