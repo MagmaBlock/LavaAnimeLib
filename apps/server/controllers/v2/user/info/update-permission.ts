@@ -5,7 +5,7 @@ import { updatePermissionBodySchema } from "../../../../schemas/v2/user/info/upd
 import success from "../../../../common/response/success.js";
 import forbidden from "../../../../common/response/forbidden.js";
 import serverError from "../../../../common/response/server-error.js";
-import { updateUserData } from "../../../../services/v2/user/profile.js";
+import { updateUserPermission } from "../../../../services/v2/user/profile.js";
 import { log } from "../../../../common/tools/logger.js";
 
 export async function updatePermission(req: Request, res: Response): Promise<void> {
@@ -19,7 +19,7 @@ export async function updatePermission(req: Request, res: Response): Promise<voi
   }
 
   try {
-    await updateUserData({ permission }, userID);
+    await updateUserPermission(userID, permission);
     success(res, undefined);
   } catch (error) {
     log.error(error);

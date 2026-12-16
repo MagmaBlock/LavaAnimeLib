@@ -120,6 +120,13 @@
       "when": 1797185805547,
       "tag": "0016_fast_micromax",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1797440347415,
+      "tag": "0017_whole_expediter",
+      "breakpoints": true
     }
   ]
 }

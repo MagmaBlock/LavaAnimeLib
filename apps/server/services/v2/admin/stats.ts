@@ -21,8 +21,10 @@ export async function getAdminStats(): Promise<AdminStats> {
     .where(
       and(
         isNull(inviteCode.code_user),
+        isNull(inviteCode.use_time),
+        isNull(inviteCode.revoked_at),
         or(
-          gt(inviteCode.expiration_time, sql`current_time()`),
+          gt(inviteCode.expiration_time, new Date()),
           isNull(inviteCode.expiration_time)
         )
       )

@@ -16,6 +16,8 @@ export interface UserData {
   permission?: {
     admin?: boolean;
     invite?: boolean;
+    /** 白名单用户单独覆盖的月度额度；缺省沿用全局 monthlyQuota */
+    inviteQuota?: number;
     [key: string]: unknown;
   };
   [key: string]: unknown;

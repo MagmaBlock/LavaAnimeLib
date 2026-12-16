@@ -61,6 +61,21 @@ describe("useInviteCode", () => {
     await expect(useInviteCode("", userID)).rejects.toBeDefined();
     await expect(useInviteCode("SOMECODE", null as any)).rejects.toBeDefined();
   });
+
+  it("已撤销的邀请码不可被使用", async () => {
+    const code = generateInviteCode();
+    await saveInviteCode(code, userID, null);
+    const { db } = await import("../../common/database/connection.js");
+    const { inviteCode } = await import("../../common/database/schema/invite-code.js");
+    const { eq } = await import("drizzle-orm");
+    await db
+      .update(inviteCode)
+      .set({ revoked_at: new Date(), revoked_by: userID })
+      .where(eq(inviteCode.code, code));
+    const check = await testInviteCode(code);
+    expect(check.revoked).toBe(true);
+    await expect(useInviteCode(code, userID)).rejects.toBeDefined();
+  });
 });
 
 describe("getUserInviteCodes", () => {

@@ -17,4 +17,15 @@ describe("generateInviteCode", () => {
     const code2 = generateInviteCode();
     expect(code1).not.toBe(code2);
   });
+
+  it("批量生成应保持唯一且字符集稳定（CSPRNG 无异常）", () => {
+    const codes = new Set<string>();
+    for (let i = 0; i < 200; i += 1) {
+      const code = generateInviteCode();
+      expect(code).toHaveLength(12);
+      expect(code).toMatch(/^[A-Z0-9]+$/);
+      codes.add(code);
+    }
+    expect(codes.size).toBe(200);
+  });
 });

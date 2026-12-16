@@ -1,13 +1,20 @@
 <template>
   <NCard :bordered="false" embedded>
     <!-- Contents -->
-    <div class="flex-1 self-center grid grid-cols-4 sm:grid-cols-4 gap-2">
+    <div class="flex-1 self-center grid grid-cols-3 sm:grid-cols-5 gap-2">
       <!-- 个人设置 -->
       <UserFunctionsCardBigButton @click="router.push('/user/info/avatar')">
         <template #icon="iconProps">
           <Icon name="material-symbols:account-box" :size="iconProps.size" />
         </template>
         <template #name>个人信息</template>
+      </UserFunctionsCardBigButton>
+      <!-- 邀请好友 -->
+      <UserFunctionsCardBigButton @click="router.push('/user/invite')">
+        <template #icon="iconProps">
+          <Icon name="fluent:gift-24-regular" :size="iconProps.size" />
+        </template>
+        <template #name>邀请好友</template>
       </UserFunctionsCardBigButton>
       <!-- 帮助 -->
       <UserFunctionsCardBigButton @click="router.push('/help')">
