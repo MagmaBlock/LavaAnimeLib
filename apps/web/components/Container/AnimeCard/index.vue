@@ -6,6 +6,7 @@ const props = defineProps({
   size: String, // 决定屏幕宽度  目前有 full large half alwaysMobile
   fakeNumber: { type: Number, default: 18 }, // 未加载情况下显示多少个骨架卡片
   loading: Boolean, // 决定是否显示为加载状态
+  surface: { type: Boolean, default: false }, // 是否使用无边框浅灰卡片底
 });
 
 // 展示的卡片数量
@@ -45,11 +46,16 @@ const visible = useElementVisibility(target);
       <div :class="autoGroupClass" class="w-full">
         <!-- 骨架屏 -->
         <template v-if="!animes" v-for="a in fakeNumber">
-          <AnimeCard />
+          <AnimeCard :surface="surface" />
         </template>
         <!-- 番剧卡片 -->
         <template v-for="(anime, index) in animes">
-          <AnimeCard class="self-start" :anime="anime" v-if="index <= page" />
+          <AnimeCard
+            class="self-start"
+            :anime="anime"
+            :surface="surface"
+            v-if="index <= page"
+          />
         </template>
       </div>
     </NSpin>

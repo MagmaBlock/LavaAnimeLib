@@ -1,12 +1,15 @@
 <template>
-  <n-card title="我的追番" ref="myFollowRef" :bordered="false" embedded>
-    <template #header-extra>
-      <n-button
+  <section ref="myFollowRef" class="min-w-0">
+    <!-- 分区标题 -->
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <h2 class="text-lg font-medium">我的追番</h2>
+      <NButton
         secondary
         round
         size="small"
-        @click="refresh"
         :disabled="loading"
+        aria-label="刷新我的追番"
+        @click="refresh"
       >
         <template #icon>
           <Icon
@@ -14,65 +17,84 @@
             :class="loading ? 'animate-spin' : ''"
           />
         </template>
-      </n-button>
-    </template>
-    <n-tabs
-      type="segment"
-      v-model:value="seletedTab"
-      :default-value="2"
-      class="max-w-md mb-4"
-      ref="tabsRef"
+      </NButton>
+    </div>
+
+    <!-- 追番状态分段切换 -->
+    <div
+      class="mb-4 flex max-w-md items-center gap-1 rounded-xl bg-[#ECEEF1] p-1 dark:bg-zinc-800"
+      role="tablist"
+      aria-label="追番状态"
     >
-      <n-tab :name="0">
-        想看
-        <span class="ml-1" v-if="followTotals['0']">
-          ({{ followTotals["0"] }})
+      <button
+        v-for="tab in tabs"
+        :key="tab.value"
+        type="button"
+        role="tab"
+        :aria-selected="seletedTab === tab.value"
+        class="flex flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm transition sm:px-3"
+        :class="
+          seletedTab === tab.value
+            ? 'bg-white font-medium text-gray-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-100'
+            : 'text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+        "
+        @click="seletedTab = tab.value"
+      >
+        <span>{{ tab.label }}</span>
+        <span
+          v-if="followTotals[tab.value] !== undefined"
+          class="text-xs font-normal opacity-60"
+        >
+          ({{ followTotals[tab.value] }})
         </span>
-      </n-tab>
-      <n-tab :name="1">
-        在看
-        <span class="ml-1" v-if="followTotals['1']">
-          ({{ followTotals["1"] }})
-        </span>
-      </n-tab>
-      <n-tab :name="2">
-        看过
-        <span class="ml-1" v-if="followTotals['2']">
-          ({{ followTotals["2"] }})
-        </span>
-      </n-tab>
-    </n-tabs>
+      </button>
+    </div>
+
     <div class="overflow-clip">
       <ContainerAnimeCard
         v-if="!fetchFailed"
-        :animes="animeList"
+        :animes="loading ? null : animeList"
         size="full"
         :loading="loading"
+        surface
         :style="{
           transform: translateVar,
         }"
         class="transition-transform duration-500 ease-out"
       />
-      <n-result
+      <div
         v-else
-        class="my-8"
-        status="404"
-        title="获取失败"
-        description="未能连接到人类所在的世界..."
-      ></n-result>
+        class="surface-card rounded-xl bg-[#F4F5F7] py-8 dark:bg-zinc-800/80"
+      >
+        <n-result
+          class="my-0"
+          status="404"
+          title="获取失败"
+          description="未能连接到人类所在的世界..."
+        ></n-result>
+      </div>
     </div>
-    <template #action>
+
+    <div
+      v-if="!fetchFailed && totalPages > 1"
+      class="mt-5 flex justify-center"
+    >
       <n-pagination
-        v-if="totalPages > 1"
         v-model:page="page"
         :page-count="totalPages"
       />
-    </template>
-  </n-card>
+    </div>
+  </section>
 </template>
 
 <script setup>
 import { refThrottled, useSwipe } from "@vueuse/core";
+
+const tabs = [
+  { value: 0, label: "想看" },
+  { value: 1, label: "在看" },
+  { value: 2, label: "看过" },
+];
 
 // 此组件根部第一个 DOM
 const myFollowRef = ref(null);
@@ -90,17 +112,19 @@ function calPageSize() {
 calPageSize();
 
 // StatusTab、分页相关数据
-const tabsRef = ref(null);
 const seletedTab = ref(1);
 const followTotals = ref({});
-watch(seletedTab, (newTab) => {
-  page.value = 1;
-  getFollow(newTab, page.value);
+watch(seletedTab, () => {
+  if (page.value !== 1) {
+    page.value = 1;
+  } else {
+    getFollow(seletedTab.value, page.value);
+  }
 });
 
 const page = ref(1);
 const totalPages = computed(() => {
-  return Math.ceil(followTotals.value[seletedTab.value] / pageSize);
+  return Math.ceil((followTotals.value[seletedTab.value] ?? 0) / pageSize);
 });
 watch(page, (newPage, oldPage) => {
   if (newPage !== oldPage) getFollow(seletedTab.value, newPage);
@@ -112,16 +136,20 @@ const loading = ref(false);
 const thisFollowList = ref([]);
 const animeList = ref([]);
 const fetchFailed = ref(false);
+let requestSeq = 0;
 
 async function getFollow(status, page = 1) {
+  const seq = ++requestSeq;
   loading.value = true;
+  fetchFailed.value = false;
   try {
     let result = await api.post("/v2/anime/follow/list", {
       status: [status],
       page,
       pageSize,
     });
-    if ((result.data.code = 200)) {
+    if (seq !== requestSeq) return;
+    if (result.data.code === 200) {
       thisFollowList.value = result.data.data;
     }
     if (Array.isArray(thisFollowList.value) && thisFollowList.value.length) {
@@ -132,21 +160,23 @@ async function getFollow(status, page = 1) {
       animeList.value = [];
     }
   } catch (error) {
+    if (seq !== requestSeq) return;
     fetchFailed.value = true;
   }
   setTimeout(() => {
-    loading.value = false;
+    if (seq === requestSeq) loading.value = false;
   }, 300);
 }
 
 async function getFollowTotal() {
   try {
     let result = await api.get("/v2/anime/follow/total");
-    if ((result.data.code = 200)) {
+    if (result.data.code === 200) {
       followTotals.value = result.data.data;
     }
-    nextTick(() => tabsRef.value?.syncBarPosition()); // 更新滚动条的位置
-  } catch (error) {}
+  } catch (error) {
+    // 数量获取失败时保留旧值，不影响追番列表
+  }
 }
 
 async function refresh() {

@@ -1,14 +1,16 @@
 <template>
-  <NCard title="观看历史" :bordered="false" embedded>
-    <!-- Buttons -->
-    <template #header-extra>
-      <NSpace>
+  <section class="min-w-0">
+    <!-- 分区标题 -->
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <h2 class="text-lg font-medium">观看历史</h2>
+      <div class="flex items-center gap-2">
         <NButton
           secondary
           round
           size="small"
-          @click="buildPage"
           :disabled="loading"
+          aria-label="刷新观看历史"
+          @click="buildPage"
         >
           <template #icon>
             <Icon
@@ -19,74 +21,119 @@
         </NButton>
         <RouterLink to="/user/history">
           <NButton secondary round size="small">
-            <template #icon>
-              <Icon name="material-symbols:chevron-right" />
-            </template>
+            全部
+            <Icon
+              name="material-symbols:chevron-right"
+              size="16"
+              class="ml-0.5 inline-block align-middle"
+            />
           </NButton>
         </RouterLink>
-      </NSpace>
-    </template>
+      </div>
+    </div>
+
+    <!-- 加载骨架 -->
+    <div
+      v-if="loading && !data.length"
+      class="-mx-4 flex gap-2.5 overflow-hidden px-4 sm:mx-0 sm:px-0"
+      aria-hidden="true"
+    >
+      <div
+        v-for="n in 3"
+        :key="n"
+        class="surface-card flex w-[288px] shrink-0 gap-3 rounded-xl bg-[#F4F5F7] p-2.5 dark:bg-zinc-800/80 sm:w-[320px]"
+      >
+        <div
+          class="surface-placeholder aspect-w-16 aspect-h-9 w-[112px] shrink-0 rounded-lg dark:bg-zinc-700"
+        ></div>
+        <div class="flex-1 space-y-2 py-1">
+          <div
+            class="surface-placeholder h-3.5 w-3/4 rounded dark:bg-zinc-700"
+          ></div>
+          <div
+            class="surface-placeholder h-3 w-1/2 rounded dark:bg-zinc-700"
+          ></div>
+          <div
+            class="surface-placeholder h-3 w-2/3 rounded dark:bg-zinc-700"
+          ></div>
+        </div>
+      </div>
+    </div>
+
     <!-- 正常数据 -->
-    <TransitionGroup name="fade">
-      <div class="relative" v-if="data.length">
-        <!-- 翻页按钮 -->
-        <UserHistoryScrollButton
-          v-if="!arrivedState.left"
-          class="z-10 absolute -left-4 inset-y-0 grid place-items-center"
-          direction="left"
-          @click="() => scrollAction('left')"
-        />
-        <UserHistoryScrollButton
-          v-if="!arrivedState.right"
-          class="z-10 absolute -right-4 inset-y-0 grid place-items-center"
-          direction="right"
-          @click="() => scrollAction('right')"
-        />
-        <div class="flex gap-2 overflow-x-auto overflow-y-hidden" ref="scroll">
+    <div v-else-if="data.length" class="relative">
+      <!-- 桌面端翻页按钮 -->
+      <UserHistoryScrollButton
+        v-if="!arrivedState.left"
+        class="z-10 absolute -left-3 inset-y-0 hidden place-items-center sm:grid"
+        direction="left"
+        @click="() => scrollAction('left')"
+      />
+      <UserHistoryScrollButton
+        v-if="!arrivedState.right"
+        class="z-10 absolute -right-3 inset-y-0 hidden place-items-center sm:grid"
+        direction="right"
+        @click="() => scrollAction('right')"
+      />
+      <TransitionGroup name="fade">
+        <div
+          class="-mx-4 flex gap-2.5 overflow-x-auto overflow-y-hidden px-4 pb-1 sm:mx-0 sm:px-0"
+          ref="scroll"
+        >
           <NPopover
             trigger="manual"
             class="animate-bounce"
             :show="justWatched && showPop && index == 0"
             v-for="(history, index) in data"
+            :key="history.lastReportTime + '-' + index"
           >
             <template #trigger>
-              <Transition name="fade" mode="out-in">
-                <UserHistoryRecordCard
-                  :record="history"
-                  :key="history.lastReportTime"
-                />
-              </Transition>
+              <UserHistoryRecordCard :record="history" />
             </template>
             <Transition name="fade">
               <div>✨ 刚刚正在观看</div>
             </Transition>
           </NPopover>
         </div>
-      </div>
-      <!-- 空状态 -->
-      <NEmpty v-if="!data.length && !loading" description="什么也没有看过" />
-    </TransitionGroup>
-  </NCard>
+      </TransitionGroup>
+    </div>
+
+    <!-- 空状态 -->
+    <div
+      v-else
+      class="surface-card rounded-xl bg-[#F4F5F7] py-8 dark:bg-zinc-800/80"
+    >
+      <NEmpty description="什么也没有看过" />
+    </div>
+  </section>
 </template>
 
 <script setup>
 import { useScroll } from "@vueuse/core";
 
 const data = ref([]);
-const showPop = ref(true); // 刚打开界面 50s 内展示提示
+const showPop = ref(true); // 刚打开界面 5s 内展示提示
 const loading = ref(true);
+
+let loadingTimer = null;
+let popTimer = null;
+let pollTimer = null;
 
 buildPage();
 async function buildPage() {
+  clearTimeout(loadingTimer);
+  clearTimeout(popTimer);
   data.value = [];
   loading.value = true;
   await getHistory();
   showPop.value = true;
 
-  setTimeout(() => {
+  loadingTimer = setTimeout(() => {
+    loadingTimer = null;
     loading.value = false;
   }, 300);
-  setTimeout(() => {
+  popTimer = setTimeout(() => {
+    popTimer = null;
     showPop.value = false;
   }, 5000);
 }
@@ -114,7 +161,9 @@ async function getHistory(page, pageSize) {
     if (request.data.code == 200) {
       data.value = request.data.data;
     }
-  } catch (error) {}
+  } catch (error) {
+    // 获取失败时保持现状，由空态/旧列表兜底
+  }
 }
 
 // 如果 1 分钟内有最新的历史记录, 此项为 true
@@ -131,7 +180,13 @@ const justWatched = computed(() => {
   }
 });
 
-setInterval(() => {
+pollTimer = setInterval(() => {
   if (justWatched.value) getHistory();
 }, 8000);
+
+onBeforeUnmount(() => {
+  clearTimeout(loadingTimer);
+  clearTimeout(popTimer);
+  clearInterval(pollTimer);
+});
 </script>

@@ -1,16 +1,16 @@
 <template>
   <div>
     <div
-      class="w-10 h-10 grid place-items-center rounded-full shadow-md cursor-pointer bg-zinc-200 dark:bg-zinc-700 bg-opacity-90 text-zinc-700 dark:text-zinc-200 transition-transform hover:scale-110 active:scale-100"
+      class="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-gray-100 bg-white/95 text-gray-600 shadow-md backdrop-blur transition-transform hover:scale-110 active:scale-100 dark:border-zinc-700 dark:bg-zinc-800/95 dark:text-gray-200"
     >
       <Icon
         name="material-symbols:chevron-right"
-        size="22"
+        size="20"
         v-if="direction == 'right'"
       />
       <Icon
         name="material-symbols:chevron-left"
-        size="22"
+        size="20"
         v-if="direction == 'left'"
       />
     </div>

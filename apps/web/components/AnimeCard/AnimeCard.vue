@@ -1,6 +1,7 @@
 <script setup>
 const props = defineProps({
   anime: { type: Object },
+  surface: { type: Boolean, default: false },
 });
 
 const showMenu = ref(false);
@@ -20,22 +21,29 @@ const posterUrl = computed(() => {
 <template>
   <!-- 卡片 -->
   <div
-    class="relative box-content overflow-hidden select-none rounded-md transition ease-out border-2 border-white/0 hover:border-2 hover:border-blue-600 hover:lg:brightness-90"
+    :class="[
+      'relative select-none overflow-hidden transition ease-out',
+      surface
+        ? 'surface-card rounded-xl bg-[#F4F5F7] p-1.5 hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800'
+        : 'box-content rounded-md border-2 border-white/0 hover:border-2 hover:border-blue-600 hover:lg:brightness-90',
+    ]"
     @contextmenu="handleMenu"
   >
     <div class="surface-placeholder absolute h-full w-full dark:bg-gray-500"></div>
 
     <!-- 上半：海报 + 标题 -->
-    <div class="relative cursor-pointer overflow-hidden">
+    <div
+      :class="[
+        'relative cursor-pointer overflow-hidden',
+        surface ? 'rounded-lg' : '',
+      ]"
+    >
       <NuxtLink :to="{ name: 'anime-la', params: { la: anime?.id } }">
         <!-- 图片容器 -->
         <div class="aspect-w-2 aspect-h-3 overflow-hidden">
-          <img
-            v-if="posterUrl"
-            :src="posterUrl"
-            class="absolute object-cover"
-            alt="封面图片"
-          />
+          <div v-if="posterUrl" class="absolute inset-0">
+            <UniLazyImage :src="posterUrl" alt="封面图片" />
+          </div>
           <!-- 已删除：纯色 + 文字标识 -->
           <div
             v-else-if="anime?.deleted"
@@ -87,7 +95,9 @@ const posterUrl = computed(() => {
     </div>
 
     <!-- 信息区 -->
-    <div class="relative h-8 dark:bg-zinc-700">
+    <div
+      :class="['relative h-8', surface ? '' : 'dark:bg-zinc-700']"
+    >
       <div class="flex h-full">
         <div class="grid basis-3/4 pl-3">
           <div class="flex place-items-center gap-x-[3px]">
