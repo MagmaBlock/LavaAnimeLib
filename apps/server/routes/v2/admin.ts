@@ -1,6 +1,12 @@
 import { Router } from "express";
 import { getAllValidCodes } from "../../controllers/v2/admin/invite/valid-codes.js";
 import { deleteCodes } from "../../controllers/v2/admin/invite/delete-codes.js";
+import { listAdminInviteCodesController } from "../../controllers/v2/admin/invite/list.js";
+import { revokeInviteCodesController } from "../../controllers/v2/admin/invite/revoke.js";
+import {
+  getInviteSettingsController,
+  updateInviteSettingsController,
+} from "../../controllers/v2/admin/invite/settings.js";
 import { getAdminStats } from "../../controllers/v2/admin/stats.js";
 import { getPresenceSummaryController } from "../../controllers/v2/admin/presence/summary.js";
 import { getPresenceUsersController } from "../../controllers/v2/admin/presence/users.js";
@@ -83,6 +89,10 @@ router.get("/presence/users", requireAdmin, getPresenceUsersController);
 router.get("/presence/history", requireAdmin, getPresenceHistoryController);
 router.get("/invite/all-valid-codes", requireAdmin, getAllValidCodes);
 router.post("/invite/delete-codes", requireAdmin, deleteCodes);
+router.get("/invite/settings", requireAdmin, getInviteSettingsController);
+router.post("/invite/settings", requireAdmin, updateInviteSettingsController);
+router.get("/invite/list", requireAdmin, listAdminInviteCodesController);
+router.post("/invite/revoke", requireAdmin, revokeInviteCodesController);
 router.get("/drive/all", requireAdmin, getAllDrives);
 router.post("/drive/new", requireAdmin, newDrive);
 router.post("/drive/update", requireAdmin, updateDriveInfo);

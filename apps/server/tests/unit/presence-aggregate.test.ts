@@ -167,6 +167,8 @@ describe("pageLabelForPath", () => {
     ["/anime-index", "番剧索引"],
     ["/search?q=test", "搜索"],
     ["/user/history", "个人中心"],
+    ["/user/invite", "邀请好友"],
+    ["/user/invite?tab=codes", "邀请好友"],
     ["/bangumi-wiki/character/1", "番剧维基"],
     ["/help", "帮助"],
     ["/about/update", "关于"],

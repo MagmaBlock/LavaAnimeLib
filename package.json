@@ -1,13 +1,13 @@
 {
   "private": true,
   "scripts": {
-    "dev": "pnpm -r --parallel dev",
+    "dev": "pnpm --filter @lavaanime/shared build && pnpm -r --parallel dev",
     "build": "pnpm --filter @lavaanime/shared build && pnpm -r --parallel --filter @lavaanime/web --filter @lavaanime/server build",
     "typecheck": "pnpm -r typecheck",
     "start": "pnpm --filter @lavaanime/server start",
-    "test": "pnpm --filter @lavaanime/server test",
+    "test": "pnpm --filter @lavaanime/shared build && pnpm --filter @lavaanime/server test",
     "test:full": "bash scripts/test-full.sh",
-    "test:web": "pnpm --filter @lavaanime/web test",
+    "test:web": "pnpm --filter @lavaanime/shared build && pnpm --filter @lavaanime/web test",
     "sync": "pnpm --filter @lavaanime/server sync",
     "db:generate": "pnpm --filter @lavaanime/server db:generate",
     "db:push": "pnpm --filter @lavaanime/server db:push",

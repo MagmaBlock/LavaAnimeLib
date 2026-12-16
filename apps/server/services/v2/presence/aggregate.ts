@@ -40,6 +40,7 @@ const PAGE_LABELS: Array<[RegExp, string]> = [
   [/^\/anime-index/, "番剧索引"],
   [/^\/anime\/[^/]+/, "番剧详情"],
   [/^\/search/, "搜索"],
+  [/^\/user\/invite/, "邀请好友"],
   [/^\/user/, "个人中心"],
   [/^\/bangumi-wiki/, "番剧维基"],
   [/^\/help/, "帮助"],
