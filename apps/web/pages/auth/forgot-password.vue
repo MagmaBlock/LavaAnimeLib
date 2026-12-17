@@ -10,7 +10,7 @@
       v-if="!checkingStatus && !mailStatus.mailEnabled"
       type="warning"
       :bordered="false"
-      class="mb-4 !rounded-xl"
+      class="mb-4"
     >
       站点尚未开启邮件服务，暂时无法通过邮箱重置密码。请联系管理员或使用账号密码登录。
     </NAlert>

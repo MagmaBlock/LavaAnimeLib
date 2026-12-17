@@ -22,10 +22,10 @@
     </div>
 
     <div class="mb-6">
-      <NCard title="预览" :bordered="false" size="small" class="!rounded-xl">
+      <NCard title="预览" :bordered="false" size="small">
         <div class="h-44 sm:h-52 lg:h-64">
           <HomeHeaderPicture
-            class="sm:rounded-md"
+            class="sm:rounded-xs"
             :customdata="headers"
             :key="refresh"
           />
@@ -43,7 +43,6 @@
           :title="`头图 #${index + 1}`"
           :bordered="false"
           size="small"
-          class="!rounded-xl"
         >
           <template #header-extra>
             <NSpace size="small">
@@ -73,7 +72,7 @@
           <img
             v-if="header.pic"
             :src="header.pic"
-            class="surface-placeholder mb-3 h-28 w-full rounded-lg object-cover dark:bg-zinc-800"
+            class="surface-placeholder mb-3 h-28 w-full rounded-control object-cover dark:bg-zinc-800"
             @error="($event.target as HTMLImageElement).style.display = 'none'"
           />
 

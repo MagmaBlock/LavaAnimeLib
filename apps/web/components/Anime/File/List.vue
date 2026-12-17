@@ -72,7 +72,7 @@ function getFileIndex(file: FileData[number]): number {
                   </div>
                   <div
                     v-if="episode.list.length > 1"
-                    class="absolute h-0.5 w-1.5 mx-auto inset-x-0 bottom-1 rounded"
+                    class="absolute h-0.5 w-1.5 mx-auto inset-x-0 bottom-1 rounded-xs"
                     :class="
                       activeEpisode == episode.episode
                         ? 'bg-gray-50'

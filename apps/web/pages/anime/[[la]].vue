@@ -195,14 +195,14 @@ const notice = computed(() => {
       <AnimeDevTool :la-i-d="anime.laID" class="sm:mb-4" />
     </DevOnly>
     <AnimeAdminTool v-model:show="anime.showAdminTools" :anime-data="{ name: anime.animeData?.name, name_cn: anime.animeData?.name_cn, index: anime.animeData?.index, infobox: anime.animeData?.infobox }" />
-    <NModal
+    <UniModal
       v-model:show="anime.isFileBrowserOpen"
-      preset="card"
+      size="xl"
+      :max-width="1024"
       title="链接复制工具"
-      style="max-width: 1024px"
     >
       <AnimeFileBrowser :file-list="anime.fileData.fileList" :is-loading="anime.state.fileData.isLoading" :allow-download="!anime.preferredDrive?.description?.includes('请勿下载')" :resolve-file-url="(idx) => anime.resolveFileUrl(idx)" />
-    </NModal>
+    </UniModal>
 
     <!-- 正常加载视图 -->
     <AnimePageBody
@@ -247,7 +247,7 @@ const notice = computed(() => {
         status="404"
         title="404 资源不存在"
         :description="anime.state.animeData.errorMessage ?? '未知错误'"
-        class="w-fit p-10 rounded-md"
+        class="w-fit p-10 rounded-xs"
       />
     </div>
   </ContainerPageMobileFull>

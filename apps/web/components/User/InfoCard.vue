@@ -68,51 +68,44 @@
     </div>
 
     <!-- 登出确认 -->
-    <NModal
+    <UniModal
       :show="showLogoutConfirm"
+      size="sm"
+      title="退出登录"
+      subtitle="确定要登出吗？请选择登出范围。"
       class="select-none"
       @update:show="showLogoutConfirm = $event"
     >
-      <div
-        class="w-[min(90vw,360px)] rounded-2xl bg-white p-5 text-gray-800 dark:bg-[#18181c] dark:text-zinc-100"
-        role="dialog"
-        aria-modal="true"
-      >
-        <h3 class="text-base font-semibold">退出登录</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          确定要登出吗？请选择登出范围。
-        </p>
-        <div class="mt-4 space-y-2">
-          <button
-            type="button"
-            class="surface-control flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition active:scale-[0.98]"
-            @click="logout(false)"
-          >
-            <Icon name="material-symbols:laptop-windows-outline" size="20" />
-            <span class="min-w-0">
-              <span class="block text-sm">在当前设备上登出</span>
-              <span class="mt-0.5 block text-xs opacity-60">仅退出这台设备</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            class="surface-control flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition active:scale-[0.98]"
-            @click="logout(true)"
-          >
-            <Icon name="material-symbols:devices-other" size="20" />
-            <span class="min-w-0">
-              <span class="block text-sm">在所有设备上登出</span>
-              <span class="mt-0.5 block text-xs opacity-60">其他设备也会退出登录</span>
-            </span>
-          </button>
-        </div>
-        <div class="mt-4 flex justify-end">
-          <NButton secondary size="small" @click="showLogoutConfirm = false">
-            取消
-          </NButton>
-        </div>
+      <div class="space-y-2">
+        <button
+          type="button"
+          class="surface-control flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left transition active:scale-[0.98]"
+          @click="logout(false)"
+        >
+          <Icon name="material-symbols:laptop-windows-outline" size="20" />
+          <span class="min-w-0">
+            <span class="block text-sm">在当前设备上登出</span>
+            <span class="mt-0.5 block text-xs opacity-60">仅退出这台设备</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="surface-control flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left transition active:scale-[0.98]"
+          @click="logout(true)"
+        >
+          <Icon name="material-symbols:devices-other" size="20" />
+          <span class="min-w-0">
+            <span class="block text-sm">在所有设备上登出</span>
+            <span class="mt-0.5 block text-xs opacity-60">其他设备也会退出登录</span>
+          </span>
+        </button>
       </div>
-    </NModal>
+      <template #footer>
+        <NButton secondary size="small" @click="showLogoutConfirm = false">
+          取消
+        </NButton>
+      </template>
+    </UniModal>
   </header>
 </template>
 

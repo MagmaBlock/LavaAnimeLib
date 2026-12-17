@@ -22,7 +22,7 @@
         <NSkeleton
           v-for="a in skeletonCount"
           :key="a"
-          class="h-[316px] w-[156px] shrink-0 snap-start rounded-xl md:h-40 md:w-auto"
+          class="h-[316px] w-[156px] shrink-0 snap-start rounded-card md:h-40 md:w-auto"
         />
       </template>
 
@@ -46,12 +46,12 @@
         "
       >
         <div
-          class="surface-card flex h-full flex-col gap-2 rounded-xl bg-[#F4F5F7] p-2 transition hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:grid-cols-3"
+          class="surface-card flex h-full flex-col gap-2 bg-[#F4F5F7] p-2 transition hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800 md:grid md:grid-cols-3 rounded-card"
         >
           <!-- 海报：独立圆角，四角一致 -->
           <div
             v-if="record.anime?.images?.poster"
-            class="surface-placeholder relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg dark:bg-zinc-700"
+            class="surface-placeholder relative aspect-w-2 aspect-h-3 overflow-hidden rounded-control dark:bg-zinc-700"
           >
             <img
               :src="record.anime?.images?.poster"
@@ -62,7 +62,7 @@
           </div>
           <div
             v-else
-            class="surface-placeholder relative aspect-w-2 aspect-h-3 overflow-hidden rounded-lg dark:bg-zinc-700 md:hidden"
+            class="surface-placeholder relative aspect-w-2 aspect-h-3 overflow-hidden rounded-control dark:bg-zinc-700 md:hidden"
           >
             <Icon
               name="material-symbols:movie"
@@ -176,7 +176,7 @@
     >
       <button
         type="button"
-        class="cursor-pointer rounded bg-gray-100 px-10 py-1 text-sm text-gray-600 transition-colors hover:bg-gray-200 active:bg-gray-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:active:bg-zinc-600"
+        class="cursor-pointer rounded-xs bg-gray-100 px-10 py-1 text-sm text-gray-600 transition-colors hover:bg-gray-200 active:bg-gray-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:active:bg-zinc-600"
         @click="showAll = !showAll"
       >
         {{ showAll ? "收起" : `展开全部 ${data.length} 条更新` }}

@@ -86,6 +86,26 @@ tasks → services / common
 | Schema | `schemas/v2/user/login.ts` | Zod schema 对象 |
 | 工具/响应 | `common/response/not-found.ts` | `notFound` |
 
+## 前端圆角与弹窗规范
+
+### 语义化圆角（5 档，单点维护）
+- 所有圆角档位定义在 `apps/web/assets/css/surface.css` 的 `:root`（浅/深共用，**不要**在 `html.dark` 重复定义）：
+  - `--radius-xs: 6px`：小徽标/Tag、进度条、骨架小条、紧贴小元素；
+  - `--radius-control: 10px`：按钮、输入框、下拉框、分页项、分段条内块、内嵌小块、**番剧封面/海报**；
+  - `--radius-card: 12px`：常规卡片 `NCard`、`.surface-card` 容器、功能瓷砖、提示条 `NAlert`、Popover/Dropdown 浮层、移动端底部悬浮导航；
+  - `--radius-modal: 16px`：弹窗 `UniModal`/`NModal`/`NDialog`、抽屉 `NDrawer`；
+  - `--radius-pill: 9999px`：头像、开关、圆形图标按钮、胶囊筛选标签。
+- Tailwind 语义类统一使用 `rounded-xs` / `rounded-control` / `rounded-card` / `rounded-modal` / `rounded-pill`；旧类仅作兼容别名（`sm/DEFAULT/md -> xs`、`lg -> control`、`xl -> card`、`2xl/3xl -> modal`、`full -> pill`），新代码禁止再写旧类或任意值 `rounded-[...]`。
+- Naive UI 组件圆角统一由 `apps/web/components/ThemeProvider.vue` 的 `sharedRadiusThemeOverrides` 控制，浅/深主题共用，并引用上述 CSS 变量；**禁止**在 `NCard` / `NAlert` / `NModal` 等组件上写 `!rounded-*` 或内联 `border-radius`。
+- 嵌套法则：外层圆角 ≥ 内层圆角，相邻层通常差 1 档；紧贴嵌套尽量满足 `外层 ≈ 内层 + 间距`，禁止外方内圆。播放器视频画面（`#player-target-pc` / `#player-target-mobile`）保持 `rounded-xs` 6px 克制处理；全屏/全宽浮层与移动端全宽抽屉（加 `full-bleed-drawer`）保持贴边直角。
+- 改档位只改 `surface.css` 中 5 个变量；Tailwind 与 Naive UI 主题会自动跟随，深浅色不要分开定义圆角。
+
+### 弹窗规范（UniModal）
+- 新弹窗优先使用 `apps/web/components/Uni/Modal.vue`（Nuxt 自动导入为 `<UniModal>`），不要直接手写 `NModal` 或裸 `div rounded-modal`。
+- 统一特性：`v-model:show` 控制显隐；`title` / `subtitle` / `icon` 生成统一圆润头部与 `rounded-pill` 关闭按钮；`size`（`sm 380 / md 460 / lg 600 / xl 860`）或 `maxWidth` 自动以 `min(92vw, ...)` 适配手机宽度；内容 `max-h-[85vh]` 内部滚动；插槽支持 `#icon`、`#header`、`#header-extra`、`#footer`；背景浅色纯白 / 深色 `#18181c`，无边框。
+- 保留原有交互体验：必要时传 `:mask-closable` / `:close-on-esc`；监听 `@update:show`、`@close`、`@after-leave`。表单、确认/取消按钮的 loading 与关闭回调必须完整保留。
+- 页面视觉方向：无背景图页面优先采用无外层大卡片的开放式分区排版，卡片以无边框浅灰 `.surface-card` / `NCard` 为主，保持克制留白与统一圆角。
+
 ## 关键命令
 
 所有命令在仓库根目录执行：

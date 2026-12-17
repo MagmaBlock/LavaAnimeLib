@@ -5,7 +5,7 @@
       <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">用户列表</h1>
     </div>
 
-    <NCard :bordered="false" class="!rounded-xl">
+    <NCard :bordered="false">
       <NSpin :show="loading">
         <NDataTable
           :columns="columns"
@@ -39,7 +39,11 @@
       </NSpin>
     </NCard>
 
-    <NModal v-model:show="showPasswordModal" preset="dialog" title="修改用户密码" positive-text="确认修改" @positive-click="submitPasswordChange">
+    <UniModal
+      v-model:show="showPasswordModal"
+      size="sm"
+      title="修改用户密码"
+    >
       <NForm label-placement="top">
         <NFormItem label="用户">
           <NInput :value="`${selectedUser?.name || '—'}（${selectedUser?.email || '—'}）`" disabled />
@@ -48,74 +52,81 @@
           <NInput v-model:value="newPassword" type="password" placeholder="输入新密码" :minlength="7" :maxlength="64" />
         </NFormItem>
       </NForm>
-    </NModal>
+      <template #footer>
+        <NButton secondary @click="showPasswordModal = false">取消</NButton>
+        <NButton
+          secondary
+          type="primary"
+          :loading="savingPassword"
+          @click="submitPasswordChange"
+        >
+          确认修改
+        </NButton>
+      </template>
+    </UniModal>
 
-    <NModal v-model:show="showPermissionModal">
-      <NCard
-        :bordered="false"
-        title="编辑用户权限"
-        class="w-[calc(100vw-32px)] max-w-[440px]"
-      >
-        <div class="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
-          <span>用户</span>
-          <span class="break-all text-gray-600 dark:text-zinc-300">
-            {{ selectedUser?.name || "—" }}（{{ selectedUser?.email || "—" }}）
-          </span>
-        </div>
-        <NForm label-placement="top">
-          <NFormItem label="管理员权限">
+    <UniModal
+      v-model:show="showPermissionModal"
+      size="md"
+      title="编辑用户权限"
+    >
+      <div class="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
+        <span>用户</span>
+        <span class="break-all text-gray-600 dark:text-zinc-300">
+          {{ selectedUser?.name || "—" }}（{{ selectedUser?.email || "—" }}）
+        </span>
+      </div>
+      <NForm label-placement="top">
+        <NFormItem label="管理员权限">
+          <div class="flex items-center gap-2">
+            <NSwitch v-model:value="permissionForm.admin" />
+            <span class="text-xs text-gray-400">可访问管理后台与全部管理接口</span>
+          </div>
+        </NFormItem>
+        <NFormItem label="邀请白名单">
+          <div class="flex items-center gap-2">
+            <NSwitch v-model:value="permissionForm.invite" />
+            <span class="text-xs text-gray-400">
+              豁免邮箱验证与注册天数限制
+            </span>
+          </div>
+        </NFormItem>
+        <NFormItem label="单人月度额度覆盖">
+          <div class="flex flex-col gap-2">
             <div class="flex items-center gap-2">
-              <NSwitch v-model:value="permissionForm.admin" />
-              <span class="text-xs text-gray-400">可访问管理后台与全部管理接口</span>
-            </div>
-          </NFormItem>
-          <NFormItem label="邀请白名单">
-            <div class="flex items-center gap-2">
-              <NSwitch v-model:value="permissionForm.invite" />
+              <NSwitch v-model:value="permissionForm.useQuota" />
               <span class="text-xs text-gray-400">
-                豁免邮箱验证与注册天数限制
+                {{ permissionForm.useQuota ? "使用单人额度" : "沿用全局月度额度" }}
               </span>
             </div>
-          </NFormItem>
-          <NFormItem label="单人月度额度覆盖">
-            <div class="flex flex-col gap-2">
-              <div class="flex items-center gap-2">
-                <NSwitch v-model:value="permissionForm.useQuota" />
-                <span class="text-xs text-gray-400">
-                  {{ permissionForm.useQuota ? "使用单人额度" : "沿用全局月度额度" }}
-                </span>
-              </div>
-              <NInputNumber
-                v-if="permissionForm.useQuota"
-                v-model:value="permissionForm.inviteQuota"
-                :min="0"
-                :max="999"
-                :show-button="false"
-                style="width: 140px"
-              >
-                <template #suffix>个 / 月</template>
-              </NInputNumber>
-            </div>
-          </NFormItem>
-        </NForm>
-        <p class="text-xs leading-relaxed text-gray-400">
-          邀请白名单与单人额度仅在用户可访问「邀请好友」时生效；关闭单人额度后将沿用全局规则中的每月额度。
-        </p>
-        <template #footer>
-          <div class="flex flex-wrap justify-end gap-2">
-            <NButton secondary @click="showPermissionModal = false">取消</NButton>
-            <NButton
-              secondary
-              type="primary"
-              :loading="savingPermission"
-              @click="submitPermissionChange"
+            <NInputNumber
+              v-if="permissionForm.useQuota"
+              v-model:value="permissionForm.inviteQuota"
+              :min="0"
+              :max="999"
+              :show-button="false"
+              style="width: 140px"
             >
-              保存
-            </NButton>
+              <template #suffix>个 / 月</template>
+            </NInputNumber>
           </div>
-        </template>
-      </NCard>
-    </NModal>
+        </NFormItem>
+      </NForm>
+      <p class="text-xs leading-relaxed text-gray-400">
+        邀请白名单与单人额度仅在用户可访问「邀请好友」时生效；关闭单人额度后将沿用全局规则中的每月额度。
+      </p>
+      <template #footer>
+        <NButton secondary @click="showPermissionModal = false">取消</NButton>
+        <NButton
+          secondary
+          type="primary"
+          :loading="savingPermission"
+          @click="submitPermissionChange"
+        >
+          保存
+        </NButton>
+      </template>
+    </UniModal>
   </div>
 </template>
 
@@ -126,7 +137,6 @@ import dayjs from "dayjs";
 import {
   NButton,
   NTag,
-  NModal,
   NForm,
   NFormItem,
   NInput,
@@ -166,6 +176,7 @@ const showPasswordModal = ref(false);
 const showPermissionModal = ref(false);
 const selectedUser = ref<UserItem | null>(null);
 const newPassword = ref("");
+const savingPassword = ref(false);
 const savingPermission = ref(false);
 const permissionForm = reactive<{
   admin: boolean;
@@ -312,6 +323,7 @@ async function submitPasswordChange() {
     return;
   }
 
+  savingPassword.value = true;
   try {
     const result = await api.post("/v2/user/admin-change-password", {
       userID: selectedUser.value.id,
@@ -325,6 +337,8 @@ async function submitPasswordChange() {
     }
   } catch (_error) {
     message.error("修改密码失败");
+  } finally {
+    savingPassword.value = false;
   }
 }
 

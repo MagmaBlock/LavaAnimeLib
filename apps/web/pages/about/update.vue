@@ -19,7 +19,7 @@
           :href="CHANGELOG_REPO_URL"
           target="_blank"
           rel="noopener noreferrer"
-          class="surface-control inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-600 transition dark:text-zinc-300"
+          class="surface-control inline-flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium text-zinc-600 transition dark:text-zinc-300"
         >
           <Icon name="material-symbols:code" size="16" />
           GitHub 仓库
@@ -34,7 +34,7 @@
           v-for="filter in CHANGELOG_FILTERS"
           :key="filter.key"
           type="button"
-          class="shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm transition"
+          class="shrink-0 whitespace-nowrap rounded-pill px-3.5 py-1.5 text-sm transition"
           :class="
             activeFilter === filter.key
               ? 'bg-blue-100 font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
@@ -51,7 +51,7 @@
         <div
           v-for="index in 4"
           :key="index"
-          class="surface-card rounded-xl bg-[#F4F5F7] p-4 dark:bg-zinc-800/70"
+          class="surface-card bg-[#F4F5F7] p-4 dark:bg-zinc-800/70 rounded-card"
         >
           <div class="flex gap-2">
             <NSkeleton height="18px" width="56px" round />
@@ -67,7 +67,7 @@
       <!-- 错误 / 限流 -->
       <div
         v-else-if="errorMessage"
-        class="surface-card rounded-xl bg-[#F4F5F7] p-6 text-center dark:bg-zinc-800/70"
+        class="surface-card bg-[#F4F5F7] p-6 text-center dark:bg-zinc-800/70 rounded-card"
       >
         <Icon
           name="material-symbols:cloud-offline-outline"
@@ -79,7 +79,7 @@
         </p>
         <button
           type="button"
-          class="surface-control mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-blue-600 dark:text-blue-300"
+          class="surface-control mt-4 inline-flex items-center gap-1.5 rounded-pill px-4 py-1.5 text-sm font-medium text-blue-600 dark:text-blue-300"
           @click="load"
         >
           <Icon name="material-symbols:refresh" size="16" />
@@ -90,7 +90,7 @@
       <!-- 空态 -->
       <div
         v-else-if="!visibleGroups.length"
-        class="surface-card rounded-xl bg-[#F4F5F7] p-10 text-center dark:bg-zinc-800/70"
+        class="surface-card bg-[#F4F5F7] p-10 text-center dark:bg-zinc-800/70 rounded-card"
       >
         <Icon
           name="material-symbols:inbox-outline"

@@ -13,7 +13,7 @@
       </NButton>
     </div>
 
-    <NAlert type="info" :bordered="false" class="mb-4 !rounded-xl">
+    <NAlert type="info" :bordered="false" class="mb-4">
       首页按这里的顺序逐个展示合集，每个合集里再按分组展示番剧。尚未保存过时，这里显示的是当前首页正在使用的内容。保存后刷新首页即可看到变化，无需重新构建。
     </NAlert>
 
@@ -28,7 +28,6 @@
           v-for="(collection, collectionIndex) in collections"
           :key="collectionIndex"
           :bordered="false"
-          class="!rounded-xl"
         >
           <template #header>
             <div class="flex items-center gap-2">
@@ -94,7 +93,7 @@
             <div
               v-for="(group, groupIndex) in collection.content"
               :key="groupIndex"
-              class="surface-inset rounded-lg bg-gray-200/60 dark:bg-zinc-800 px-4 py-3"
+              class="surface-inset rounded-control bg-gray-200/60 dark:bg-zinc-800 px-4 py-3"
             >
               <div class="flex items-start gap-2">
                 <NInput

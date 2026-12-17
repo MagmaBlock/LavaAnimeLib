@@ -1,24 +1,12 @@
 <template>
   <!-- 深色模式弹窗设置 -->
-  <NModal
+  <UniModal
     :show="show"
-    @update:show="$emit('update:show', false)"
+    size="lg"
+    title="深色模式设置"
     class="select-none"
+    @update:show="$emit('update:show', $event)"
   >
-    <NCard
-      class="max-w-xl"
-      title="深色模式设置"
-      :bordered="false"
-      size="small"
-      role="dialog"
-      aria-modal="true"
-    >
-      <template #header-extra>
-        <i
-          class="bi bi-x-lg hover:text-blue-600 cursor-pointer ml-2"
-          @click="$emit('update:show', false)"
-        ></i>
-      </template>
       <NList hoverable clickable>
         <NListItem
           @click="settings.darkMode.enable = !settings.darkMode.enable"
@@ -39,7 +27,7 @@
         </NListItem>
       </NList>
       <NCollapseTransition :show="settings.darkMode.autoDarkMode">
-        <NSpace class="px-5 py-3">
+        <NSpace class="py-3">
           <NRadio
             :checked="settings.darkMode.autoMode == 'system'"
             @click="settings.darkMode.autoMode = 'system'"
@@ -54,7 +42,7 @@
           </NRadio>
         </NSpace>
         <NCollapseTransition :show="settings.darkMode.autoMode == 'system'">
-          <div class="px-5 pb-2 text-xs text-gray-400">
+          <div class="pb-2 text-xs text-gray-400">
             需要浏览器支持，番剧库才能获取到您系统的深色模式设定。<br />
             桌面端大部分浏览器均已支持此功能。<br />
             手机端 Chrome、Edge、FireFox、Via、X浏览器、Safari、360极速浏览器等支持此功能。<br />
@@ -63,7 +51,7 @@
         </NCollapseTransition>
         <!-- 跟随的时间设置面版 -->
         <NCollapseTransition :show="settings.darkMode.autoMode == 'time'">
-          <div class="px-5 py-3">
+          <div class="py-3">
             <NSpace vertical>
               <!-- <n-slider v-model:value="settings.darkMode.now" :step="1" :min="0" :max="23" /> -->
               <div>
@@ -98,8 +86,7 @@
           </div>
         </NCollapseTransition>
       </NCollapseTransition>
-    </NCard>
-  </NModal>
+  </UniModal>
 </template>
 
 <script setup>

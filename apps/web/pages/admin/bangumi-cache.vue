@@ -5,7 +5,7 @@
       <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Bangumi 数据同步</h1>
     </div>
 
-    <NCard :bordered="false" class="!rounded-xl mb-4">
+    <NCard :bordered="false" class="mb-4">
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-[160px_minmax(260px,360px)_1fr] lg:items-end">
         <div class="space-y-2">
           <div class="text-sm font-medium text-gray-800 dark:text-gray-200">自动更新</div>
@@ -22,7 +22,7 @@
       </div>
     </NCard>
 
-    <NCard :bordered="false" class="!rounded-xl mb-4">
+    <NCard :bordered="false" class="mb-4">
       <div class="flex items-center justify-between mb-3">
         <div class="text-sm font-medium text-gray-800 dark:text-gray-200">同步进度</div>
         <div class="text-xs text-gray-400">
@@ -71,7 +71,7 @@
       </div>
     </NCard>
 
-    <NCard :bordered="false" class="!rounded-xl">
+    <NCard :bordered="false">
       <NDataTable remote :loading="loading" :columns="columns" :data="rows" :pagination="pagination" :row-key="(row) => row.bgmID" @update:page="handlePageChange" @update:page-size="handlePageSizeChange" />
     </NCard>
   </div>

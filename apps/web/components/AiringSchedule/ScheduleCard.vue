@@ -6,10 +6,10 @@
     :class="item.inSite ? '' : 'opacity-80 transition hover:opacity-100'"
   >
     <div
-      class="surface-card flex h-full flex-col gap-2 rounded-xl bg-[#F4F5F7] p-2 transition hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800"
+      class="surface-card flex h-full flex-col gap-2 bg-[#F4F5F7] p-2 transition hover:bg-[#ECEEF1] dark:bg-zinc-800/80 dark:hover:bg-zinc-800 rounded-card"
     >
       <div
-        class="surface-placeholder relative aspect-w-2 aspect-h-3 w-full overflow-hidden rounded-lg dark:bg-zinc-700"
+        class="surface-placeholder relative aspect-w-2 aspect-h-3 w-full overflow-hidden rounded-control dark:bg-zinc-700"
       >
         <div class="absolute inset-0">
           <UniLazyImage :src="item.poster" :alt="item.name" />
@@ -29,19 +29,19 @@
         <div class="flex flex-wrap items-center gap-1 text-[11px] leading-4">
           <span
             v-if="item.updatedToday"
-            class="rounded bg-blue-50 px-1.5 py-0.5 font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+            class="rounded-xs bg-blue-50 px-1.5 py-0.5 font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
           >
             今日已更新
           </span>
           <span
             v-if="episodeLabel"
-            class="rounded bg-white/80 px-1.5 py-0.5 text-gray-600 dark:bg-zinc-700/70 dark:text-gray-300"
+            class="rounded-xs bg-white/80 px-1.5 py-0.5 text-gray-600 dark:bg-zinc-700/70 dark:text-gray-300"
           >
             更至{{ episodeLabel }}
           </span>
           <span
             v-if="item.isFollowed"
-            class="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
+            class="rounded-xs bg-amber-50 px-1.5 py-0.5 font-medium text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
           >
             已追
           </span>

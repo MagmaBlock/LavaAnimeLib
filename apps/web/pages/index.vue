@@ -3,7 +3,7 @@
     <!-- 浏览器升级提示 -->
     <div
       v-if="notSupport"
-      class="bg-orange-100 dark:bg-orange-950 p-4 text-xs lg:rounded-md lg:mb-4 select-all"
+      class="bg-orange-100 dark:bg-orange-950 p-4 text-xs lg:rounded-xs lg:mb-4 select-all"
     >
       当前浏览器内核 {{ ua.getEngine().name }}
       {{ ua.getEngine().version }} 过旧，界面样式和功能可能发生异常。<br />
@@ -14,7 +14,7 @@
     <div class="px-4 pt-4 sm:mb-6 sm:px-0 sm:pt-0">
       <NuxtLink
         to="/airing-schedule"
-        class="surface-control inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-gray-600 transition active:scale-[0.98] dark:text-gray-300"
+        class="surface-control inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm text-gray-600 transition active:scale-[0.98] dark:text-gray-300"
       >
         <Icon name="fluent:calendar-ltr-24-regular" width="16" height="16" />
         <span>新番时间表</span>

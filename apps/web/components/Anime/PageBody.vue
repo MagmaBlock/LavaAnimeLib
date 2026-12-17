@@ -60,7 +60,7 @@ async function handleUploadLocalSubtitle(file: File) {
     class="grid grid-cols-3 gap-6 w-full"
   >
     <NFlex vertical :size="16" class="col-span-2">
-      <div id="player-target-pc" class="rounded-md overflow-clip"></div>
+      <div id="player-target-pc" class="rounded-xs overflow-clip"></div>
       <AnimeCardBasic>
         <div class="flex flex-col gap-2">
           <AnimeSubtitleControl
@@ -153,7 +153,7 @@ async function handleUploadLocalSubtitle(file: File) {
 
   <!-- 移动端层叠布局 -->
   <div v-show="!isDesktop">
-    <div id="player-target-mobile" class="overflow-clip sm:rounded-md"></div>
+    <div id="player-target-mobile" class="overflow-clip sm:rounded-xs"></div>
     <AnimeNotice :notice="props.notice" />
     <AnimeMetaCardMini
       :la-i-d="props.anime.laID"

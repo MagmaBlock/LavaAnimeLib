@@ -7,7 +7,7 @@
 
     <NTabs v-model:value="activeTab" type="line" animated class="px-3">
       <NTabPane name="index" tab="文件索引">
-    <NCard :bordered="false" class="!rounded-xl mb-4">
+    <NCard :bordered="false" class="mb-4">
       <div class="flex flex-wrap items-end gap-4">
         <div class="flex-1 min-w-[200px]">
           <div class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">存储节点</div>
@@ -38,7 +38,7 @@
     </NCard>
 
     <template v-if="selectedDrive">
-      <NCard v-if="refreshStatus" :bordered="false" class="!rounded-xl mb-4" size="small">
+      <NCard v-if="refreshStatus" :bordered="false" class="mb-4" size="small">
         <div class="flex items-center justify-between mb-3">
           <div class="text-sm font-medium text-gray-800 dark:text-gray-200">索引刷新进度</div>
           <NTag
@@ -85,25 +85,25 @@
       </NCard>
 
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-        <NCard :bordered="false" class="!rounded-xl" size="small">
+        <NCard :bordered="false" size="small">
           <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">文件总数</div>
           <div class="text-xl font-bold text-gray-800 dark:text-gray-200">
             {{ stats.totalFiles.toLocaleString() }}
           </div>
         </NCard>
-        <NCard :bordered="false" class="!rounded-xl" size="small">
+        <NCard :bordered="false" size="small">
           <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">目录数</div>
           <div class="text-xl font-bold text-gray-800 dark:text-gray-200">
             {{ stats.totalDirs.toLocaleString() }}
           </div>
         </NCard>
-        <NCard :bordered="false" class="!rounded-xl" size="small">
+        <NCard :bordered="false" size="small">
           <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">已删除记录</div>
           <div class="text-xl font-bold text-gray-800 dark:text-gray-200">
             {{ stats.deletedFiles.toLocaleString() }}
           </div>
         </NCard>
-        <NCard :bordered="false" class="!rounded-xl" size="small">
+        <NCard :bordered="false" size="small">
           <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">最后索引时间</div>
           <div class="text-lg font-bold text-gray-800 dark:text-gray-200">
             {{ stats.lastIndexedAt ? dayjs(stats.lastIndexedAt).format('MM-DD HH:mm') : '从未' }}
@@ -111,7 +111,7 @@
         </NCard>
       </div>
 
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <!-- Mode toggle + filters -->
         <div class="flex flex-wrap items-center gap-3 mb-4">
           <NButtonGroup>
@@ -236,7 +236,11 @@
       </NTabPane>
     </NTabs>
 
-    <NModal v-model:show="refreshDirModal" preset="card" title="刷新目录索引" class="!max-w-md">
+    <UniModal
+      v-model:show="refreshDirModal"
+      size="md"
+      title="刷新目录索引"
+    >
       <NForm label-placement="top">
         <NFormItem label="目录路径" required>
           <NInput
@@ -246,14 +250,12 @@
         </NFormItem>
       </NForm>
       <template #footer>
-        <NSpace justify="end">
-          <NButton @click="refreshDirModal = false">取消</NButton>
-          <NButton type="primary" :loading="refreshingDir" @click="doRefreshDir">
-            开始刷新
-          </NButton>
-        </NSpace>
+        <NButton @click="refreshDirModal = false">取消</NButton>
+        <NButton type="primary" :loading="refreshingDir" @click="doRefreshDir">
+          开始刷新
+        </NButton>
       </template>
-    </NModal>
+    </UniModal>
   </div>
 </template>
 

@@ -45,16 +45,16 @@
       >
         <div class="col-span-3">
           <div
-            class="surface-placeholder aspect-w-16 aspect-h-9 w-full rounded-md"
+            class="surface-placeholder aspect-w-16 aspect-h-9 w-full rounded-xs"
           ></div>
         </div>
         <div class="col-span-4 flex flex-col">
-          <div class="surface-placeholder h-6 w-3/4 rounded"></div>
+          <div class="surface-placeholder h-6 w-3/4 rounded-xs"></div>
           <div class="flex-1"></div>
           <div class="space-y-1">
-            <div class="surface-placeholder h-3 w-2/3 rounded"></div>
-            <div class="surface-placeholder h-3 w-1/2 rounded"></div>
-            <div class="surface-placeholder h-3 w-3/5 rounded"></div>
+            <div class="surface-placeholder h-3 w-2/3 rounded-xs"></div>
+            <div class="surface-placeholder h-3 w-1/2 rounded-xs"></div>
+            <div class="surface-placeholder h-3 w-3/5 rounded-xs"></div>
           </div>
         </div>
       </div>
@@ -101,7 +101,7 @@
     <!-- 空状态 -->
     <div
       v-else
-      class="surface-card rounded-xl bg-[#F4F5F7] py-8 dark:bg-zinc-800/80"
+      class="surface-card bg-[#F4F5F7] py-8 dark:bg-zinc-800/80 rounded-card"
     >
       <NEmpty description="什么也没有看过" />
     </div>

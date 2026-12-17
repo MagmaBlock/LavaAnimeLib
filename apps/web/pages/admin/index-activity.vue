@@ -19,7 +19,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-7 gap-4">
       <div class="lg:col-span-3">
-        <NCard title="样式预览" :bordered="false" class="!rounded-xl">
+        <NCard title="样式预览" :bordered="false">
           <template #header-extra>
             <NTag :type="store.activityCard.enable ? 'success' : 'default'" size="small" round>
               {{ store.activityCard.enable ? '已启用' : '已禁用' }}
@@ -35,14 +35,14 @@
               >
                 <img
                   :src="store.activityCard.image"
-                  class="w-full rounded-lg transition active:scale-95 hover:brightness-110"
+                  class="w-full rounded-control transition active:scale-95 hover:brightness-110"
                   @error="($event.target as HTMLImageElement).style.display = 'none'"
                 />
               </a>
               <img
                 v-else
                 :src="store.activityCard.image"
-                class="w-full rounded-lg transition active:scale-95 hover:brightness-110"
+                class="w-full rounded-control transition active:scale-95 hover:brightness-110"
                 @error="($event.target as HTMLImageElement).style.display = 'none'"
               />
             </div>
@@ -52,7 +52,7 @@
       </div>
 
       <div class="lg:col-span-4">
-        <NCard title="活动卡片配置" :bordered="false" class="!rounded-xl">
+        <NCard title="活动卡片配置" :bordered="false">
           <NForm label-placement="left" label-width="auto" :show-feedback="false">
             <NFormItem label="开启活动卡片">
               <NSwitch v-model:value="store.activityCard.enable" />

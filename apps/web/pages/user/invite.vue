@@ -15,7 +15,7 @@
               <h2 class="text-lg font-medium">我的邀请人</h2>
             </div>
             <div
-              class="surface-raised flex items-center gap-3 rounded-xl px-3 py-3"
+              class="surface-raised flex items-center gap-3 rounded-card px-3 py-3"
             >
               <template v-if="overview.invitedBy.source === 'user'">
                 <NAvatar
@@ -44,7 +44,7 @@
               </template>
               <template v-else>
                 <div
-                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
                 >
                   <Icon
                     name="fluent:shield-checkmark-24-regular"
@@ -86,13 +86,12 @@
                 v-if="!overview.policy.enabled"
                 type="warning"
                 :bordered="false"
-                class="!rounded-lg"
               >
                 管理员已关闭用户自助邀请功能
               </NAlert>
 
               <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <div class="surface-raised rounded-lg p-3">
+                <div class="surface-raised rounded-control p-3">
                   <div class="mb-1 text-[11px] text-gray-400">邮箱验证</div>
                   <div
                     class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed"
@@ -120,7 +119,7 @@
                   </div>
                 </div>
 
-                <div class="surface-raised rounded-lg p-3">
+                <div class="surface-raised rounded-control p-3">
                   <div class="mb-1 text-[11px] text-gray-400">注册天数</div>
                   <div
                     class="flex items-start gap-1.5 text-xs leading-relaxed"
@@ -137,7 +136,7 @@
                   </div>
                 </div>
 
-                <div class="surface-raised rounded-lg p-3">
+                <div class="surface-raised rounded-control p-3">
                   <div class="mb-1 text-[11px] text-gray-400">本月额度</div>
                   <div
                     class="flex items-start gap-1.5 text-xs leading-relaxed"
@@ -168,7 +167,7 @@
                   v-for="option in expireOptions"
                   :key="expireKey(option)"
                   type="button"
-                  class="rounded-full px-3.5 py-1.5 text-sm transition"
+                  class="rounded-pill px-3.5 py-1.5 text-sm transition"
                   :class="
                     selectedExpire === option
                       ? 'bg-blue-600 text-white dark:bg-blue-500'
@@ -230,7 +229,7 @@
 
             <div
               v-if="codeCounts.total === 0"
-              class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70"
+              class="surface-card bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70 rounded-card"
             >
               <div class="text-sm text-gray-500 dark:text-gray-400">
                 还没有生成邀请码
@@ -297,7 +296,7 @@
 
               <div
                 v-if="filteredCodes.length === 0"
-                class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70"
+                class="surface-card bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70 rounded-card"
               >
                 <div class="text-sm text-gray-500 dark:text-gray-400">
                   当前筛选条件下没有邀请码
@@ -317,7 +316,7 @@
                   <div
                     v-for="item in pagedCodes.items"
                     :key="item.code"
-                    class="surface-raised rounded-xl p-3"
+                    class="surface-raised rounded-card p-3"
                   >
                     <div class="flex flex-wrap items-center gap-2">
                       <span
@@ -420,7 +419,7 @@
 
             <div
               v-if="friendCounts.total === 0"
-              class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70"
+              class="surface-card bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70 rounded-card"
             >
               <div class="text-sm text-gray-500 dark:text-gray-400">
                 还没有好友通过你的邀请码注册
@@ -471,7 +470,7 @@
 
               <div
                 v-if="filteredFriends.length === 0"
-                class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70"
+                class="surface-card bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70 rounded-card"
               >
                 <div class="text-sm text-gray-500 dark:text-gray-400">
                   当前筛选条件下没有好友
@@ -491,7 +490,7 @@
                   <div
                     v-for="friend in pagedFriends.items"
                     :key="friend.id"
-                    class="surface-raised flex items-center gap-3 rounded-xl px-3 py-2.5"
+                    class="surface-raised flex items-center gap-3 rounded-card px-3 py-2.5"
                   >
                     <NAvatar
                       round
@@ -508,7 +507,7 @@
                         </span>
                         <span
                           v-if="friend.source === 'admin'"
-                          class="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+                          class="shrink-0 rounded-xs bg-blue-50 px-1.5 py-0.5 text-[11px] text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
                         >
                           系统签发
                         </span>
@@ -543,7 +542,7 @@
 
         <div
           v-else-if="!loading"
-          class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70"
+          class="surface-card bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/70 rounded-card"
         >
           <NEmpty description="暂未获取到邀请信息" />
         </div>

@@ -5,7 +5,7 @@
       <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">实时在线</h1>
     </div>
 
-    <NCard :bordered="false" class="!rounded-xl mb-4" size="small">
+    <NCard :bordered="false" class="mb-4" size="small">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
           <NSwitch v-model:value="autoRefresh" size="small" />
@@ -24,10 +24,10 @@
     </NCard>
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-4">
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-900/30"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-blue-50 dark:bg-blue-900/30"
           >
             <Icon
               icon="fluent:eye-24-regular"
@@ -50,10 +50,10 @@
         </NSpace>
       </NCard>
 
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-900/30"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 dark:bg-emerald-900/30"
           >
             <Icon
               icon="fluent:people-24-regular"
@@ -74,10 +74,10 @@
         </NSpace>
       </NCard>
 
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-violet-50 dark:bg-violet-900/30"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-violet-50 dark:bg-violet-900/30"
           >
             <Icon
               icon="fluent:movies-and-tv-24-regular"
@@ -96,10 +96,10 @@
         </NSpace>
       </NCard>
 
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-900/30"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-amber-50 dark:bg-amber-900/30"
           >
             <Icon
               icon="fluent:collections-24-regular"
@@ -119,7 +119,7 @@
       </NCard>
     </div>
 
-    <NCard :bordered="false" class="!rounded-xl mt-4">
+    <NCard :bordered="false" class="mt-4">
       <template #header>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -139,7 +139,7 @@
       <AdminPresenceTrendChart :points="history?.points ?? []" />
     </NCard>
 
-    <NCard :bordered="false" class="!rounded-xl mt-4">
+    <NCard :bordered="false" class="mt-4">
       <template #header>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-sm font-medium text-gray-800 dark:text-gray-200">在线用户</span>

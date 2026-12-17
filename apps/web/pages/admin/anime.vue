@@ -7,7 +7,7 @@
       </h1>
     </div>
 
-    <NCard :bordered="false" class="!rounded-xl mb-4">
+    <NCard :bordered="false" class="mb-4">
       <div class="flex flex-wrap items-end gap-3">
         <div class="flex-1 min-w-[220px] space-y-1.5">
           <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -32,7 +32,7 @@
       </div>
     </NCard>
 
-    <NCard :bordered="false" class="!rounded-xl">
+    <NCard :bordered="false">
       <NTabs
         v-model:value="activeTab"
         type="line"
@@ -81,16 +81,15 @@
     </NCard>
 
     <!-- 从文件索引识别番剧 -->
-    <NModal
+    <UniModal
       v-model:show="libraryModal"
-      preset="card"
+      size="xl"
       title="识别入库"
-      class="!w-[860px] max-w-[calc(100vw-32px)]"
       :mask-closable="!libraryApplying && !libraryScanning"
     >
       <div class="space-y-4">
         <!-- 自动规则 -->
-        <section class="surface-inset rounded-lg bg-gray-200/60 p-3 dark:bg-zinc-800">
+        <section class="surface-inset rounded-control bg-gray-200/60 p-3 dark:bg-zinc-800">
           <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-sm font-medium text-gray-800 dark:text-gray-200">自动规则</div>
@@ -136,7 +135,7 @@
         </section>
 
         <!-- 扫描 -->
-        <section class="surface-inset rounded-lg bg-gray-200/60 p-3 dark:bg-zinc-800">
+        <section class="surface-inset rounded-control bg-gray-200/60 p-3 dark:bg-zinc-800">
           <div class="flex flex-wrap items-end gap-3">
             <div class="flex-1 min-w-[240px] space-y-1.5">
               <div class="text-sm font-medium text-gray-800 dark:text-gray-200">扫描节点</div>
@@ -194,7 +193,7 @@
 
         <div
           v-if="libraryPreview && !libraryPreview.canApply"
-          class="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+          class="rounded-control border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
         >
           <div class="font-medium mb-0.5">扫描健康检查未通过，暂不允许执行</div>
           <div>{{ libraryPreview.blockedReason ?? "请先完成一次成功的全量扫描" }}</div>
@@ -256,7 +255,7 @@
             <div
               v-for="item in libraryPreview.renamed"
               :key="item.id"
-              class="rounded-lg surface-inset bg-gray-200/60 px-3 py-2 mb-1.5 dark:bg-zinc-800"
+              class="rounded-control surface-inset bg-gray-200/60 px-3 py-2 mb-1.5 dark:bg-zinc-800"
             >
               <div class="flex items-start gap-2">
                 <NCheckbox v-model:checked="librarySelection.renamed[item.id]" />
@@ -328,7 +327,7 @@
       </div>
 
       <template #footer>
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex w-full flex-wrap items-center justify-between gap-3">
           <div class="text-xs text-gray-400">
             执行只处理勾选条目；无法识别的目录不会写入。名称不一致默认不勾选，需人工确认。
           </div>
@@ -345,20 +344,21 @@
           </div>
         </div>
       </template>
-    </NModal>
+    </UniModal>
 
     <!-- 新建 / 编辑 drawer -->
     <NDrawer
       v-model:show="animeDrawer"
       :width="isMobile ? '100%' : 520"
       placement="right"
+      :class="isMobile ? 'full-bleed-drawer' : ''"
     >
       <NDrawerContent
         :title="drawerMode === 'create' ? '新建番剧' : '编辑番剧'"
         closable
       >
         <div class="space-y-5">
-          <section class="surface-inset rounded-lg bg-gray-200/60 p-3 dark:bg-zinc-800">
+          <section class="surface-inset rounded-control bg-gray-200/60 p-3 dark:bg-zinc-800">
             <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
               从目录名自动填充
             </div>
@@ -520,6 +520,7 @@
       v-model:show="auditDrawer"
       :width="isMobile ? '100%' : 520"
       placement="right"
+      :class="isMobile ? 'full-bleed-drawer' : ''"
     >
       <NDrawerContent title="最近操作" closable>
         <div v-if="auditLoading" class="py-8 text-center text-sm text-gray-400">
@@ -532,7 +533,7 @@
           <div
             v-for="item in auditList"
             :key="item.id"
-            class="rounded-lg surface-inset bg-gray-200/60 p-3 dark:bg-zinc-800"
+            class="rounded-control surface-inset bg-gray-200/60 p-3 dark:bg-zinc-800"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -548,7 +549,7 @@
             </div>
             <pre
               v-if="item.after_json"
-              class="mt-2 max-h-36 overflow-auto whitespace-pre-wrap break-all rounded bg-white/60 p-2 text-[11px] leading-relaxed text-gray-500 dark:bg-zinc-900/40 dark:text-gray-400"
+              class="mt-2 max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-xs bg-white/60 p-2 text-[11px] leading-relaxed text-gray-500 dark:bg-zinc-900/40 dark:text-gray-400"
             >{{ formatAuditJson(item.after_json) }}</pre>
           </div>
         </div>

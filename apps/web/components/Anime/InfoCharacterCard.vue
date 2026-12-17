@@ -1,8 +1,8 @@
 <template>
-  <div class="flex min-w-0 gap-3 rounded-md bg-white p-3 transition-colors dark:bg-zinc-950/40 dark:hover:bg-zinc-900">
+  <div class="flex min-w-0 gap-3 rounded-xs bg-white p-3 transition-colors dark:bg-zinc-950/40 dark:hover:bg-zinc-900">
     <NuxtLink
       :to="`/bangumi-wiki/character/${char.id}`"
-      class="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-gray-200 dark:bg-zinc-700"
+      class="h-14 w-14 shrink-0 overflow-hidden rounded-xs bg-gray-200 dark:bg-zinc-700"
     >
       <img
         v-if="char.images?.grid"

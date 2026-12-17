@@ -7,10 +7,10 @@
     }"
   >
     <div
-      class="grid grid-cols-7 gap-x-3 w-80 select-none rounded-md cursor-pointer transition-transform active:scale-95"
+      class="grid grid-cols-7 gap-x-3 w-80 select-none rounded-control cursor-pointer transition-transform active:scale-95"
     >
       <div class="col-span-3">
-        <div class="relative w-full rounded-md overflow-hidden">
+        <div class="relative w-full rounded-control overflow-hidden">
           <div class="aspect-w-16 aspect-h-9">
             <img
               v-if="record?.animeData?.images?.poster"
@@ -37,11 +37,11 @@
                   {{ getMins(record?.totalTime) }}
                 </div>
                 <div
-                  class="absolute bg-white/90 rounded h-[3px]"
+                  class="absolute bg-white/90 rounded-xs h-[3px]"
                   :style="{ width: getPercent + '%' }"
                 ></div>
                 <div
-                  class="absolute bg-white/40 rounded h-[3px] w-[100%]"
+                  class="absolute bg-white/40 rounded-xs h-[3px] w-[100%]"
                 ></div>
               </div>
             </div>

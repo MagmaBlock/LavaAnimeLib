@@ -20,10 +20,10 @@ const posterUrl = computed(() => {
 <template>
   <!-- 卡片 -->
   <div
-    class="relative box-content overflow-hidden select-none rounded-md transition ease-out border-2 border-white/0 hover:border-2 hover:border-blue-600 hover:lg:brightness-90"
+    class="relative box-content overflow-hidden select-none rounded-control transition ease-out border-2 border-white/0 hover:border-2 hover:border-blue-600 hover:lg:brightness-90"
     @contextmenu="handleMenu"
   >
-    <div class="surface-placeholder absolute inset-0 h-full w-full dark:bg-gray-500"></div>
+    <div class="surface-placeholder absolute inset-0 h-full w-full dark:bg-zinc-700"></div>
 
     <!-- 上半：海报 + 标题 -->
     <div class="relative cursor-pointer overflow-hidden">
@@ -61,13 +61,13 @@ const posterUrl = computed(() => {
             <!-- Special Tags -->
             <div
               v-if="anime?.type?.bdrip"
-              class="ml-0.5 inline-block rounded px-1.5 text-xs font-medium bg-blue-400 bg-opacity-50 backdrop-blur-sm"
+              class="ml-0.5 inline-block rounded-xs px-1.5 text-xs font-medium bg-blue-400 bg-opacity-50 backdrop-blur-sm"
             >
               BD
             </div>
             <div
               v-if="anime?.type?.nsfw"
-              class="ml-0.5 inline-block rounded px-1.5 text-xs font-medium bg-yellow-300 bg-opacity-50 backdrop-blur-sm"
+              class="ml-0.5 inline-block rounded-xs px-1.5 text-xs font-medium bg-yellow-300 bg-opacity-50 backdrop-blur-sm"
             >
               NSFW
             </div>
@@ -75,7 +75,7 @@ const posterUrl = computed(() => {
         </div>
         <!-- 额外 Tag -->
         <span
-          class="absolute top-1 right-1 bg-blue-600 backdrop-blur bg-opacity-60 text-white text-xs font-semibold rounded px-1.5 py-0.5"
+          class="absolute top-1 right-1 bg-blue-600 backdrop-blur bg-opacity-60 text-white text-xs font-semibold rounded-xs px-1.5 py-0.5"
           v-if="anime?.relation"
         >
           {{ anime.relation }}
@@ -103,7 +103,7 @@ const posterUrl = computed(() => {
           <ContainerMenuLarge v-model:show="showMenu" v-if="anime?.id">
             <template #trigger>
               <div
-                class="grid place-items-center cursor-pointer rounded p-1.5 hover:bg-black/20"
+                class="grid place-items-center cursor-pointer rounded-xs p-1.5 hover:bg-black/20"
               >
                 <Icon name="bi:list" />
               </div>

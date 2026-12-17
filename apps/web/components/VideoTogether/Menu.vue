@@ -1,44 +1,25 @@
 <template>
   <!-- VideoTogether 弹窗 -->
-  <NModal
+  <UniModal
     :show="show"
+    size="md"
+    icon="material-symbols:group"
+    title="VideoTogether"
     class="select-none"
     @update:show="(value) => emit('update:show', value)"
   >
-    <div
-      class="w-[min(92vw,460px)] rounded-2xl bg-white p-5 text-gray-800 dark:bg-[#18181c] dark:text-zinc-100"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex min-w-0 items-center gap-2.5">
-          <div
-            class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
-          >
-            <Icon name="material-symbols:group" size="20" />
-          </div>
-          <div class="min-w-0">
-            <h3 class="truncate text-base font-semibold">VideoTogether</h3>
-            <p class="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-              <span
-                class="h-1.5 w-1.5 rounded-full"
-                :class="isEnable ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-zinc-600'"
-              ></span>
-              {{ isEnable ? "已开启，页面右下角会出现悬浮图标" : "当前未开启" }}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-gray-500 transition hover:bg-black/5 active:scale-90 dark:text-gray-400 dark:hover:bg-white/10"
-          aria-label="关闭"
-          @click="emit('update:show', false)"
-        >
-          <Icon name="material-symbols:close" size="20" />
-        </button>
-      </div>
+    <template #header>
+      <h3 class="truncate text-base font-semibold">VideoTogether</h3>
+      <p class="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+        <span
+          class="h-1.5 w-1.5 rounded-pill"
+          :class="isEnable ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-zinc-600'"
+        ></span>
+        {{ isEnable ? "已开启，页面右下角会出现悬浮图标" : "当前未开启" }}
+      </p>
+    </template>
 
-      <p class="mt-4 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+      <p class="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
         您可以使用此功能与其他番剧库用户一起观看视频。<br />
         在右下角悬浮窗中创建房间，并与其他用户分享您的房间。
       </p>
@@ -79,8 +60,7 @@
           <NSwitch v-model:value="isEnable" />
         </div>
       </div>
-    </div>
-  </NModal>
+  </UniModal>
 </template>
 
 <script lang="ts" setup>

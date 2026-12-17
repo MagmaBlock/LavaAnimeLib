@@ -15,6 +15,23 @@
  *   .surface-placeholder 骨架、占位块（比卡片更深一档，示意「这里是空的」）
  */
 
+/*
+ * 全局语义化圆角（模式无关，浅/深共用；Tailwind 与 Naive UI 主题均引用这些变量）。
+ * 修改档位只需改这里：
+ *   xs      6px   小徽标 / 进度条 / 紧贴小元素 / 骨架小条
+ *   control 10px  按钮 / 输入框 / 下拉 / 分页项 / 分段内块 / 内嵌小块 / 番剧封面海报
+ *   card    12px  常规卡片 / .surface-card / 功能瓷砖 / 提示条 / 浮层 / 移动端底部导航
+ *   modal   16px  模态弹窗 / 抽屉
+ *   pill    9999px 头像 / 开关 / 圆形图标按钮 / 胶囊标签
+ */
+:root {
+  --radius-xs: 6px;
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-pill: 9999px;
+}
+
 :root {
   --surface-control: #f0f1f3;
   --surface-control-hover: #e6e8ec;
@@ -101,4 +118,20 @@ html:not(.dark) .n-modal .n-card .n-card-header,
 html:not(.dark) .n-drawer .n-card .n-card__action,
 html:not(.dark) .n-modal .n-card .n-card__action {
   background-color: #f4f5f7;
+}
+
+/*
+ * 所有 NModal 壳子（preset card / dialog / 裸 NCard / 裸 div）统一 16px。
+ * NModal 会把 n-modal class 合并到弹窗根节点；变量需要 !important 覆盖
+ * Naive UI 通过内联 style 注入的 --n-border-radius，border-radius 兜底裸 div。
+ */
+html .n-modal {
+  --n-border-radius: var(--radius-modal) !important;
+  border-radius: var(--radius-modal);
+}
+
+/* 全宽/全屏抽屉保持贴边直角，避免屏幕边缘露出圆角缺口 */
+html .n-drawer.full-bleed-drawer {
+  --n-border-radius: 0px !important;
+  border-radius: 0 !important;
 }

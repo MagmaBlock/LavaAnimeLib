@@ -9,13 +9,13 @@
       >
         <img
           :src="store.activityCard.image"
-          class="rounded transition active:scale-95 hover:brightness-110"
+          class="rounded-xs transition active:scale-95 hover:brightness-110"
         />
       </a>
       <img
         v-else
         :src="store.activityCard.image"
-        class="rounded transition active:scale-95 hover:brightness-110"
+        class="rounded-xs transition active:scale-95 hover:brightness-110"
       />
     </div>
   </Transition>
