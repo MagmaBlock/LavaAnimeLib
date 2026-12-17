@@ -1,15 +1,19 @@
 import type {
+  InviteCodeSource,
+  InviteCodeStatus,
   InvitedUserItem,
   UserInviteCodeItem,
 } from "@lavaanime/shared";
 
 export const USER_INVITE_PAGE_SIZE = 10;
 
+export type InviteCodeStatusFilter = "all" | InviteCodeStatus;
+export type InviteCodeSourceFilter = "all" | InviteCodeSource;
+
 export interface InviteCodeFilterState {
-  hideAdmin: boolean;
-  hideUsed: boolean;
-  hideExpired: boolean;
-  hideRevoked: boolean;
+  status: InviteCodeStatusFilter;
+  source: InviteCodeSourceFilter;
+  keyword: string;
 }
 
 export interface InviteCodeFilterCounts {
@@ -42,27 +46,33 @@ export function getInviteCodeCounts(
   return counts;
 }
 
+export function createAllInviteCodeFilters(): InviteCodeFilterState {
+  return { status: "all", source: "all", keyword: "" };
+}
+
 export function createDefaultInviteCodeFilters(
   codes: readonly UserInviteCodeItem[],
   isAdmin: boolean,
 ): InviteCodeFilterState {
   const hasAdminCodes = codes.some((item) => item.source === "admin");
   return {
-    hideAdmin: isAdmin && hasAdminCodes,
-    hideUsed: false,
-    hideExpired: false,
-    hideRevoked: false,
+    status: "all",
+    source: isAdmin && hasAdminCodes ? "user" : "all",
+    keyword: "",
   };
+}
+
+export function normalizeInviteKeyword(keyword: string): string {
+  return (keyword ?? "").trim().toLowerCase();
 }
 
 export function isInviteCodeFilterActive(
   filters: InviteCodeFilterState,
 ): boolean {
   return (
-    filters.hideAdmin ||
-    filters.hideUsed ||
-    filters.hideExpired ||
-    filters.hideRevoked
+    filters.status !== "all" ||
+    filters.source !== "all" ||
+    normalizeInviteKeyword(filters.keyword).length > 0
   );
 }
 
@@ -70,17 +80,27 @@ export function filterInviteCodes(
   codes: readonly UserInviteCodeItem[],
   filters: InviteCodeFilterState,
 ): UserInviteCodeItem[] {
+  const keyword = normalizeInviteKeyword(filters.keyword);
   return codes.filter((item) => {
-    if (filters.hideAdmin && item.source === "admin") return false;
-    if (filters.hideUsed && item.status === "used") return false;
-    if (filters.hideExpired && item.status === "expired") return false;
-    if (filters.hideRevoked && item.status === "revoked") return false;
-    return true;
+    if (filters.status !== "all" && item.status !== filters.status) {
+      return false;
+    }
+    if (filters.source !== "all" && item.source !== filters.source) {
+      return false;
+    }
+    if (!keyword) return true;
+    return (
+      item.code.toLowerCase().includes(keyword) ||
+      (item.usedBy?.name.toLowerCase().includes(keyword) ?? false)
+    );
   });
 }
 
+export type InvitedUserSourceFilter = "all" | InviteCodeSource;
+
 export interface InvitedUserFilterState {
-  hideAdmin: boolean;
+  source: InvitedUserSourceFilter;
+  keyword: string;
 }
 
 export interface InvitedUserFilterCounts {
@@ -104,20 +124,45 @@ export function getInvitedUserCounts(
   return counts;
 }
 
+export function createAllInvitedUserFilters(): InvitedUserFilterState {
+  return { source: "all", keyword: "" };
+}
+
 export function createDefaultInvitedUserFilters(
   users: readonly InvitedUserItem[],
   isAdmin: boolean,
 ): InvitedUserFilterState {
   const hasAdminUsers = users.some((item) => item.source === "admin");
-  return { hideAdmin: isAdmin && hasAdminUsers };
+  return {
+    source: isAdmin && hasAdminUsers ? "user" : "all",
+    keyword: "",
+  };
+}
+
+export function isInvitedUserFilterActive(
+  filters: InvitedUserFilterState,
+): boolean {
+  return (
+    filters.source !== "all" ||
+    normalizeInviteKeyword(filters.keyword).length > 0
+  );
 }
 
 export function filterInvitedUsers(
   users: readonly InvitedUserItem[],
   filters: InvitedUserFilterState,
 ): InvitedUserItem[] {
-  if (!filters.hideAdmin) return [...users];
-  return users.filter((item) => item.source !== "admin");
+  const keyword = normalizeInviteKeyword(filters.keyword);
+  return users.filter((item) => {
+    if (filters.source !== "all" && item.source !== filters.source) {
+      return false;
+    }
+    if (!keyword) return true;
+    return (
+      item.name.toLowerCase().includes(keyword) ||
+      item.inviteCode.toLowerCase().includes(keyword)
+    );
+  });
 }
 
 export interface PagedResult<T> {

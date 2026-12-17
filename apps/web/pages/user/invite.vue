@@ -238,43 +238,61 @@
             </div>
 
             <template v-else>
-              <div class="mb-3 flex flex-wrap gap-2">
-                <button
-                  v-if="codeCounts.admin > 0"
-                  type="button"
-                  class="rounded-full px-3 py-1.5 text-xs transition sm:text-sm"
-                  :class="chipClass(codeFilters.hideAdmin)"
-                  @click="toggleCodeFilter('hideAdmin')"
+              <div
+                class="invite-filter-bar mb-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
+              >
+                <div
+                  class="grid min-w-0 gap-2"
+                  :class="
+                    showCodeSourceFilter
+                      ? 'grid-cols-2 sm:flex sm:items-center'
+                      : 'grid-cols-1'
+                  "
                 >
-                  隐藏系统邀请码 ({{ codeCounts.admin }})
-                </button>
-                <button
-                  v-if="codeCounts.used > 0"
-                  type="button"
-                  class="rounded-full px-3 py-1.5 text-xs transition sm:text-sm"
-                  :class="chipClass(codeFilters.hideUsed)"
-                  @click="toggleCodeFilter('hideUsed')"
-                >
-                  隐藏已使用 ({{ codeCounts.used }})
-                </button>
-                <button
-                  v-if="codeCounts.expired > 0"
-                  type="button"
-                  class="rounded-full px-3 py-1.5 text-xs transition sm:text-sm"
-                  :class="chipClass(codeFilters.hideExpired)"
-                  @click="toggleCodeFilter('hideExpired')"
-                >
-                  隐藏已过期 ({{ codeCounts.expired }})
-                </button>
-                <button
-                  v-if="codeCounts.revoked > 0"
-                  type="button"
-                  class="rounded-full px-3 py-1.5 text-xs transition sm:text-sm"
-                  :class="chipClass(codeFilters.hideRevoked)"
-                  @click="toggleCodeFilter('hideRevoked')"
-                >
-                  隐藏已撤销 ({{ codeCounts.revoked }})
-                </button>
+                  <NSelect
+                    v-model:value="codeFilters.status"
+                    size="small"
+                    :options="codeStatusOptions"
+                    class="w-full min-w-0 sm:!w-36"
+                    aria-label="按状态筛选邀请码"
+                  />
+                  <NSelect
+                    v-if="showCodeSourceFilter"
+                    v-model:value="codeFilters.source"
+                    size="small"
+                    :options="codeSourceOptions"
+                    class="w-full min-w-0 sm:!w-36"
+                    aria-label="按来源筛选邀请码"
+                  />
+                </div>
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                  <NInput
+                    v-model:value="codeFilters.keyword"
+                    size="small"
+                    clearable
+                    placeholder="搜索邀请码 / 使用人"
+                    class="min-w-0 flex-1"
+                    aria-label="搜索邀请码或使用人昵称"
+                  >
+                    <template #prefix>
+                      <Icon
+                        icon="fluent:search-24-regular"
+                        width="14"
+                        height="14"
+                        class="text-gray-400"
+                      />
+                    </template>
+                  </NInput>
+                  <NButton
+                    v-if="codeFilterActive"
+                    size="small"
+                    secondary
+                    class="shrink-0"
+                    @click="resetCodeFilters"
+                  >
+                    重置
+                  </NButton>
+                </div>
               </div>
 
               <div
@@ -410,15 +428,45 @@
             </div>
 
             <template v-else>
-              <div v-if="friendCounts.admin > 0" class="mb-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  class="rounded-full px-3 py-1.5 text-xs transition sm:text-sm"
-                  :class="chipClass(friendFilters.hideAdmin)"
-                  @click="toggleFriendFilter"
-                >
-                  隐藏系统邀请码邀请 ({{ friendCounts.admin }})
-                </button>
+              <div
+                class="invite-filter-bar mb-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
+              >
+                <NSelect
+                  v-if="showFriendSourceFilter"
+                  v-model:value="friendFilters.source"
+                  size="small"
+                  :options="friendSourceOptions"
+                  class="w-full min-w-0 sm:!w-40"
+                  aria-label="按来源筛选好友"
+                />
+                <div class="flex min-w-0 flex-1 items-center gap-2">
+                  <NInput
+                    v-model:value="friendFilters.keyword"
+                    size="small"
+                    clearable
+                    placeholder="搜索昵称 / 邀请码"
+                    class="min-w-0 flex-1"
+                    aria-label="搜索好友昵称或邀请码"
+                  >
+                    <template #prefix>
+                      <Icon
+                        icon="fluent:search-24-regular"
+                        width="14"
+                        height="14"
+                        class="text-gray-400"
+                      />
+                    </template>
+                  </NInput>
+                  <NButton
+                    v-if="friendFilterActive"
+                    size="small"
+                    secondary
+                    class="shrink-0"
+                    @click="resetFriendFilters"
+                  >
+                    重置
+                  </NButton>
+                </div>
               </div>
 
               <div
@@ -432,9 +480,9 @@
                   secondary
                   size="small"
                   class="mt-3"
-                  @click="showAllFriends"
+                  @click="resetFriendFilters"
                 >
-                  显示全部
+                  重置筛选
                 </NButton>
               </div>
 
@@ -516,12 +564,16 @@ import type {
 } from "@lavaanime/shared";
 import {
   USER_INVITE_PAGE_SIZE,
+  createAllInviteCodeFilters,
+  createAllInvitedUserFilters,
   createDefaultInviteCodeFilters,
   createDefaultInvitedUserFilters,
   filterInviteCodes,
   filterInvitedUsers,
   getInviteCodeCounts,
   getInvitedUserCounts,
+  isInviteCodeFilterActive,
+  isInvitedUserFilterActive,
   paginateItems,
 } from "~/utils/user-invite-list";
 import type {
@@ -543,13 +595,10 @@ const selectedExpire = ref<number | null>(7);
 let expireInitialized = false;
 let filtersInitialized = false;
 
-const codeFilters = ref<InviteCodeFilterState>({
-  hideAdmin: false,
-  hideUsed: false,
-  hideExpired: false,
-  hideRevoked: false,
-});
-const friendFilters = ref<InvitedUserFilterState>({ hideAdmin: false });
+const codeFilters = ref<InviteCodeFilterState>(createAllInviteCodeFilters());
+const friendFilters = ref<InvitedUserFilterState>(
+  createAllInvitedUserFilters(),
+);
 const codePage = ref(1);
 const friendPage = ref(1);
 
@@ -572,6 +621,22 @@ const statusMeta: Record<
 const codeCounts = computed(() =>
   getInviteCodeCounts(overview.value?.codes ?? []),
 );
+const showCodeSourceFilter = computed(() => codeCounts.value.admin > 0);
+const codeStatusOptions = computed(() => [
+  { label: `全部状态 (${codeCounts.value.total})`, value: "all" },
+  { label: `有效 (${codeCounts.value.valid})`, value: "valid" },
+  { label: `已使用 (${codeCounts.value.used})`, value: "used" },
+  { label: `已过期 (${codeCounts.value.expired})`, value: "expired" },
+  { label: `已撤销 (${codeCounts.value.revoked})`, value: "revoked" },
+]);
+const codeSourceOptions = computed(() => [
+  { label: `全部来源 (${codeCounts.value.total})`, value: "all" },
+  { label: `自助生成 (${codeCounts.value.user})`, value: "user" },
+  { label: `系统签发 (${codeCounts.value.admin})`, value: "admin" },
+]);
+const codeFilterActive = computed(() =>
+  isInviteCodeFilterActive(codeFilters.value),
+);
 const filteredCodes = computed(() =>
   filterInviteCodes(overview.value?.codes ?? [], codeFilters.value),
 );
@@ -582,6 +647,15 @@ const pagedCodes = computed(() =>
 const friendCounts = computed(() =>
   getInvitedUserCounts(overview.value?.invitedUsers ?? []),
 );
+const showFriendSourceFilter = computed(() => friendCounts.value.admin > 0);
+const friendSourceOptions = computed(() => [
+  { label: `全部来源 (${friendCounts.value.total})`, value: "all" },
+  { label: `自助邀请 (${friendCounts.value.user})`, value: "user" },
+  { label: `系统邀请码 (${friendCounts.value.admin})`, value: "admin" },
+]);
+const friendFilterActive = computed(() =>
+  isInvitedUserFilterActive(friendFilters.value),
+);
 const filteredFriends = computed(() =>
   filterInvitedUsers(overview.value?.invitedUsers ?? [], friendFilters.value),
 );
@@ -589,6 +663,18 @@ const pagedFriends = computed(() =>
   paginateItems(filteredFriends.value, friendPage.value, USER_INVITE_PAGE_SIZE),
 );
 
+watch(
+  () => [codeFilters.value.status, codeFilters.value.source, codeFilters.value.keyword],
+  () => {
+    codePage.value = 1;
+  },
+);
+watch(
+  () => [friendFilters.value.source, friendFilters.value.keyword],
+  () => {
+    friendPage.value = 1;
+  },
+);
 watch(
   () => pagedCodes.value.page,
   (safePage) => {
@@ -604,12 +690,6 @@ watch(
   { flush: "sync" },
 );
 
-function chipClass(active: boolean) {
-  return active
-    ? "bg-blue-100 font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300"
-    : "surface-control text-gray-600 dark:text-gray-300";
-}
-
 function syncFilterDefaults(data: UserInviteOverview) {
   if (filtersInitialized) return;
   codeFilters.value = createDefaultInviteCodeFilters(data.codes, data.isAdmin);
@@ -620,26 +700,13 @@ function syncFilterDefaults(data: UserInviteOverview) {
   filtersInitialized = true;
 }
 
-function toggleCodeFilter(key: keyof InviteCodeFilterState) {
-  codeFilters.value = { ...codeFilters.value, [key]: !codeFilters.value[key] };
-  codePage.value = 1;
-}
-
 function resetCodeFilters() {
-  codeFilters.value = createDefaultInviteCodeFilters(
-    overview.value?.codes ?? [],
-    overview.value?.isAdmin ?? false,
-  );
+  codeFilters.value = createAllInviteCodeFilters();
   codePage.value = 1;
 }
 
-function toggleFriendFilter() {
-  friendFilters.value = { hideAdmin: !friendFilters.value.hideAdmin };
-  friendPage.value = 1;
-}
-
-function showAllFriends() {
-  friendFilters.value = { hideAdmin: false };
+function resetFriendFilters() {
+  friendFilters.value = createAllInvitedUserFilters();
   friendPage.value = 1;
 }
 
@@ -800,3 +867,17 @@ onMounted(() => {
   void fetchOverview(true);
 });
 </script>
+
+<style scoped>
+.invite-filter-bar :deep(.n-input),
+.invite-filter-bar :deep(.n-base-selection) {
+  background-color: var(--surface-control);
+}
+
+@media (hover: hover) {
+  .invite-filter-bar :deep(.n-input:hover),
+  .invite-filter-bar :deep(.n-base-selection:hover) {
+    background-color: var(--surface-control-hover);
+  }
+}
+</style>
