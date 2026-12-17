@@ -324,6 +324,64 @@ describe("站内最新集数与更新判定", () => {
     const stats = computeSiteEpisodeStats([], { episodeStart: null, eps: 12 });
     expect(stats).toEqual({ latestEpisode: null, latestUpdatedAt: null, fileTimes: [] });
   });
+
+  it("合集子目录内 12 集正片可正确推导 latestEpisode = 12，特典目录被忽略", () => {
+    const folder =
+      "[亿次研同好会&三明治摆烂组] 日本三国 [01-12 修正合集][简日内嵌][WebRip H264 8bit 1080P AAC]";
+    const files = Array.from({ length: 12 }, (_, index) => {
+      const episode = index + 1;
+      const name = `[Billion Meta Lab&smzase] Nippon Sangoku - S01E${String(episode).padStart(2, "0")} - [CHS_JPN][WebRip H264 8bit 1080P AAC].mp4`;
+      return {
+        relativePath: `${folder}/${name}`,
+        name,
+        firstSeenAt: 1000 + episode,
+      };
+    });
+    files.push(
+      {
+        relativePath: "SP/01.mp4",
+        name: "01.mp4",
+        firstSeenAt: 9999,
+      },
+      {
+        relativePath: "OVA/01.mp4",
+        name: "01.mp4",
+        firstSeenAt: 9999,
+      },
+      {
+        relativePath: "特典/01.mp4",
+        name: "01.mp4",
+        firstSeenAt: 9999,
+      },
+    );
+
+    const sample = parseSiteEpisodeFile(files[11].name, files[11].relativePath, {
+      episodeStart: 1,
+      eps: 12,
+    });
+    expect(sample).toEqual({ episode: "12", numeric: 12 });
+
+    const stats = computeSiteEpisodeStats(files, { episodeStart: 1, eps: 12 });
+    expect(stats.latestEpisode).toBe("12");
+    expect(stats.latestUpdatedAt).toBe(1012);
+    expect(stats.fileTimes).toHaveLength(12);
+  });
+
+  it("特典目录与单文件合集不参与站内集数统计", () => {
+    for (const [relativePath, name] of [
+      ["SP/01.mp4", "01.mp4"],
+      ["OVA/01.mp4", "01.mp4"],
+      ["Specials/E01.mp4", "E01.mp4"],
+      ["特典/01.mp4", "01.mp4"],
+      ["NCOP/01.mp4", "01.mp4"],
+      ["PV/01.mp4", "01.mp4"],
+      ["日本三国 [01-12 修正合集].mp4", "日本三国 [01-12 修正合集].mp4"],
+    ] as const) {
+      expect(
+        parseSiteEpisodeFile(name, relativePath, { episodeStart: null, eps: 12 }),
+      ).toBeNull();
+    }
+  });
 });
 
 describe("时间表排序与分桶", () => {

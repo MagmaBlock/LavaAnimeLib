@@ -379,6 +379,77 @@ afterAll(async () => {
   await db.delete(inviteCode).where(eq(inviteCode.code, INVITE_CODE));
 });
 
+describe("GET /v2/anime/airing-schedule/get（合集子目录）", () => {
+  it("合集子目录内 12 集正片推导 latestEpisode = 12，特典目录不影响结果", async () => {
+    const animeName = `合集解析测试${TS}`;
+    const folder =
+      "[亿次研同好会&三明治摆烂组] 日本三国 [01-12 修正合集][简日内嵌][WebRip H264 8bit 1080P AAC]";
+    const nameOf = (episode: number) =>
+      `[Billion Meta Lab&smzase] Nippon Sangoku - S01E${String(episode).padStart(2, "0")} - [CHS_JPN][WebRip H264 8bit 1080P AAC].mp4`;
+    const paths: string[] = [];
+    let animeId = 0;
+
+    const inserted = await db
+      .insert(anime)
+      .values({
+        year: season.year,
+        type: season.type,
+        name: animeName,
+        title: animeName,
+        bgmid: null,
+        deleted: 0,
+        episode_start: 1,
+      })
+      .$returningId();
+    animeId = inserted[0].id;
+
+    try {
+      const rows = [];
+      for (let episode = 1; episode <= 12; episode++) {
+        const fileName = nameOf(episode);
+        const path = pathOf(animeName, `${folder}/${fileName}`);
+        paths.push(path);
+        rows.push({
+          driveId: "1A",
+          path,
+          name: fileName,
+          size: 1024,
+          type: "file",
+          deleted: 0,
+          firstSeenAt: new Date(now.getTime() - (13 - episode) * 1000),
+        });
+      }
+      for (const special of ["SP/01.mp4", "OVA/01.mp4", "特典/01.mp4"]) {
+        const path = pathOf(animeName, special);
+        paths.push(path);
+        rows.push({
+          driveId: "1A",
+          path,
+          name: "01.mp4",
+          size: 1024,
+          type: "file",
+          deleted: 0,
+          firstSeenAt: now,
+        });
+      }
+      await db.insert(fileIndex).values(rows);
+      invalidateAiringScheduleCache();
+
+      const res = await getSchedule();
+      expect(res.status).toBe(200);
+      const item = findItemByAnimeId(res.body.data as AiringScheduleData, animeId);
+      expect(item).toBeDefined();
+      expect(item!.latestEpisode).toBe("12");
+    } finally {
+      invalidateAiringScheduleCache();
+      if (paths.length > 0) {
+        await db.delete(fileIndex).where(inArray(fileIndex.path, paths));
+      }
+      await db.delete(anime).where(eq(anime.id, animeId));
+    }
+  });
+});
+
 describe("GET /v2/anime/airing-schedule/get", () => {
   it("默认 scope=site：返回北京时间今天、7 天分桶、站内条目与最新集数", async () => {
     const res = await getSchedule();

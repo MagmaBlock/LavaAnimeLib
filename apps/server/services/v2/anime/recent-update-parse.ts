@@ -24,7 +24,23 @@ const RESOLUTION_OR_YEAR = new Set([
   360, 480, 540, 576, 720, 1080, 1440, 2160,
 ]);
 const EPISODE_MARKER_SUFFIX_PATTERN =
-  /\s+(?:S\d{1,2}E\d{1,4}|EP?\s*\d{1,4})\s*$/i;
+  /\s+(?:S\d{1,2}E\d{1,4}|EP?\s*\d{1,4})(?:\s+.*)?\s*$/i;
+
+/**
+ * 真正的特典/非正片子目录：命中目录段时，里面的单集文件一律不按本篇集数处理。
+ * 注意不要在这里加 batch/complete/合集/全集：整季打包目录里通常仍是逐集文件。
+ */
+const SPECIAL_DIRECTORY_PATTERN =
+  /(?:^|[^a-z0-9])(?:sps|sp\d*|specials?|ovas?|ova\d*|oads?|oad\d*|ncop\d*|nced\d*|pv\d*|cm\d*|extras?|bonus|menu|scans?|cds|cd\d*|fonts?|previews?|trailers?|oped|op|ed)(?:[^a-z0-9]|$)|特典|映像特典|无字幕/i;
+
+/**
+ * 单个文件名里的特典/合集标记（不含合集/全集，后者需要额外结合集数区间判断）。
+ */
+const SPECIAL_FILE_PATTERN =
+  /(^|[^a-z0-9])(sps|sp\d*|specials?|ova\d*|ovas?|oad\d*|oads?|ncop\d*|nced\d*|pv\d*|cm\d*|batch|complete)([^a-z0-9]|$)|特典|映像特典|无字幕/i;
+
+const COLLECTION_KEYWORD_PATTERN = /合集|全集/;
+const EPISODE_RANGE_PATTERN = /\d{1,4}\s*[-~～至到]\s*\d{1,4}/;
 
 function stripExtension(fileName: string): string {
   return fileName.replace(/\.[a-z0-9]{1,8}$/i, "");
@@ -98,6 +114,69 @@ function sameGroup(group: FileParseResult["groups"][number], raw: string): boole
   return group.raw === raw || group.result === raw;
 }
 
+/** 文件名里是否有明确的「单集」标记（用于区分单文件合集与误带合集标签的单集文件）。 */
+function hasExplicitSingleEpisodeMarker(fileName: string): boolean {
+  const name = stripExtension(fileName);
+  const explicitPatterns = [
+    /\bS\d{1,2}E(\d{1,4})\b/i,
+    /第\s*(\d{1,4})\s*[话話集]/,
+    /(?:^|[^a-z0-9])EP?\s*(\d{1,4})(?![a-z0-9])/i,
+    /[\[【]\s*(\d{1,4})(?:\.\d+)?\s*[\]】]/,
+  ];
+  for (const pattern of explicitPatterns) {
+    const match = pattern.exec(name);
+    if (!match) continue;
+    if (!shouldIgnoreEpisodeNumber(Number.parseInt(match[1], 10))) return true;
+  }
+
+  // 去掉首个方括号组、合集/全集字样和尾部标签后，再看末尾是否有裸集号（如 `标题 - 05 合集`）
+  const stripped = stripTrailingTags(
+    name.replace(FIRST_BLOCK_PATTERN, "").replace(COLLECTION_KEYWORD_PATTERN, " ").trim()
+  );
+  const trailing = /(?:^|[\s\-_~—])(\d{1,4})(?:\.\d+)?\s*$/.exec(stripped);
+  if (trailing) {
+    return !shouldIgnoreEpisodeNumber(Number.parseInt(trailing[1], 10));
+  }
+  return false;
+}
+
+/**
+ * 判断单个文件名是否是「单文件合集/全集」。
+ * - 含集数区间（如 `01-12 修正合集`）一律视为合集，避免把区间首尾数字误当单集号；
+ * - 含合集/全集但没有明确单集标记，也视为合集；
+ * - 含合集/全集但同时有明确单集标记且无区间时，按正常单集文件处理，避免误杀。
+ */
+export function isCollectionFileName(fileName: string): boolean {
+  if (!COLLECTION_KEYWORD_PATTERN.test(fileName)) return false;
+  if (EPISODE_RANGE_PATTERN.test(fileName)) return true;
+  return !hasExplicitSingleEpisodeMarker(fileName);
+}
+
+export function isSpecialFileName(fileName: string): boolean {
+  return SPECIAL_FILE_PATTERN.test(fileName) || isCollectionFileName(fileName);
+}
+
+function getDirectorySegments(name: string, relativePath: string): string[] {
+  const segments = relativePath.split("/").filter((segment) => segment.length > 0);
+  if (segments.length === 0) return [];
+  // 调用方传入的 relativePath 通常包含文件名；避免把文件名本身当成目录去匹配
+  if (segments[segments.length - 1] === name) {
+    return segments.slice(0, -1);
+  }
+  return segments;
+}
+
+/**
+ * 共享的特典/非正片判定：目录只拦截真正的特典目录，文件名拦截特典标记与单文件合集。
+ * 合集/全集子目录里的逐集正片（如 `[01-12 修正合集]/...S01E01...mp4`）不再被误杀。
+ */
+export function isSpecialFile(name: string, relativePath = ""): boolean {
+  if (isSpecialFileName(name)) return true;
+  return getDirectorySegments(name, relativePath).some((segment) =>
+    SPECIAL_DIRECTORY_PATTERN.test(segment)
+  );
+}
+
 export function parseRecentFileName(
   fileName: string
 ): FileParseResult | null {
@@ -137,7 +216,9 @@ export function parseRecentFileName(
     if (cleaned) result.animeTitle = cleaned;
   }
 
-  if (MOVIE_PATTERN.test(fileName) && !EXPLICIT_EPISODE_PATTERN.test(fileName)) {
+  if (isCollectionFileName(fileName)) {
+    result.episode = undefined;
+  } else if (MOVIE_PATTERN.test(fileName) && !EXPLICIT_EPISODE_PATTERN.test(fileName)) {
     result.episode = undefined;
   } else if (result.episode == null || result.episode === "") {
     const episode = extractEpisode(fileName);

@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import supertest from "supertest";
+import { eq, inArray } from "drizzle-orm";
 import app from "../../app.js";
+import { db } from "../../common/database/connection.js";
+import { anime } from "../../common/database/schema/anime.js";
+import { fileIndex } from "../../common/database/schema/file-index.js";
+import { invalidateRecentUpdateCache } from "../../services/v2/anime/recent-update.js";
 
 const request = supertest(app);
 
@@ -107,5 +112,102 @@ describe("GET /v2/anime/recent-update/get", () => {
       .get("/v2/anime/recent-update/get")
       .query({ skip: -1 });
     expect(res.status).toBe(400);
+  });
+
+  it("合集子目录内的 12 集正片通过接口返回完整集号并可去重", async () => {
+    const index = "2026年/4月春/日本三国 623851";
+    const folder =
+      "[亿次研同好会&三明治摆烂组] 日本三国 [01-12 修正合集][简日内嵌][WebRip H264 8bit 1080P AAC]";
+    const nameOf = (episode: number) =>
+      `[Billion Meta Lab&smzase] Nippon Sangoku - S01E${String(episode).padStart(2, "0")} - [CHS_JPN][WebRip H264 8bit 1080P AAC].mp4`;
+    const otherName =
+      "[Other Group] Nippon Sangoku - S01E05 - [CHS][1080P].mp4";
+    const [year, type, name] = index.split("/");
+    const paths: string[] = [];
+    const now = new Date();
+
+    await db.delete(anime).where(eq(anime.name, name));
+    await db.insert(anime).values({
+      year,
+      type,
+      name,
+      title: "日本三国",
+      bgmid: null,
+      episode_start: 1,
+    });
+    try {
+      const rows = [];
+      for (let episode = 1; episode <= 12; episode++) {
+        const fileName = nameOf(episode);
+        const path = `/${index}/${folder}/${fileName}`;
+        paths.push(path);
+        rows.push({
+          driveId: "1A",
+          path,
+          name: fileName,
+          size: 1024,
+          type: "file",
+          deleted: 0,
+          firstSeenAt: new Date(now.getTime() - (13 - episode) * 1000),
+        });
+      }
+      const otherPath = `/${index}/[三明治摆烂组×亿次研同好会] 日本三国 [01-12 修正合集]/${otherName}`;
+      paths.push(otherPath);
+      rows.push({
+        driveId: "1A",
+        path: otherPath,
+        name: otherName,
+        size: 1024,
+        type: "file",
+        deleted: 0,
+        firstSeenAt: now,
+      });
+      await db.insert(fileIndex).values(rows);
+      invalidateRecentUpdateCache();
+
+      const mergedRes = await request
+        .get("/v2/anime/recent-update/get")
+        .query({ take: 30, ignoreDuplicate: "true" });
+      expect(mergedRes.status).toBe(200);
+      const merged = (mergedRes.body.data as Array<Record<string, any>>).filter(
+        (item) => item.index === index,
+      );
+      expect(merged).toHaveLength(12);
+      const episodes = merged
+        .map((item) => item.parseResult.episode)
+        .sort((a: string, b: string) => Number(a) - Number(b));
+      expect(episodes).toEqual(
+        Array.from({ length: 12 }, (_, i) => String(i + 1)),
+      );
+      for (const item of merged) {
+        expect(item.parseResult.animeTitle).toBe("Nippon Sangoku");
+        expect(item.parseResult.groups.length).toBeGreaterThanOrEqual(2);
+      }
+      const episode5 = merged.find(
+        (item) => item.parseResult.episode === "5",
+      );
+      expect(
+        episode5.parseResult.groups.some(
+          (group: { raw?: string; result?: string }) =>
+            group.raw === "Other Group" || group.result === "Other Group",
+        ),
+      ).toBe(true);
+
+      invalidateRecentUpdateCache();
+      const separateRes = await request
+        .get("/v2/anime/recent-update/get")
+        .query({ take: 30, ignoreDuplicate: "false" });
+      expect(separateRes.status).toBe(200);
+      const separate = (
+        separateRes.body.data as Array<Record<string, any>>
+      ).filter((item) => item.index === index);
+      expect(separate).toHaveLength(13);
+    } finally {
+      invalidateRecentUpdateCache();
+      if (paths.length > 0) {
+        await db.delete(fileIndex).where(inArray(fileIndex.path, paths));
+      }
+      await db.delete(anime).where(eq(anime.name, name));
+    }
   });
 });
