@@ -860,6 +860,7 @@ describe("双向邀请信息展示", () => {
     expect(friend).toBeDefined();
     expect(friend?.name).toBe(invitee.name);
     expect(friend?.inviteCode).toBe(code);
+    expect(friend?.source).toBe("user");
     expect(friend?.registerTime).toBeTruthy();
     expect(friend?.avatarUrl).toBeNull();
 
@@ -880,6 +881,14 @@ describe("双向邀请信息展示", () => {
     expect(overview.invitedBy?.source).toBe("admin");
     expect(overview.invitedBy?.inviter).toBeNull();
     expect(overview.invitedBy?.joinedAt).toBeTruthy();
+
+    const adminOverview = await getOverview(admin.token);
+    const adminFriend = adminOverview.invitedUsers.find(
+      (item) => item.id === invitee.id,
+    );
+    expect(adminFriend).toBeDefined();
+    expect(adminFriend?.inviteCode).toBe(code);
+    expect(adminFriend?.source).toBe("admin");
   });
 
   it("无邀请码记录的用户 invitedBy 为 null", async () => {

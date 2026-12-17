@@ -345,6 +345,7 @@ export async function getUserInviteOverview(
   const invitedRows = await db
     .select({
       code: inviteCode.code,
+      source: inviteCode.source,
       codeUser: inviteCode.code_user,
       useTime: inviteCode.use_time,
       userId: user.id,
@@ -368,6 +369,7 @@ export async function getUserInviteOverview(
     avatarUrl: extractAvatarUrl(row.data),
     registerTime: toIso(row.createTime ?? row.useTime),
     inviteCode: row.code,
+    source: row.source === "user" ? "user" : "admin",
   }));
 
   const [usedCodeRow] = await db
