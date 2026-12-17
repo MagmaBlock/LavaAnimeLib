@@ -3,7 +3,7 @@ import type {
   AiringScheduleItem,
   AiringWeekday,
 } from "@lavaanime/shared";
-import { parseRecentFileName } from "./recent-update-parse.js";
+import { isSpecialFile, parseRecentFileName } from "./recent-update-parse.js";
 import { resolveFileEpisode } from "../../../common/tools/episode-normalize.js";
 import { isAnimeSentinelBgmid } from "../../../common/tools/anime-identity.js";
 import {
@@ -29,9 +29,6 @@ const VIDEO_EXTENSIONS = new Set([
   "flv",
   "wmv",
 ]);
-
-const SPECIAL_FILE_PATTERN =
-  /(^|[^a-z0-9])(sp\d*|specials?|ova\d*|oad\d*|ncop\d*|nced\d*|pv\d*|cm\d*|batch|complete)([^a-z0-9]|$)|特典|映像特典|无字幕|合集|全集/i;
 
 export interface RawEpisodeFile {
   /** 相对番剧目录的文件路径（含文件名），用于多节点去重与特典识别 */
@@ -60,7 +57,7 @@ export function parseSiteEpisodeFile(
 ): { episode: string; numeric: number } | null {
   const parsed = parseRecentFileName(name);
   if (!parsed || !isVideoFile(name, parsed)) return null;
-  if (SPECIAL_FILE_PATTERN.test(`${relativePath}/${name}`)) return null;
+  if (isSpecialFile(name, relativePath)) return null;
 
   const resolution = resolveFileEpisode(parsed.episode, "video", {
     episode_start: options.episodeStart,

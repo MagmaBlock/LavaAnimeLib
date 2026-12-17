@@ -5,7 +5,7 @@ import { anime } from "../../../common/database/schema/anime.js";
 import { drives } from "../../../common/database/schema/drive.js";
 import { parseAnime, type RawAnimeRow } from "../parser/anime.js";
 import type { FileParseResult } from "@lavaanime/shared";
-import { parseRecentFileName } from "./recent-update-parse.js";
+import { isSpecialFile, parseRecentFileName } from "./recent-update-parse.js";
 import { resolveEpisodeNumber, withResolvedEpisode } from "../../../common/tools/episode-normalize.js";
 
 export interface RecentUpdateRecord {
@@ -39,10 +39,6 @@ const VIDEO_EXTENSIONS = new Set([
   "flv",
   "wmv",
 ]);
-
-/** SP / OVA / NCOP 之类不按本篇集数合并。 */
-const SPECIAL_FILE_PATTERN =
-  /(^|[^a-z0-9])(sp\d*|specials?|ova\d*|oad\d*|ncop\d*|nced\d*|pv\d*|cm\d*|batch|complete)([^a-z0-9]|$)|特典|映像特典|无字幕|合集|全集/i;
 
 const YEAR_PATTERN = /^\d{4}(?:年)?$/;
 
@@ -94,10 +90,6 @@ function isVideoFile(name: string, parsed: FileParseResult): boolean {
   if (parsed.extensionName?.type === "video") return true;
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
   return VIDEO_EXTENSIONS.has(extension);
-}
-
-function isSpecialFile(name: string, relativePath: string): boolean {
-  return SPECIAL_FILE_PATTERN.test(`${relativePath}/${name}`);
 }
 
 /**

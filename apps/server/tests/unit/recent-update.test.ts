@@ -33,6 +33,23 @@ async function addFile(
   });
 }
 
+async function addNestedFile(
+  driveId: string,
+  relativePath: string,
+  name: string,
+  firstSeenAt: Date,
+  index = ANIME_A,
+): Promise<void> {
+  await db.insert(fileIndex).values({
+    driveId,
+    path: `/${index}/${relativePath}`,
+    name,
+    size: 1024,
+    type: "file",
+    firstSeenAt,
+  });
+}
+
 async function addLibraryDrive(id: string): Promise<void> {
   await db.insert(drives).values({
     id,
@@ -200,6 +217,104 @@ describe("getRecentUpdates（文件索引来源）", () => {
 
     for (const item of result) {
       expect(item.anime?.title).toBe("测试番剧A");
+    }
+  });
+
+  it("合集子目录内 12 集正片保留集号，同集不同字幕组仍正常合并去重", async () => {
+    const animeIndex = "2026年/4月春/日本三国 623851";
+    const folder =
+      "[亿次研同好会&三明治摆烂组] 日本三国 [01-12 修正合集][简日内嵌][WebRip H264 8bit 1080P AAC]";
+    const nameOf = (episode: number) =>
+      `[Billion Meta Lab&smzase] Nippon Sangoku - S01E${String(episode).padStart(2, "0")} - [CHS_JPN][WebRip H264 8bit 1080P AAC].mp4`;
+    const otherGroupFolder = "[三明治摆烂组×亿次研同好会] 日本三国 [01-12 修正合集]";
+    const otherGroupName =
+      "[Other Group] Nippon Sangoku - S01E05 - [CHS][1080P].mp4";
+    const collectionFile = "日本三国 [01-12 修正合集].mp4";
+    const base = Date.now() - 60 * 60 * 1000;
+
+    await db.delete(anime).where(eq(anime.name, "日本三国 623851"));
+    await addAnime(animeIndex, 1);
+
+    try {
+      for (let episode = 1; episode <= 12; episode++) {
+        const name = nameOf(episode);
+        await addNestedFile(
+          "1A",
+          `${folder}/${name}`,
+          name,
+          new Date(base + episode * 1000),
+          animeIndex,
+        );
+      }
+      await addNestedFile(
+        "1A",
+        `${otherGroupFolder}/${otherGroupName}`,
+        otherGroupName,
+        new Date(base + 5500),
+        animeIndex,
+      );
+      await addNestedFile(
+        "1A",
+        collectionFile,
+        collectionFile,
+        new Date(base + 20 * 1000),
+        animeIndex,
+      );
+
+      const merged = await getRecentUpdates(0, 30, true);
+      const mergedForAnime = merged.filter((item) => item.index === animeIndex);
+      // 12 集正片 + 1 个无单集号的单文件合集；同集不同字幕组合并成一张卡
+      expect(mergedForAnime).toHaveLength(13);
+      const episodes = mergedForAnime
+        .filter((item) => item.parseResult.episode != null)
+        .map((item) => item.parseResult.episode!)
+        .sort((a, b) => Number(a) - Number(b));
+      expect(episodes).toEqual(
+        Array.from({ length: 12 }, (_, index) => String(index + 1)),
+      );
+
+      for (const record of mergedForAnime) {
+        if (record.parseResult.episode == null) continue;
+        expect(record.parseResult.animeTitle).toBe("Nippon Sangoku");
+        expect(record.fileName).toContain("Nippon Sangoku");
+        expect(record.parseResult.groups.length).toBeGreaterThanOrEqual(2);
+      }
+
+      const episode5 = mergedForAnime.find(
+        (item) => item.parseResult.episode === "5",
+      )!;
+      expect(episode5.fileName).toBe(nameOf(5));
+      expect(
+        episode5.parseResult.groups.some(
+          (group) => group.raw === "Other Group" || group.result === "Other Group",
+        ),
+      ).toBe(true);
+      expect(
+        episode5.parseResult.groups.map((group) => group.result),
+      ).toEqual(expect.arrayContaining(["亿次研同好会", "smzase"]));
+
+      const singleCollection = mergedForAnime.find(
+        (item) => item.fileName === collectionFile,
+      )!;
+      expect(singleCollection.parseResult.episode).toBeUndefined();
+      expect(singleCollection.id).not.toBe(
+        mergedForAnime.find((item) => item.parseResult.episode === "1")!.id,
+      );
+
+      invalidateRecentUpdateCache();
+      const separate = await getRecentUpdates(0, 30, false);
+      const separateForAnime = separate.filter(
+        (item) => item.index === animeIndex,
+      );
+      expect(separateForAnime).toHaveLength(14);
+      expect(
+        separateForAnime.filter((item) => item.parseResult.episode === "5"),
+      ).toHaveLength(2);
+      expect(
+        separateForAnime.filter((item) => item.parseResult.episode == null),
+      ).toHaveLength(1);
+    } finally {
+      await db.delete(anime).where(eq(anime.name, "日本三国 623851"));
     }
   });
 

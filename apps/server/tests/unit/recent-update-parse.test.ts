@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import parseFileName from "anime-file-parser";
 import type { FileParseResult } from "@lavaanime/shared";
-import { parseRecentFileName } from "../../services/v2/anime/recent-update-parse.js";
+import {
+  isCollectionFileName,
+  isSpecialFile,
+  parseRecentFileName,
+} from "../../services/v2/anime/recent-update-parse.js";
 
 interface Case {
   name: string;
@@ -176,5 +180,112 @@ describe("parseRecentFileName（近期更新文件名补丁）", () => {
 
   it("空文件名或无法解析时返回 null", () => {
     expect(parseRecentFileName("")).toBeNull();
+  });
+});
+
+const BATCH_FOLDER =
+  "[亿次研同好会&三明治摆烂组] 日本三国 [01-12 修正合集][简日内嵌][WebRip H264 8bit 1080P AAC]";
+
+function nipponSangokuName(episode: number): string {
+  const ep = String(episode).padStart(2, "0");
+  return `[Billion Meta Lab&smzase] Nippon Sangoku - S01E${ep} - [CHS_JPN][WebRip H264 8bit 1080P AAC].mp4`;
+}
+
+describe("合集目录与特典目录判定", () => {
+  it.each(Array.from({ length: 12 }, (_, index) => index + 1))(
+    "生产样本 合集子目录内 S01E%02d 仍解析为正片单集",
+    (episode) => {
+      const name = nipponSangokuName(episode);
+      const relativePath = `${BATCH_FOLDER}/${name}`;
+
+      expect(isSpecialFile(name, relativePath)).toBe(false);
+      expect(isCollectionFileName(name)).toBe(false);
+
+      const result = parseRecentFileName(name)!;
+      expect(result.episode).toBe(String(episode));
+      expect(result.animeTitle).toBe("Nippon Sangoku");
+      expect(result.groups.map((group) => group.result)).toEqual([
+        "亿次研同好会",
+        "smzase",
+      ]);
+    },
+  );
+
+  it.each([
+    ["SP/01.mp4", "01.mp4"],
+    ["OVA/01.mp4", "01.mp4"],
+    ["Specials/E01.mp4", "E01.mp4"],
+    ["特典/01.mp4", "01.mp4"],
+    ["映像特典/01.mp4", "01.mp4"],
+    ["NCOP/01.mp4", "01.mp4"],
+    ["NCED/01.mp4", "01.mp4"],
+    ["PV/01.mp4", "01.mp4"],
+    ["CM/01.mp4", "01.mp4"],
+    ["Extras/01.mp4", "01.mp4"],
+    ["Bonus/01.mp4", "01.mp4"],
+    ["Menu/01.mp4", "01.mp4"],
+    ["Scan/01.mp4", "01.mp4"],
+    ["CD/01.mp4", "01.mp4"],
+    ["Fonts/01.mp4", "01.mp4"],
+    ["Preview/01.mp4", "01.mp4"],
+    ["Trailer/01.mp4", "01.mp4"],
+  ])("真正特典目录仍被拦截：%s", (relativePath, name) => {
+    expect(isSpecialFile(name, relativePath)).toBe(true);
+  });
+
+  it.each([
+    "SP01.mp4",
+    "[Sakurato] 测试番剧A - SP01.mkv",
+    "[ANi] 黑色五葉草 Season 2 SP01 [1080P].mp4",
+    "[Group] Anime OVA.mkv",
+    "[Group] Anime - NCOP01.mkv",
+    "[Group] Anime PV01.mp4",
+    "[Group] Anime [Batch].mkv",
+    "[Group] Anime Complete.mp4",
+    "[Group] Anime 特典.mkv",
+  ])("文件名特典/合集标记仍被拦截：%s", (name) => {
+    expect(isSpecialFile(name, name)).toBe(true);
+  });
+
+  it("单文件合集/全集不会被错误赋予单集号", () => {
+    for (const name of [
+      "日本三国 [01-12 修正合集].mp4",
+      "日本三国 01-12 合集.mp4",
+      "日本三国 [01~12 修正合集].mp4",
+      "日本三国 全集.mp4",
+      "[Sakurato] 测试番剧A 01-12 合集.mkv",
+    ]) {
+      expect(isCollectionFileName(name)).toBe(true);
+      expect(isSpecialFile(name, name)).toBe(true);
+      expect(parseRecentFileName(name)!.episode).toBeUndefined();
+    }
+  });
+
+  it("名称带合集/全集但存在明确单集号时仍按单集处理", () => {
+    for (const [name, episode] of [
+      ["[Group] Anime 第5话 合集.mp4", "5"],
+      ["[Group] Anime - 05 合集.mp4", "5"],
+      ["[Group] Anime S01E05 [合集].mp4", "5"],
+      ["[Group] Anime [05] 全集.mp4", "5"],
+    ] as const) {
+      expect(isCollectionFileName(name)).toBe(false);
+      expect(isSpecialFile(name, name)).toBe(false);
+      expect(parseRecentFileName(name)!.episode).toBe(episode);
+    }
+  });
+
+  it("整季打包目录（合集/全集/Batch）不再拦截逐集正片", () => {
+    const cases: Array<[string, string]> = [
+      [
+        `${BATCH_FOLDER}/[Billion Meta Lab&smzase] Nippon Sangoku - S01E01 - [CHS_JPN][WebRip H264 8bit 1080P AAC].mp4`,
+        "[Billion Meta Lab&smzase] Nippon Sangoku - S01E01 - [CHS_JPN][WebRip H264 8bit 1080P AAC].mp4",
+      ],
+      ["[Group] Anime 全集/01.mp4", "01.mp4"],
+      ["[Group] Anime [Batch]/[Group] Anime - 01.mkv", "[Group] Anime - 01.mkv"],
+      ["[Group] Anime Complete/第一话.mp4", "第一话.mp4"],
+    ];
+    for (const [relativePath, name] of cases) {
+      expect(isSpecialFile(name, relativePath)).toBe(false);
+    }
   });
 });
