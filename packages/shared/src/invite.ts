@@ -46,6 +46,7 @@ export interface InvitedUserItem {
   avatarUrl: string | null;
   registerTime: string | null;
   inviteCode: string;
+  source: InviteCodeSource;
 }
 
 export interface InvitedByInfo {
