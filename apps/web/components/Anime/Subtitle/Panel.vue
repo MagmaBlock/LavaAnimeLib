@@ -1,6 +1,6 @@
 <template>
   <div
-    class="surface-card rounded-lg bg-[#F4F5F7] p-2 text-gray-800 dark:bg-zinc-900 dark:text-zinc-100"
+    class="surface-card bg-[#F4F5F7] p-2 text-gray-800 dark:bg-zinc-900 dark:text-zinc-100 rounded-card"
     :class="compact ? 'flex min-h-0 flex-col overflow-hidden text-sm' : ''"
     @click.stop
   >
@@ -31,7 +31,7 @@
     <div :class="compact ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : ''">
       <div
         v-if="subtitle.status === 'error' && subtitle.error"
-      class="mt-2 rounded-md bg-red-50 px-2.5 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-200"
+      class="mt-2 rounded-xs bg-red-50 px-2.5 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-200"
     >
       <div class="break-words">{{ subtitle.error }}</div>
       <NButton class="mt-1" size="tiny" secondary @click="emit('retry')">
@@ -51,7 +51,7 @@
       v-if="subtitle.localSubtitle"
       role="button"
       tabindex="0"
-      class="mt-2 flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-left"
+      class="mt-2 flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xs px-2.5 py-2 text-left"
       :class="
         subtitle.activeTrackId === 'local'
           ? 'bg-blue-600 text-white'
@@ -62,7 +62,7 @@
       @keydown.space.prevent="emit('select-track', 'local')"
     >
       <span
-        class="inline-flex shrink-0 items-center rounded bg-purple-100 px-1.5 py-0.5 text-[11px] font-medium leading-none text-purple-700 dark:bg-purple-900/50 dark:text-purple-200"
+        class="inline-flex shrink-0 items-center rounded-xs bg-purple-100 px-1.5 py-0.5 text-[11px] font-medium leading-none text-purple-700 dark:bg-purple-900/50 dark:text-purple-200"
         :class="subtitle.activeTrackId === 'local' ? 'bg-white/20 text-white' : ''"
       >
         本地
@@ -114,7 +114,7 @@
 
     <div
       v-if="!visibleTracks.length && !subtitle.localSubtitle"
-      class="mt-2 flex flex-col items-center gap-1 rounded-md bg-black/5 px-3 py-5 text-center dark:bg-white/5"
+      class="mt-2 flex flex-col items-center gap-1 rounded-xs bg-black/5 px-3 py-5 text-center dark:bg-white/5"
     >
       <Icon
         name="material-symbols:subtitles-off"
@@ -134,7 +134,7 @@
 
     <div
       v-if="activeTrack"
-      class="mt-2 flex flex-wrap items-center gap-1.5 rounded-md px-2.5 py-2 surface-control"
+      class="mt-2 flex flex-wrap items-center gap-1.5 rounded-xs px-2.5 py-2 surface-control"
     >
       <span class="text-xs text-gray-500 dark:text-zinc-400">字幕延迟</span>
       <NButton size="tiny" secondary @click="changeOffset(-0.5)">
@@ -153,7 +153,7 @@
 
       <div
         v-if="showHelp"
-        class="mt-2 rounded-md bg-black/5 p-2 text-xs leading-relaxed text-gray-600 dark:bg-white/5 dark:text-zinc-300"
+        class="mt-2 rounded-xs bg-black/5 p-2 text-xs leading-relaxed text-gray-600 dark:bg-white/5 dark:text-zinc-300"
       >
         外挂字幕与视频分离，可以切换不同字幕轨道，或选择设备上的字幕文件。通常中文字幕文件名里会带
         CHS / CHT / 简中 / 繁中 等标记。

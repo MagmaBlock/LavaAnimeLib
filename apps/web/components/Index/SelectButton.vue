@@ -1,6 +1,6 @@
 <template>
   <div
-    class="rounded cursor-pointer duration-100 px-2.5 py-1"
+    class="rounded-xs cursor-pointer duration-100 px-2.5 py-1"
     :class="
       active
         ? 'bg-blue-600 text-white shadow'

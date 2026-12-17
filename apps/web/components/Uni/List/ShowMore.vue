@@ -1,7 +1,7 @@
 <template>
   <div class="grid place-items-center mt-8" ref="ShowMoreButton" @click="onSee">
     <div
-      class="surface-control rounded px-12 py-1 text-gray-500 ease-in duration-200 dark:text-zinc-300"
+      class="surface-control rounded-xs px-12 py-1 text-gray-500 ease-in duration-200 dark:text-zinc-300"
     >
       显示更多
     </div>

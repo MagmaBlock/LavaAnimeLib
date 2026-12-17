@@ -15,7 +15,7 @@
             type="text"
             enterkeyhint="search"
             placeholder="进行搜索..."
-            class="bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-blue-500 ease-in duration-100 w-full py-1 px-2 rounded"
+            class="bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-blue-500 ease-in duration-100 w-full py-1 px-2 rounded-xs"
             @keydown="inputKeyHandler"
             @focus="focusHandler"
             @blur="
@@ -33,7 +33,7 @@
         </template>
         <!-- 弹出总容器 -->
         <div
-          class="grid grid-cols-1 bg-white dark:bg-zinc-800 rounded overflow-hidden ring-2 ring-blue-500 select-none"
+          class="grid grid-cols-1 bg-white dark:bg-zinc-800 rounded-xs overflow-hidden ring-2 ring-blue-500 select-none"
         >
           <!-- 子候选项 -->
           <span
@@ -52,7 +52,7 @@
       </NPopover>
       <!-- 搜索按钮 -->
       <div
-        class="bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 ease-in duration-100 ml-2 rounded w-8 grid place-items-center cursor-pointer"
+        class="bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 ease-in duration-100 ml-2 rounded-xs w-8 grid place-items-center cursor-pointer"
         @click="$emit('search', search)"
       >
         <Icon name="fluent:search-24-regular" size="16" />

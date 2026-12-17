@@ -8,7 +8,6 @@
     <NCard
       :title="`存储节点（${drives.length}）`"
       :bordered="false"
-      class="!rounded-xl"
     >
       <template #header-extra>
         <NSpace size="small">
@@ -40,7 +39,7 @@
       </NSpin>
     </NCard>
 
-    <NDrawer v-model:show="drawerOpen" :width="drawerWidth" placement="right">
+    <NDrawer v-model:show="drawerOpen" :width="drawerWidth" placement="right" :class="drawerWidth === '100%' ? 'full-bleed-drawer' : ''">
       <NDrawerContent :title="editing ? '编辑存储节点' : '新建存储节点'" closable>
         <NForm label-placement="top">
           <NFormItem label="节点 ID" required>
@@ -112,7 +111,7 @@
       </NDrawerContent>
     </NDrawer>
 
-    <NDrawer v-model:show="endpointDrawerOpen" :width="drawerWidth" placement="right">
+    <NDrawer v-model:show="endpointDrawerOpen" :width="drawerWidth" placement="right" :class="drawerWidth === '100%' ? 'full-bleed-drawer' : ''">
       <NDrawerContent :title="`对外节点 — ${currentDriveName}`" closable>
         <div class="mb-4">
           <NButton size="small" type="primary" @click="openCreateEndpoint">
@@ -141,7 +140,11 @@
       </NDrawerContent>
     </NDrawer>
 
-    <NModal v-model:show="endpointEditModal" preset="card" :title="editingEndpointId ? '编辑对外节点' : '新建对外节点'" class="!max-w-md">
+    <UniModal
+      v-model:show="endpointEditModal"
+      size="md"
+      :title="editingEndpointId ? '编辑对外节点' : '新建对外节点'"
+    >
       <NForm label-placement="top">
         <NFormItem label="线路名称" required>
           <NInput v-model:value="endpointForm.name" placeholder="例如 电信直连、本机转发" />
@@ -183,14 +186,12 @@
         </div>
       </NForm>
       <template #footer>
-        <NSpace justify="end">
-          <NButton @click="endpointEditModal = false">取消</NButton>
-          <NButton type="primary" :loading="endpointSaving" @click="saveEndpoint">
-            保存
-          </NButton>
-        </NSpace>
+        <NButton @click="endpointEditModal = false">取消</NButton>
+        <NButton type="primary" :loading="endpointSaving" @click="saveEndpoint">
+          保存
+        </NButton>
       </template>
-    </NModal>
+    </UniModal>
   </div>
 </template>
 

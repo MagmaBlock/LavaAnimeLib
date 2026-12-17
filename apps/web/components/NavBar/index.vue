@@ -3,7 +3,7 @@
     <!-- 手机 -->
     <div class="lg:hidden fixed bottom-6 px-4 z-50 w-full">
       <div
-        class="w-full py-2 px-2 place-self-center grid bg-white dark:bg-zinc-800 border dark:border-zinc-700 bg-opacity-80 dark:bg-opacity-75 backdrop-blur-lg backdrop-brightness-90 dark:backdrop-brightness-75 shadow-md rounded-md select-none"
+        class="w-full py-2 px-2 place-self-center grid bg-white dark:bg-zinc-800 border dark:border-zinc-700 bg-opacity-80 dark:bg-opacity-75 backdrop-blur-lg backdrop-brightness-90 dark:backdrop-brightness-75 shadow-md rounded-card select-none"
         :class="isAdmin ? 'grid-cols-5' : 'grid-cols-4'"
       >
         <NavBarIcon name="index" title="主页">
@@ -33,7 +33,7 @@
           <img
             src="/icon.svg"
             alt="Logo"
-            class="w-10 h-10 rounded-lg active:brightness-90 active:scale-95 transition"
+            class="w-10 h-10 rounded-control active:brightness-90 active:scale-95 transition"
           />
         </NuxtLink>
       </div>

@@ -6,7 +6,7 @@
 
     <main class="mx-auto w-full max-w-5xl px-4 py-6">
       <template v-if="loading">
-        <div class="surface-card flex gap-4 rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
+        <div class="surface-card flex gap-4 bg-[#F4F5F7] p-4 dark:bg-zinc-900 rounded-card">
           <NSkeleton :width="112" :height="112" />
           <div class="flex-1 space-y-3">
             <NSkeleton :width="240" :height="28" />
@@ -20,16 +20,16 @@
       </template>
 
       <template v-else-if="character">
-        <section class="surface-card rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
+        <section class="surface-card bg-[#F4F5F7] p-4 dark:bg-zinc-900 rounded-card">
           <div class="flex flex-col gap-4 sm:flex-row">
             <div class="shrink-0">
               <img
                 v-if="heroImage"
                 :src="heroImage"
                 :alt="character.name_cn || character.name"
-                class="max-h-80 max-w-full rounded-md object-contain"
+                class="max-h-80 max-w-full rounded-xs object-contain"
               />
-              <div v-else class="surface-placeholder flex h-28 w-28 items-center justify-center rounded-md text-gray-400 dark:bg-zinc-700">
+              <div v-else class="surface-placeholder flex h-28 w-28 items-center justify-center rounded-xs text-gray-400 dark:bg-zinc-700">
                 <Icon name="material-symbols:person" size="36" />
               </div>
             </div>
@@ -65,7 +65,7 @@
           </div>
         </section>
 
-        <section class="surface-card mt-4 rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
+        <section class="surface-card mt-4 bg-[#F4F5F7] p-4 dark:bg-zinc-900 rounded-card">
           <div class="mb-3 flex items-center justify-between gap-3">
             <h2 class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-zinc-400">
               <Icon name="material-symbols:movie-outline-rounded" />
@@ -78,12 +78,12 @@
             <article
               v-for="sub in character.subjects"
               :key="`${sub.bgmid}-${sub.relation}`"
-              class="flex min-w-0 gap-3 rounded-md bg-white/70 p-3 dark:bg-zinc-950/40"
+              class="flex min-w-0 gap-3 rounded-xs bg-white/70 p-3 dark:bg-zinc-950/40"
             >
               <Component
                 :is="sub.anime_id ? NuxtLink : 'a'"
                 v-bind="subjectLinkAttrs(sub)"
-                class="h-24 w-16 shrink-0 overflow-hidden rounded-md bg-gray-200 dark:bg-zinc-700"
+                class="h-24 w-16 shrink-0 overflow-hidden rounded-control bg-gray-200 dark:bg-zinc-700"
               >
                 <img
                   v-if="sub.poster"

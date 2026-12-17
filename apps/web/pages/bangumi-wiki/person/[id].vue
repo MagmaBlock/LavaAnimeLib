@@ -6,7 +6,7 @@
 
     <main class="mx-auto w-full max-w-5xl px-4 py-6">
       <template v-if="loading">
-        <div class="surface-card flex gap-4 rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
+        <div class="surface-card flex gap-4 bg-[#F4F5F7] p-4 dark:bg-zinc-900 rounded-card">
           <NSkeleton :width="112" :height="112" :circle="true" />
           <div class="flex-1 space-y-3">
             <NSkeleton :width="220" :height="28" />
@@ -20,9 +20,9 @@
       </template>
 
       <template v-else-if="person">
-        <section class="surface-card rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
+        <section class="surface-card bg-[#F4F5F7] p-4 dark:bg-zinc-900 rounded-card">
           <div class="flex flex-col gap-4 sm:flex-row">
-            <div class="h-28 w-28 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-700">
+            <div class="h-28 w-28 shrink-0 overflow-hidden rounded-pill bg-gray-200 dark:bg-zinc-700">
               <img
                 v-if="heroImage"
                 :src="heroImage"
@@ -64,7 +64,7 @@
           </div>
         </section>
 
-        <section class="surface-card mt-4 rounded-md bg-[#F4F5F7] p-4 dark:bg-zinc-900">
+        <section class="surface-card mt-4 bg-[#F4F5F7] p-4 dark:bg-zinc-900 rounded-card">
           <div class="mb-3 flex items-center justify-between gap-3">
             <h2 class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-zinc-400">
               <Icon name="material-symbols:record-voice-over-outline-rounded" />
@@ -77,11 +77,11 @@
             <article
               v-for="ch in person.characters"
               :key="`${ch.character_id}-${ch.subject?.bgmid ?? 'none'}-${ch.relation ?? ''}`"
-              class="flex min-w-0 gap-3 rounded-md bg-white/70 p-3 dark:bg-zinc-950/40"
+              class="flex min-w-0 gap-3 rounded-xs bg-white/70 p-3 dark:bg-zinc-950/40"
             >
               <NuxtLink
                 :to="`/bangumi-wiki/character/${ch.character_id}`"
-                class="h-16 w-16 shrink-0 overflow-hidden rounded-md bg-gray-200 dark:bg-zinc-700"
+                class="h-16 w-16 shrink-0 overflow-hidden rounded-xs bg-gray-200 dark:bg-zinc-700"
               >
                 <img
                   v-if="characterImage(ch.images)"

@@ -1,7 +1,7 @@
 <template>
   <div>
     <div
-      class="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-gray-100 bg-white/95 text-gray-600 shadow-md backdrop-blur transition-transform hover:scale-110 active:scale-100 dark:border-zinc-700 dark:bg-zinc-800/95 dark:text-gray-200"
+      class="grid h-9 w-9 cursor-pointer place-items-center rounded-pill border border-gray-100 bg-white/95 text-gray-600 shadow-md backdrop-blur transition-transform hover:scale-110 active:scale-100 dark:border-zinc-700 dark:bg-zinc-800/95 dark:text-gray-200"
     >
       <Icon
         name="material-symbols:chevron-right"

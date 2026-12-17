@@ -35,7 +35,7 @@
           <template v-else-if="preview">
             <div
               v-if="preview.valid && preview.source === 'admin'"
-              class="mt-2 flex items-center gap-2.5 rounded-lg surface-raised px-3 py-2 text-xs text-gray-500 dark:bg-zinc-800 dark:text-zinc-400"
+              class="mt-2 flex items-center gap-2.5 rounded-control surface-raised px-3 py-2 text-xs text-gray-500 dark:bg-zinc-800 dark:text-zinc-400"
             >
               <Icon
                 name="fluent:shield-checkmark-24-regular"
@@ -52,7 +52,7 @@
             </div>
             <div
               v-else-if="preview.valid && preview.source === 'user'"
-              class="mt-2 flex items-center gap-2.5 rounded-lg surface-raised px-3 py-2 dark:bg-zinc-800"
+              class="mt-2 flex items-center gap-2.5 rounded-control surface-raised px-3 py-2 dark:bg-zinc-800"
             >
               <NAvatar
                 round

@@ -1,7 +1,7 @@
 <template>
   <div
     class="grid grid-cols-[3rem_1fr] gap-3 py-2.5 text-sm"
-    :class="active ? 'rounded-md bg-blue-50/70 dark:bg-blue-950/20' : ''"
+    :class="active ? 'rounded-xs bg-blue-50/70 dark:bg-blue-950/20' : ''"
   >
     <span
       class="pt-0.5 font-mono text-xs font-semibold tabular-nums"

@@ -22,13 +22,13 @@
 
     <!-- 追番状态分段切换 -->
     <div
-      class="relative mb-4 flex max-w-md items-center rounded-xl bg-[#ECEEF1] p-1 dark:bg-zinc-800"
+      class="relative mb-4 flex max-w-md items-center rounded-card bg-[#ECEEF1] p-1 dark:bg-zinc-800"
       role="tablist"
       aria-label="追番状态"
     >
       <span
         aria-hidden="true"
-        class="pointer-events-none absolute bottom-1 left-1 top-1 rounded-lg bg-white shadow-sm dark:bg-zinc-700"
+        class="pointer-events-none absolute bottom-1 left-1 top-1 rounded-control bg-white shadow-sm dark:bg-zinc-700"
         :style="indicatorStyle"
       ></span>
       <button
@@ -38,7 +38,7 @@
         role="tab"
         :aria-selected="activeTab === tab.value"
         :data-follow-tab="tab.value"
-        class="relative z-10 flex flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm transition-colors sm:px-3"
+        class="relative z-10 flex flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-control px-2 py-1.5 text-sm transition-colors sm:px-3"
         :class="
           activeTab === tab.value
             ? 'font-medium text-gray-900 dark:text-zinc-100'
@@ -87,7 +87,7 @@
           />
           <div
             v-else
-            class="surface-card rounded-xl bg-[#F4F5F7] py-8 dark:bg-zinc-800/80"
+            class="surface-card bg-[#F4F5F7] py-8 dark:bg-zinc-800/80 rounded-card"
           >
             <n-result
               class="my-0"

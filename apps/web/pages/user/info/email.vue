@@ -48,19 +48,14 @@
       v-if="!mailStatus.mailEnabled"
       type="warning"
       :bordered="false"
-      class="mt-5 !rounded-xl"
+      class="mt-5"
     >
       管理员尚未开启邮件服务，暂时无法验证或换绑邮箱。当前邮箱仍可正常用于账号密码登录。
     </NAlert>
 
     <!-- 验证当前邮箱 -->
-    <NModal v-model:show="verifyModal">
-      <NCard
-        :bordered="false"
-        title="验证当前邮箱"
-        class="w-[calc(100vw-32px)] max-w-[420px]"
-      >
-        <div class="text-sm text-gray-500">
+    <UniModal v-model:show="verifyModal" size="md" title="验证当前邮箱">
+        <div class="text-sm text-gray-500 dark:text-gray-400">
           验证码已发送到 {{ email }}，10 分钟内有效。
         </div>
         <NInput
@@ -73,46 +68,41 @@
           class="mt-4"
           @update:value="onVerifyCodeInput"
         />
-        <template #footer>
-          <div class="flex flex-wrap justify-end gap-2">
-            <NButton secondary @click="verifyModal = false"> 取消 </NButton>
-            <NButton
-              secondary
-              :loading="verifySending"
-              :disabled="verifyCountdown.seconds > 0"
-              @click="sendVerifyCode"
-            >
-              {{
-                verifyCountdown.seconds > 0
-                  ? `${verifyCountdown.seconds}s 后重发`
-                  : "重新发送"
-              }}
-            </NButton>
-            <NButton
-              secondary
-              type="primary"
-              :loading="verifyConfirming"
-              @click="confirmVerify"
-            >
-              验证
-            </NButton>
-          </div>
-        </template>
-      </NCard>
-    </NModal>
+      <template #footer>
+        <NButton secondary @click="verifyModal = false">取消</NButton>
+        <NButton
+          secondary
+          :loading="verifySending"
+          :disabled="verifyCountdown.seconds > 0"
+          @click="sendVerifyCode"
+        >
+          {{
+            verifyCountdown.seconds > 0
+              ? `${verifyCountdown.seconds}s 后重发`
+              : "重新发送"
+          }}
+        </NButton>
+        <NButton
+          secondary
+          type="primary"
+          :loading="verifyConfirming"
+          @click="confirmVerify"
+        >
+          验证
+        </NButton>
+      </template>
+    </UniModal>
 
     <!-- 换绑邮箱 -->
-    <NModal
+    <UniModal
       v-model:show="changeModal"
+      size="md"
+      :max-width="480"
+      title="换绑邮箱"
       :mask-closable="!changeBusy"
       :close-on-esc="!changeBusy"
       @after-leave="resetChangeForm"
     >
-      <NCard
-        :bordered="false"
-        title="换绑邮箱"
-        class="w-[calc(100vw-32px)] max-w-[480px]"
-      >
         <div class="flex flex-wrap items-center gap-2 text-xs text-gray-400">
           <span>当前邮箱</span>
           <span class="break-all text-gray-500">{{ email }}</span>
@@ -122,7 +112,7 @@
           <span
             v-for="(step, index) in changeSteps"
             :key="step.key"
-            class="rounded-full px-2 py-0.5 transition-colors"
+            class="rounded-pill px-2 py-0.5 transition-colors"
             :class="
               index === activeChangeStep
                 ? 'bg-white font-medium text-gray-700 dark:bg-zinc-700 dark:text-zinc-100'
@@ -206,46 +196,43 @@
           </template>
         </NForm>
 
-        <template #footer>
-          <div class="flex flex-wrap justify-end gap-2">
-            <NButton secondary :disabled="changeBusy" @click="changeModal = false">
-              取消
-            </NButton>
-            <NButton
-              v-if="changeStep === 'idle'"
-              secondary
-              type="primary"
-              :loading="changeSending"
-              @click="requestChange"
-            >
-              {{
-                verified
-                  ? "下一步：验证当前邮箱"
-                  : "发送验证码到新邮箱"
-              }}
-            </NButton>
-            <NButton
-              v-else-if="changeStep === 'verify_old'"
-              secondary
-              type="primary"
-              :loading="changeSending"
-              @click="confirmOldEmail"
-            >
-              验证并发送新邮箱验证码
-            </NButton>
-            <NButton
-              v-else
-              secondary
-              type="primary"
-              :loading="changeConfirming"
-              @click="confirmChange"
-            >
-              确认换绑
-            </NButton>
-          </div>
-        </template>
-      </NCard>
-    </NModal>
+      <template #footer>
+        <NButton secondary :disabled="changeBusy" @click="changeModal = false">
+          取消
+        </NButton>
+        <NButton
+          v-if="changeStep === 'idle'"
+          secondary
+          type="primary"
+          :loading="changeSending"
+          @click="requestChange"
+        >
+          {{
+            verified
+              ? "下一步：验证当前邮箱"
+              : "发送验证码到新邮箱"
+          }}
+        </NButton>
+        <NButton
+          v-else-if="changeStep === 'verify_old'"
+          secondary
+          type="primary"
+          :loading="changeSending"
+          @click="confirmOldEmail"
+        >
+          验证并发送新邮箱验证码
+        </NButton>
+        <NButton
+          v-else
+          secondary
+          type="primary"
+          :loading="changeConfirming"
+          @click="confirmChange"
+        >
+          确认换绑
+        </NButton>
+      </template>
+    </UniModal>
   </div>
 </template>
 

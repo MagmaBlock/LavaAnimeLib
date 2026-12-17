@@ -1,25 +1,25 @@
 <template>
   <div class="pb-2">
     <div class="grid grid-cols-2 gap-3 mb-4 md:grid-cols-4 md:gap-4">
-      <NCard :bordered="false" class="!rounded-xl" size="small">
+      <NCard :bordered="false" size="small">
         <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">有效视频</div>
         <div class="text-xl font-bold text-gray-800 dark:text-gray-200">
           {{ summary.totalVideos.toLocaleString() }}
         </div>
       </NCard>
-      <NCard :bordered="false" class="!rounded-xl" size="small">
+      <NCard :bordered="false" size="small">
         <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">已探测</div>
         <div class="text-xl font-bold text-green-600 dark:text-green-400">
           {{ probedCount.toLocaleString() }}
         </div>
       </NCard>
-      <NCard :bordered="false" class="!rounded-xl" size="small">
+      <NCard :bordered="false" size="small">
         <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">未探测</div>
         <div class="text-xl font-bold text-gray-800 dark:text-gray-200">
           {{ summary.statusCounts.unprobed.toLocaleString() }}
         </div>
       </NCard>
-      <NCard :bordered="false" class="!rounded-xl" size="small">
+      <NCard :bordered="false" size="small">
         <div class="text-xs text-gray-500 dark:text-gray-400 mb-1">不支持 / 失败</div>
         <div class="text-xl font-bold text-amber-600 dark:text-amber-400">
           {{ (summary.statusCounts.unsupported + summary.statusCounts.failed).toLocaleString() }}
@@ -27,7 +27,7 @@
       </NCard>
     </div>
 
-    <NCard :bordered="false" class="!rounded-xl mb-4" size="small">
+    <NCard :bordered="false" class="mb-4" size="small">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div class="text-sm font-medium text-gray-800 dark:text-gray-200">自动探测设置</div>
         <div class="flex items-center gap-2 text-xs text-gray-400">
@@ -75,7 +75,7 @@
       </div>
     </NCard>
 
-    <NCard :bordered="false" class="!rounded-xl">
+    <NCard :bordered="false">
       <div class="mb-4 flex flex-wrap items-center gap-2">
         <NSelect
           v-model:value="driveId"

@@ -1,22 +1,22 @@
 <template>
-  <article class="surface-card rounded-xl bg-[#F4F5F7] p-4 dark:bg-zinc-800/70">
+  <article class="surface-card bg-[#F4F5F7] p-4 dark:bg-zinc-800/70 rounded-card">
     <!-- 类型 / 模块 / PR -->
     <div class="mb-2 flex flex-wrap items-center gap-1.5">
       <span
-        class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
+        class="inline-flex items-center rounded-xs px-2 py-0.5 text-xs font-medium"
         :class="categoryClass"
       >
         {{ entry.categoryLabel }}
       </span>
       <span
         v-if="entry.scopeLabel"
-        class="inline-flex items-center rounded-md bg-white px-2 py-0.5 text-xs text-zinc-500 dark:bg-zinc-700/60 dark:text-zinc-300"
+        class="inline-flex items-center rounded-xs bg-white px-2 py-0.5 text-xs text-zinc-500 dark:bg-zinc-700/60 dark:text-zinc-300"
       >
         {{ entry.scopeLabel }}
       </span>
       <span
         v-if="entry.breaking"
-        class="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+        class="inline-flex items-center rounded-xs bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
       >
         破坏性变更
       </span>
@@ -25,7 +25,7 @@
         :href="entry.prUrl ?? undefined"
         target="_blank"
         rel="noopener noreferrer"
-        class="ml-auto inline-flex shrink-0 items-center rounded-md bg-white px-2 py-0.5 text-xs font-medium text-blue-600 transition hover:bg-blue-50 dark:bg-zinc-700/60 dark:text-blue-300 dark:hover:bg-zinc-700"
+        class="ml-auto inline-flex shrink-0 items-center rounded-xs bg-white px-2 py-0.5 text-xs font-medium text-blue-600 transition hover:bg-blue-50 dark:bg-zinc-700/60 dark:text-blue-300 dark:hover:bg-zinc-700"
       >
         #{{ entry.prNumber }}
       </a>
@@ -62,7 +62,7 @@
           >
             <span
               v-if="!block.ordered"
-              class="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-zinc-400 dark:bg-zinc-500"
+              class="mt-[9px] h-1 w-1 shrink-0 rounded-pill bg-zinc-400 dark:bg-zinc-500"
             ></span>
             <span v-else class="shrink-0 text-xs leading-6 text-zinc-400">
               {{ itemIndex + 1 }}.
@@ -75,7 +75,7 @@
       <button
         v-if="foldable"
         type="button"
-        class="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-medium text-blue-600 transition hover:bg-[#ECEEF1] active:bg-[#E5E7EB] dark:bg-zinc-700/60 dark:text-blue-300 dark:hover:bg-zinc-700"
+        class="inline-flex items-center gap-1 rounded-pill bg-white px-3 py-1 text-xs font-medium text-blue-600 transition hover:bg-[#ECEEF1] active:bg-[#E5E7EB] dark:bg-zinc-700/60 dark:text-blue-300 dark:hover:bg-zinc-700"
         @click="expanded = !expanded"
       >
         <Icon
@@ -98,13 +98,13 @@
         v-if="entry.authorAvatarUrl"
         :src="entry.authorAvatarUrl"
         :alt="entry.authorName"
-        class="h-5 w-5 shrink-0 rounded-full object-cover"
+        class="h-5 w-5 shrink-0 rounded-pill object-cover"
         loading="lazy"
         decoding="async"
       />
       <span
         v-else
-        class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E6E8EC] text-zinc-400 dark:bg-zinc-700"
+        class="grid h-5 w-5 shrink-0 place-items-center rounded-pill bg-[#E6E8EC] text-zinc-400 dark:bg-zinc-700"
       >
         <Icon name="material-symbols:person" size="14" />
       </span>

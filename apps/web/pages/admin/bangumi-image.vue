@@ -15,7 +15,7 @@
 
     <NSpin :show="loading">
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <NCard :bordered="false" class="!rounded-xl xl:col-span-2">
+        <NCard :bordered="false" class="xl:col-span-2">
           <NForm label-placement="left" label-width="120" :show-feedback="false">
             <NFormItem label="启用镜像">
               <div class="flex items-center gap-3">
@@ -55,17 +55,17 @@
           </NForm>
         </NCard>
 
-        <NCard title="地址示例" :bordered="false" class="!rounded-xl">
+        <NCard title="地址示例" :bordered="false">
           <div class="space-y-3 text-sm">
             <div>
               <div class="mb-1 text-xs text-gray-400">Bangumi 原站地址</div>
-              <div class="surface-raised break-all rounded-lg p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
+              <div class="surface-raised break-all rounded-control p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
                 {{ sampleOriginal }}
               </div>
             </div>
             <div>
               <div class="mb-1 text-xs text-gray-400">保存后前端拿到的地址</div>
-              <div class="surface-raised break-all rounded-lg p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
+              <div class="surface-raised break-all rounded-control p-2 font-mono text-xs text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
                 {{ sampleResult }}
               </div>
             </div>

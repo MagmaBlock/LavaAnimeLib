@@ -38,8 +38,77 @@ const baseThemeOverrides = {
     primaryColorHover: "#4098FCFF",
     primaryColorPressed: "#1060C9FF",
     primaryColorSuppl: "#4098FCFF",
-    borderRadius: "6px",
-    borderRadiusSmall: "4px",
+  },
+};
+
+// 圆角值统一引用 surface.css 的 CSS 变量（单点修改，Tailwind 与 NaiveUI 同步）
+const radius = {
+  xs: "var(--radius-xs)",
+  control: "var(--radius-control)",
+  card: "var(--radius-card)",
+  modal: "var(--radius-modal)",
+  pill: "var(--radius-pill)",
+};
+
+// 浅色 & 深色共用同一份圆角覆盖（已核对 naive-ui@2.44.1 各组件真实字段）
+const sharedRadiusThemeOverrides = {
+  common: {
+    borderRadius: radius.control,
+    borderRadiusSmall: radius.xs,
+  },
+  Button: {
+    borderRadiusTiny: radius.xs,
+    borderRadiusSmall: radius.control,
+    borderRadiusMedium: radius.control,
+    borderRadiusLarge: radius.control,
+  },
+  Card: {
+    borderRadius: radius.card,
+    closeBorderRadius: radius.pill,
+  },
+  Dialog: {
+    borderRadius: radius.modal,
+    closeBorderRadius: radius.pill,
+  },
+  Drawer: {
+    borderRadius: radius.modal,
+    closeBorderRadius: radius.pill,
+  },
+  Popover: {
+    borderRadius: radius.card,
+  },
+  Dropdown: {
+    borderRadius: radius.card,
+    peers: {
+      Popover: { borderRadius: radius.card },
+    },
+  },
+  Input: {
+    borderRadius: radius.control,
+  },
+  Select: {
+    peers: {
+      InternalSelection: { borderRadius: radius.control },
+      InternalSelectMenu: { borderRadius: radius.card },
+    },
+  },
+  Tag: {
+    borderRadius: radius.xs,
+    closeBorderRadius: radius.pill,
+  },
+  Alert: {
+    borderRadius: radius.card,
+    closeBorderRadius: radius.pill,
+  },
+  Tabs: {
+    tabBorderRadius: radius.control,
+    closeBorderRadius: radius.pill,
+  },
+  DataTable: {
+    borderRadius: radius.card,
+  },
+  Pagination: {
+    itemBorderRadius: radius.control,
   },
 };
 
@@ -122,11 +191,14 @@ const darkThemeOverrides = {
  * 根据深色模式计算应该使用的样式覆盖
  */
 const overrides = computed(() => {
-  if (settings.darkMode.enable) {
-    return mergeThemes(baseThemeOverrides, darkThemeOverrides);
-  } else {
-    return mergeThemes(baseThemeOverrides, lightThemeOverrides);
-  }
+  const modeOverrides = settings.darkMode.enable
+    ? darkThemeOverrides
+    : lightThemeOverrides;
+  return mergeThemes(
+    baseThemeOverrides,
+    sharedRadiusThemeOverrides,
+    modeOverrides
+  );
 });
 
 /**

@@ -21,6 +21,7 @@
           :show="drawerOpen"
           :width="'100%'"
           placement="left"
+          class="full-bleed-drawer"
           :z-index="70"
           @update:show="drawerOpen = $event"
         >

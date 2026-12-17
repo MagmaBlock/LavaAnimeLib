@@ -11,28 +11,24 @@
             @click="sponsor.showModal = true"
           />
 
-          <NModal v-model:show="sponsor.showModal">
-            <NCard
-              style="max-width: 400px"
-              :title="sponsor.name"
-              :bordered="false"
-              closable
-              @close="sponsor.showModal = false"
-              role="dialog"
-            >
-              <template #header-extra>
-                <div class="dark:text-zinc-100">
-                  {{ sponsor.support }}
-                </div>
-              </template>
-              <p v-html="sponsor.message"></p>
-              <template #action>
-                <NA v-if="sponsor.link" :href="sponsor.link" target="_blank"
-                  >查看附加的链接</NA
-                >
-              </template>
-            </NCard>
-          </NModal>
+          <UniModal
+            v-model:show="sponsor.showModal"
+            size="sm"
+            :title="sponsor.name"
+          >
+            <template #header-extra>
+              <div class="shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400">
+                {{ sponsor.support }}
+              </div>
+            </template>
+            <p
+              class="text-sm leading-relaxed text-gray-600 dark:text-gray-300"
+              v-html="sponsor.message"
+            ></p>
+            <template #footer v-if="sponsor.link">
+              <NA :href="sponsor.link" target="_blank">查看附加的链接</NA>
+            </template>
+          </UniModal>
         </template>
       </div>
     </div>

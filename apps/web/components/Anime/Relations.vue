@@ -37,7 +37,7 @@
         >
           <AnimeCardButton class="px-3 py-2">
             <span
-              class="bg-blue-100 text-blue-600 dark:bg-blue-600 dark:bg-opacity-60 dark:text-white text-xs font-medium rounded px-1.5 mr-1"
+              class="bg-blue-100 text-blue-600 dark:bg-blue-600 dark:bg-opacity-60 dark:text-white text-xs font-medium rounded-xs px-1.5 mr-1"
             >
               {{ anime.relation }}
             </span>
@@ -46,13 +46,13 @@
             </span>
             <span
               v-if="anime.type.bdrip"
-              class="bg-blue-100 text-xs text-blue-600 font-medium rounded px-1.5 mx-0.5"
+              class="bg-blue-100 text-xs text-blue-600 font-medium rounded-xs px-1.5 mx-0.5"
             >
               BDRip
             </span>
             <span
               v-if="anime.type.nsfw"
-              class="bg-yellow-100 text-xs text-yellow-600 font-medium rounded px-1.5 mx-0.5"
+              class="bg-yellow-100 text-xs text-yellow-600 font-medium rounded-xs px-1.5 mx-0.5"
             >
               NSFW
             </span>

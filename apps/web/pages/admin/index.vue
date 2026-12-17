@@ -5,10 +5,10 @@
       <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">管理员仪表盘</h1>
     </div>
 
-    <NCard :bordered="false" class="!rounded-xl mb-4">
+    <NCard :bordered="false" class="mb-4">
       <div class="flex flex-wrap items-center gap-3">
         <div
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-900/30"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-blue-50 dark:bg-blue-900/30"
         >
           <Icon
             icon="fluent:eye-24-regular"
@@ -39,10 +39,10 @@
     </NCard>
 
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="w-11 h-11 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center shrink-0"
+            class="w-11 h-11 rounded-control bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center shrink-0"
           >
             <Icon
               icon="fluent:people-24-regular"
@@ -60,10 +60,10 @@
         </NSpace>
       </NCard>
 
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center shrink-0"
+            class="w-11 h-11 rounded-control bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center shrink-0"
           >
             <Icon
               icon="fluent:collections-24-regular"
@@ -81,10 +81,10 @@
         </NSpace>
       </NCard>
 
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center shrink-0"
+            class="w-11 h-11 rounded-control bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center shrink-0"
           >
             <Icon
               icon="fluent:key-24-regular"
@@ -102,10 +102,10 @@
         </NSpace>
       </NCard>
 
-      <NCard :bordered="false" class="!rounded-xl">
+      <NCard :bordered="false">
         <NSpace align="center" :wrap="false">
           <div
-            class="w-11 h-11 rounded-lg bg-violet-50 dark:bg-violet-900/30 flex items-center justify-center shrink-0"
+            class="w-11 h-11 rounded-control bg-violet-50 dark:bg-violet-900/30 flex items-center justify-center shrink-0"
           >
             <Icon
               icon="fluent:eye-24-regular"
@@ -125,7 +125,7 @@
     </div>
 
     <div class="grid grid-cols-1 2xl:grid-cols-2 gap-4 mt-4">
-      <NCard title="快捷操作" :bordered="false" class="!rounded-xl">
+      <NCard title="快捷操作" :bordered="false">
         <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
           <NButton secondary @click="router.push({ name: 'admin-header' })" class="!justify-start" size="large">
             <template #icon>
@@ -166,7 +166,7 @@
         </div>
       </NCard>
 
-      <NCard title="管理员信息" :bordered="false" class="!rounded-xl">
+      <NCard title="管理员信息" :bordered="false">
         <NSpin :show="!userInfo.id">
           <div v-if="userInfo.id" class="space-y-3">
             <div class="flex items-center gap-3">

@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex items-start gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-white dark:hover:bg-zinc-800/50"
+    class="flex items-start gap-3 rounded-control px-3 py-3 transition-colors hover:bg-white dark:hover:bg-zinc-800/50"
   >
     <NAvatar
       round
@@ -21,7 +21,7 @@
       </div>
 
       <div v-if="item.playback" class="mt-2 flex items-center gap-3">
-        <div class="h-14 w-10 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-zinc-800">
+        <div class="h-14 w-10 shrink-0 overflow-hidden rounded-control bg-gray-100 dark:bg-zinc-800">
           <UniLazyImage :src="item.playback.poster" :icon-size="14" />
         </div>
 

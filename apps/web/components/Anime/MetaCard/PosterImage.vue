@@ -4,13 +4,13 @@
       v-if="posterUrl"
       :src="posterUrl"
       alt="封面图片"
-      class="rounded-md"
+      class="block rounded-control"
       :class="mini ? 'max-w-24' : 'max-w-32'"
     />
     <!-- Loading -->
     <div
       v-else
-      class="poster-skeleton overflow-hidden rounded-md"
+      class="poster-skeleton overflow-hidden rounded-control"
       :class="mini ? 'max-w-24' : 'max-w-32'"
     >
       <NSkeleton class="w-96 h-96" />

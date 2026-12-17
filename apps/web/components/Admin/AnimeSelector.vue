@@ -4,10 +4,10 @@
       <div
         v-for="item in selectedItems"
         :key="item.id"
-        class="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 dark:bg-zinc-800"
+        class="flex items-center gap-2 rounded-control bg-white px-2 py-1.5 dark:bg-zinc-800"
       >
         <div
-          class="surface-placeholder h-10 w-7 shrink-0 overflow-hidden rounded dark:bg-zinc-800"
+          class="surface-placeholder h-10 w-7 shrink-0 overflow-hidden rounded-control dark:bg-zinc-800"
         >
           <UniLazyImage :src="item.poster" :icon-size="14" />
         </div>
@@ -46,11 +46,11 @@
       </span>
     </div>
 
-    <NModal
+    <UniModal
       v-model:show="pickerOpen"
-      preset="card"
+      size="xl"
+      :max-width="760"
       title="选择番剧"
-      class="!w-[760px] max-w-[calc(100vw-32px)]"
       :mask-closable="false"
     >
       <div class="flex items-center gap-2">
@@ -77,7 +77,7 @@
           v-for="item in results"
           :key="item.id"
           type="button"
-          class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition"
+          class="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left transition"
           :class="
             isSelected(item.id)
               ? 'bg-blue-50 dark:bg-blue-950/30'
@@ -86,7 +86,7 @@
           @click="toggle(item)"
         >
           <div
-            class="surface-placeholder h-14 w-10 shrink-0 overflow-hidden rounded dark:bg-zinc-800"
+            class="surface-placeholder h-14 w-10 shrink-0 overflow-hidden rounded-control dark:bg-zinc-800"
           >
             <UniLazyImage :src="item.poster" :icon-size="16" />
           </div>
@@ -115,21 +115,23 @@
         </button>
       </div>
 
-      <div class="mt-3 flex items-center justify-between gap-3">
-        <div class="text-xs text-gray-400">共 {{ total }} 条，已选 {{ modelValue.length }} 部</div>
-        <div class="flex items-center gap-2">
-          <NPagination
-            :page="page"
-            :page-size="pageSize"
-            :item-count="total"
-            :page-slot="5"
-            :show-size-picker="false"
-            @update:page="handlePageChange"
-          />
-          <NButton @click="pickerOpen = false">完成</NButton>
+      <template #footer>
+        <div class="flex w-full flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-gray-400">共 {{ total }} 条，已选 {{ modelValue.length }} 部</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <NPagination
+              :page="page"
+              :page-size="pageSize"
+              :item-count="total"
+              :page-slot="5"
+              :show-size-picker="false"
+              @update:page="handlePageChange"
+            />
+            <NButton @click="pickerOpen = false">完成</NButton>
+          </div>
         </div>
-      </div>
-    </NModal>
+      </template>
+    </UniModal>
   </div>
 </template>
 

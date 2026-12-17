@@ -28,5 +28,5 @@ const activeColorClass = computed(() => {
   }
 });
 
-const isRounded = computed(() => (props.rounded ? "rounded-md" : ""));
+const isRounded = computed(() => (props.rounded ? "rounded-control" : ""));
 </script>

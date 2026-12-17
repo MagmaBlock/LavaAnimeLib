@@ -13,11 +13,11 @@
       </NButton>
     </div>
 
-    <NAlert type="info" :bordered="false" class="mb-4 !rounded-xl">
+    <NAlert type="info" :bordered="false" class="mb-4">
       站点名与描述保存后刷新页面即可生效，无需重新构建。PWA 的安装名称与短名由构建时的 manifest 决定，本次保存不会改变它；页面标题和描述不受影响。
     </NAlert>
 
-    <NCard title="名称与描述" :bordered="false" class="!rounded-xl">
+    <NCard title="名称与描述" :bordered="false">
       <NSpin :show="loading">
         <NForm label-placement="left" label-width="auto">
           <NFormItem label="站点名">

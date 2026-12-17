@@ -24,21 +24,12 @@
         </AnimePlayerActionBarIcons>
       </div>
     </NScrollbar>
-    <NModal v-model:show="moreModel" class="h-fit select-none">
-      <NCard
-        class="max-w-xl"
-        title="全部播放器"
-        :bordered="false"
-        size="small"
-        role="dialog"
-        aria-modal="true"
-      >
-        <template #header-extra>
-          <i
-            class="bi bi-x-lg hover:text-blue-600 cursor-pointer ml-2"
-            @click="moreModel = false"
-          ></i>
-        </template>
+    <UniModal
+      v-model:show="moreModel"
+      size="lg"
+      title="全部播放器"
+      class="select-none"
+    >
         <div class="flex flex-wrap gap-1 md:gap-2 mb-4">
           <AnimePlayerActionBarIcons :allos="true" v-model:is-file-browser-open="isFileBrowserOpen" :active-file-url="activeFileUrl" :active-file-name="activeFileName" :disable-download="disableDownload" :report-view="reportView" />
         </div>
@@ -60,8 +51,7 @@
         <div class="text-gray-600 dark:text-gray-400 text-xs mt-2">
           图标绘制：Arthals
         </div>
-      </NCard>
-    </NModal>
+    </UniModal>
   </NCollapseTransition>
 </template>
 

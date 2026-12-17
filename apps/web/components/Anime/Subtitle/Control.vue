@@ -36,12 +36,12 @@
       <template #trigger>
         <button
           type="button"
-          class="surface-control flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-1.5 text-left"
+          class="surface-control flex min-w-0 flex-1 items-center gap-2 rounded-xs px-2.5 py-1.5 text-left"
           aria-haspopup="listbox"
           :aria-expanded="open"
         >
           <span
-            class="h-2 w-2 shrink-0 rounded-full"
+            class="h-2 w-2 shrink-0 rounded-pill"
             :class="statusDotClass"
           ></span>
           <span class="min-w-0 flex-1 truncate text-sm">{{ summary }}</span>
@@ -68,12 +68,12 @@
     <button
       v-else
       type="button"
-      class="surface-control flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-1.5 text-left"
+      class="surface-control flex min-w-0 flex-1 items-center gap-2 rounded-xs px-2.5 py-1.5 text-left"
       aria-haspopup="dialog"
       @click="open = true"
     >
       <span
-        class="h-2 w-2 shrink-0 rounded-full"
+        class="h-2 w-2 shrink-0 rounded-pill"
         :class="statusDotClass"
       ></span>
       <span class="min-w-0 flex-1 truncate text-sm">{{ summary }}</span>

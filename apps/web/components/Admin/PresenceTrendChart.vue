@@ -3,18 +3,18 @@
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
         <span class="inline-flex items-center gap-1.5">
-          <i class="h-2 w-2 rounded-full bg-[#2080F0]" />
+          <i class="h-2 w-2 rounded-pill bg-[#2080F0]" />
           总在线
         </span>
         <span class="inline-flex items-center gap-1.5">
-          <i class="h-2 w-2 rounded-full bg-[#18A058]" />
+          <i class="h-2 w-2 rounded-pill bg-[#18A058]" />
           正在播放
         </span>
       </div>
       <div class="text-xs text-gray-400">每 5 分钟采样 · 最近 24 小时</div>
     </div>
 
-    <div v-if="!hasPoints" class="grid h-[200px] place-items-center rounded-lg bg-white/60 px-4 text-center text-xs text-gray-400 dark:bg-zinc-800/40">
+    <div v-if="!hasPoints" class="grid h-[200px] place-items-center rounded-control bg-white/60 px-4 text-center text-xs text-gray-400 dark:bg-zinc-800/40">
       暂无采样数据，服务运行后每 5 分钟记录一次
     </div>
 
@@ -88,25 +88,25 @@
         />
       </svg>
 
-      <span class="pointer-events-none absolute left-1 top-0 rounded bg-white/70 px-1 text-[10px] leading-4 text-gray-400 dark:bg-zinc-900/50">
+      <span class="pointer-events-none absolute left-1 top-0 rounded-xs bg-white/70 px-1 text-[10px] leading-4 text-gray-400 dark:bg-zinc-900/50">
         {{ maxValue }}
       </span>
-      <span class="pointer-events-none absolute bottom-0 left-1 rounded bg-white/70 px-1 text-[10px] leading-4 text-gray-400 dark:bg-zinc-900/50">
+      <span class="pointer-events-none absolute bottom-0 left-1 rounded-xs bg-white/70 px-1 text-[10px] leading-4 text-gray-400 dark:bg-zinc-900/50">
         0
       </span>
 
       <template v-if="hoverMarks">
         <span
-          class="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#2080F0] ring-2 ring-white dark:ring-zinc-900"
+          class="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-[#2080F0] ring-2 ring-white dark:ring-zinc-900"
           :style="{ left: percentX(hoverMarks.total.x), top: percentY(hoverMarks.total.y) }"
         />
         <span
-          class="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#18A058] ring-2 ring-white dark:ring-zinc-900"
+          class="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-[#18A058] ring-2 ring-white dark:ring-zinc-900"
           :style="{ left: percentX(hoverMarks.playing.x), top: percentY(hoverMarks.playing.y) }"
         />
 
         <div
-          class="pointer-events-none absolute top-1 z-10 min-w-[132px] -translate-x-1/2 rounded-md bg-white px-2.5 py-2 text-xs shadow-md ring-1 ring-black/5 dark:bg-zinc-800 dark:ring-white/10"
+          class="pointer-events-none absolute top-1 z-10 min-w-[132px] -translate-x-1/2 rounded-xs bg-white px-2.5 py-2 text-xs shadow-md ring-1 ring-black/5 dark:bg-zinc-800 dark:ring-white/10"
           :style="{ left: tooltipLeft }"
         >
           <div class="mb-1 text-[11px] text-gray-400">

@@ -8,7 +8,7 @@
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
     <!-- 用户邀请规则配置 -->
     <div class="min-w-0 xl:col-span-2">
-    <NCard :bordered="false" class="!rounded-xl">
+    <NCard :bordered="false">
       <template #header>
         <div class="flex items-center gap-2">
           <span class="text-base font-medium">用户邀请规则配置</span>
@@ -140,7 +140,7 @@
 
       <!-- 管理员签发 -->
       <div class="min-w-0 xl:col-span-1">
-        <NCard title="管理员签发系统邀请码" :bordered="false" class="!rounded-xl">
+        <NCard title="管理员签发系统邀请码" :bordered="false">
           <NForm label-placement="top">
             <NFormItem label="生成数量" required>
               <NInputNumber
@@ -183,7 +183,6 @@
         <NCard
           :title="`邀请码列表（${total}${checkedRowKeys.length > 0 ? `，已选 ${checkedRowKeys.length}` : ''}）`"
           :bordered="false"
-          class="!rounded-xl"
         >
           <template #header-extra>
             <NSpace size="small" :wrap="true">

@@ -13,7 +13,7 @@
             <span v-else>以北京时间显示</span>
             <span
               v-if="data?.stale"
-              class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
+              class="rounded-xs bg-amber-50 px-1.5 py-0.5 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
             >
               当前使用缓存数据
             </span>
@@ -53,7 +53,7 @@
                 v-for="day in data?.days ?? []"
                 :key="day.weekday"
                 type="button"
-                class="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm transition"
+                class="flex shrink-0 items-center gap-1 rounded-pill px-3 py-1.5 text-sm transition"
                 :class="
                   isDayActive(day.weekday)
                     ? 'bg-blue-600 text-white dark:bg-blue-500'
@@ -77,7 +77,7 @@
               <button
                 v-if="hasUnscheduled"
                 type="button"
-                class="shrink-0 rounded-full px-3 py-1.5 text-sm transition"
+                class="shrink-0 rounded-pill px-3 py-1.5 text-sm transition"
                 :class="
                   isDayActive('unscheduled')
                     ? 'bg-blue-600 text-white dark:bg-blue-500'
@@ -91,7 +91,7 @@
           </div>
           <button
             type="button"
-            class="shrink-0 rounded-full px-3 py-1.5 text-sm transition"
+            class="shrink-0 rounded-pill px-3 py-1.5 text-sm transition"
             :class="
               showWeek
                 ? 'bg-blue-600 text-white dark:bg-blue-500'
@@ -106,14 +106,14 @@
 
       <div
         v-if="errorMessage && data"
-        class="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+        class="mb-3 rounded-control bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
       >
         {{ errorMessage }}
       </div>
 
       <div
         v-if="errorMessage && !data"
-        class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/80"
+        class="surface-card bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/80 rounded-card"
       >
         <div class="text-sm text-gray-500 dark:text-gray-400">{{ errorMessage }}</div>
         <NButton secondary size="small" class="mt-3" @click="loadSchedule()">
@@ -128,16 +128,16 @@
           <div
             v-for="n in 10"
             :key="n"
-            class="surface-card rounded-xl bg-[#F4F5F7] p-2 dark:bg-zinc-800/80"
+            class="surface-card bg-[#F4F5F7] p-2 dark:bg-zinc-800/80 rounded-card"
           >
             <div
-              class="surface-placeholder aspect-w-2 aspect-h-3 w-full rounded-lg dark:bg-zinc-700"
+              class="surface-placeholder relative aspect-w-2 aspect-h-3 w-full overflow-hidden rounded-control dark:bg-zinc-700"
             ></div>
             <div
-              class="surface-placeholder mt-2 h-4 w-3/4 rounded dark:bg-zinc-700"
+              class="surface-placeholder mt-2 h-4 w-3/4 rounded-xs dark:bg-zinc-700"
             ></div>
             <div
-              class="surface-placeholder mt-1.5 h-3 w-1/2 rounded dark:bg-zinc-700"
+              class="surface-placeholder mt-1.5 h-3 w-1/2 rounded-xs dark:bg-zinc-700"
             ></div>
           </div>
         </div>
@@ -152,7 +152,7 @@
             </span>
             <span
               v-if="day.isToday"
-              class="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+              class="rounded-xs bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
             >
               今天
             </span>
@@ -172,7 +172,7 @@
           </div>
           <div
             v-else
-            class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-5 text-center text-xs text-gray-400 dark:bg-zinc-800/80"
+            class="surface-card bg-[#F4F5F7] px-4 py-5 text-center text-xs text-gray-400 dark:bg-zinc-800/80 rounded-card"
           >
             当天暂无放送
           </div>
@@ -208,7 +208,7 @@
           </span>
           <span
             v-if="activeDay?.isToday"
-            class="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+            class="rounded-xs bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
           >
             今天
           </span>
@@ -227,7 +227,7 @@
         </div>
         <div
           v-else
-          class="surface-card rounded-xl bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/80"
+          class="surface-card bg-[#F4F5F7] px-4 py-10 text-center dark:bg-zinc-800/80 rounded-card"
         >
           <NEmpty :description="emptyDescription" />
           <div class="mt-3 flex flex-wrap justify-center gap-2">

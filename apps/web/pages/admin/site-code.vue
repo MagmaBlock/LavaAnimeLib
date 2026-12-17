@@ -13,11 +13,11 @@
       </NButton>
     </div>
 
-    <NAlert type="info" :bordered="false" class="mb-4 !rounded-xl">
+    <NAlert type="info" :bordered="false" class="mb-4">
       留空表示不注入任何代码，本地和测试环境保持为空。保存后刷新页面生效，代码仅在页面加载时注入一次。
     </NAlert>
 
-    <NCard title="自定义 HTML" :bordered="false" class="!rounded-xl">
+    <NCard title="自定义 HTML" :bordered="false">
       <NSpin :show="loading">
         <NInput
           v-model:value="value"

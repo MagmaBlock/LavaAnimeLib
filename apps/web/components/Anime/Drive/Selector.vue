@@ -25,7 +25,7 @@
         </div>
         <div v-else>
           <div
-            class="flex items-center gap-2 cursor-pointer rounded-md py-1.5 px-4 select-none"
+            class="flex items-center gap-2 cursor-pointer rounded-xs py-1.5 px-4 select-none"
             :class="driveBarClass(drive)"
             @click="toggleExpand(drive)"
           >
@@ -45,7 +45,7 @@
                   <div
                     v-for="ep in drive.endpoints"
                     :key="ep.id"
-                    class="rounded-md px-3 py-1"
+                    class="rounded-xs px-3 py-1"
                     :class="epRadioBg(drive, ep)"
                   >
                     <NRadio
@@ -78,7 +78,7 @@
 
     <template #close>
       <div v-if="preferredDrive" class="py-0.5">
-        <div class="flex items-center gap-2 rounded-md py-1 px-3 select-none bg-blue-600 text-white">
+        <div class="flex items-center gap-2 rounded-xs py-1 px-3 select-none bg-blue-600 text-white">
           <div class="min-w-0">
             <div class="text-sm truncate font-medium">{{ preferredDrive.name }}</div>
             <div class="text-xs opacity-80 truncate">{{ preferredEndpoint?.name ?? "" }}</div>

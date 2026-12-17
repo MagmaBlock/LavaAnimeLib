@@ -17,13 +17,13 @@
       </NButton>
     </div>
 
-    <NAlert type="info" :bordered="false" class="mb-4 !rounded-xl">
+    <NAlert type="info" :bordered="false" class="mb-4">
       未配置时站内会隐藏邮箱验证码登录、找回密码与邮箱验证入口，原有账号密码登录不受影响。配置保存后立即生效，无需重启服务。
     </NAlert>
 
     <NSpin :show="loading">
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <NCard :bordered="false" class="!rounded-xl xl:col-span-2">
+        <NCard :bordered="false" class="xl:col-span-2">
           <NForm label-placement="top">
             <NFormItem label="启用邮件服务">
               <div class="flex flex-wrap items-center gap-3">
@@ -117,7 +117,7 @@
           </NForm>
         </NCard>
 
-        <NCard title="连通性测试" :bordered="false" class="!rounded-xl">
+        <NCard title="连通性测试" :bordered="false">
           <div class="space-y-4 text-sm">
             <div class="flex items-center justify-between gap-3">
               <span class="text-gray-500 dark:text-gray-400">当前状态</span>
@@ -130,7 +130,7 @@
               </NTag>
             </div>
 
-            <div class="surface-raised rounded-lg p-3 text-xs leading-relaxed dark:bg-zinc-800">
+            <div class="surface-raised rounded-control p-3 text-xs leading-relaxed dark:bg-zinc-800">
               <template v-if="form.lastTestAt">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-gray-400">最近测试</span>

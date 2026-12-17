@@ -5,7 +5,7 @@
     :aria-selected="active"
     :data-track-id="track.id"
     :data-track-name="track.name"
-    class="flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-2 text-left transition-colors"
+    class="flex w-full min-w-0 items-center gap-2 rounded-xs px-2.5 py-2 text-left transition-colors"
     :class="
       active
         ? 'bg-blue-600 text-white'
@@ -22,7 +22,7 @@
     </span>
     <span
       v-else
-      class="h-3.5 w-3.5 shrink-0 rounded-full border border-current opacity-30"
+      class="h-3.5 w-3.5 shrink-0 rounded-pill border border-current opacity-30"
       aria-hidden="true"
     ></span>
     <span class="min-w-0 flex-1">
@@ -84,7 +84,7 @@ const emit = defineEmits<{
 }>();
 
 const badgeBase =
-  "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium leading-none";
+  "inline-flex items-center rounded-xs px-1.5 py-0.5 text-[11px] font-medium leading-none";
 
 const formatLabel = computed(() =>
   props.track.format === "unknown"
