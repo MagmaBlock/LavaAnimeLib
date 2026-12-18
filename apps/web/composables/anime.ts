@@ -1,6 +1,7 @@
 import { useLocalStorage, useStorage } from "@vueuse/core";
 import axios from "axios";
 import type Artplayer from "artplayer";
+import { WATCH_DONE_RATIO } from "@lavaanime/shared";
 import type {
   DriveListResult,
   AnimeDetail,
@@ -8,6 +9,7 @@ import type {
   AnimeFileItem,
   FileProbeMeta,
 } from "@lavaanime/shared";
+import { episodeNumbersMatch } from "~/utils/episode-number";
 import {
   createBrowserEnvironment,
   evaluateMediaCapability,
@@ -1121,11 +1123,11 @@ export function useAnime() {
     episode?: string;
     totalTime?: number;
   }) {
-    if (!history.currentTime) return;
+    if (!history?.currentTime) return;
     if (
       !history.totalTime ||
-      !history.currentTime ||
-      history.totalTime - history.currentTime < 20
+      history.totalTime <= 0 ||
+      history.currentTime / history.totalTime >= WATCH_DONE_RATIO
     ) {
       notifySuccess.value("本话上次已看完");
       return;
@@ -1156,18 +1158,17 @@ export function useAnime() {
     if (result[0].status !== "rejected") {
       const viewHistory = (result[0] as PromiseFulfilledResult<any>).value;
       if (viewHistory.data.data.length) {
-        seekByHistory(
-          viewHistory.data.data.find(
-            (record: {
-              episode?: string;
-              watchMethod?: string;
-              currentTime?: number;
-              totalTime?: number;
-            }) => {
-              return record.episode == episode;
-            }
-          )
+        const record = viewHistory.data.data.find(
+          (record: {
+            episode?: string;
+            watchMethod?: string;
+            currentTime?: number;
+            totalTime?: number;
+          }) => {
+            return episodeNumbersMatch(record.episode, episode, episodeStart.value);
+          }
         );
+        if (record) await seekByHistory(record);
       }
     }
   }
@@ -1443,8 +1444,12 @@ export function useAnime() {
           viewHistory.data.data.find(
             (record: any) => record.fileName == file.name
           ) ??
-          viewHistory.data.data.find(
-            (record: any) => record.episode == file.parseResult?.episode
+          viewHistory.data.data.find((record: any) =>
+            episodeNumbersMatch(
+              record.episode,
+              file.parseResult?.episode,
+              episodeStart.value
+            )
           );
         seekByHistory(recentRecord);
       }

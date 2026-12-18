@@ -1,16 +1,14 @@
-import { and, asc, desc, eq, inArray, like, or } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { AiringScheduleData, AiringScheduleItem } from "@lavaanime/shared";
 import { db } from "../../../common/database/connection.js";
 import { anime } from "../../../common/database/schema/anime.js";
-import { drives } from "../../../common/database/schema/drive.js";
-import { fileIndex } from "../../../common/database/schema/file-index.js";
 import { follow } from "../../../common/database/schema/follow.js";
 import { subjects } from "../../../common/database/schema/bangumi-subjects.js";
 import { subjectEpisodes } from "../../../common/database/schema/bangumi-episodes.js";
 import { subjectInfobox } from "../../../common/database/schema/bangumi-subject-infobox.js";
 import { transformBangumiImageUrl } from "../../../common/tools/bangumi-image.js";
 import {
-  ANIME_YEAR_PATTERN,
+  buildAnimeGroupKey,
   buildAnimeIdentityKey,
   normalizeAnimeYear,
 } from "../../../common/tools/anime-identity.js";
@@ -35,9 +33,12 @@ import {
   deriveMetadataSlot,
   hasUpdateInRange,
   parseSiteBgmid,
-  type RawEpisodeFile,
   type SiteEpisodeStats,
 } from "./airing-schedule-core.js";
+import {
+  getSeasonEpisodeIndex,
+  invalidateSeasonEpisodeIndexCache,
+} from "./site-season-index.js";
 
 export type AiringScheduleScope = "site" | "all";
 
@@ -50,7 +51,7 @@ export interface GetAiringScheduleOptions {
 type AnimeRow = typeof anime.$inferSelect;
 type SubjectRow = typeof subjects.$inferSelect;
 
-interface AnimeMetadata {
+export interface AnimeMetadata {
   subject: SubjectRow | null;
   episodeAirdate: string | null;
   infobox: Record<string, string>;
@@ -70,7 +71,6 @@ interface LocalBase {
 }
 
 const LOCAL_CACHE_TTL_MS = 60_000;
-const MAX_SEASON_FILES = 20_000;
 const INFOBOX_KEYS = ["放送时间", "放送时刻", "放送星期", "放送开始"];
 
 let cachedLocal: { seasonKey: string; expiresAt: number; data: LocalBase } | null = null;
@@ -81,6 +81,7 @@ export function invalidateAiringScheduleCache(): void {
   localGeneration++;
   cachedLocal = null;
   localInflight = null;
+  invalidateSeasonEpisodeIndexCache();
 }
 
 function parseRatingScore(value: unknown): number | null {
@@ -96,7 +97,9 @@ function firstNonEmpty(...values: Array<string | null | undefined>): string | nu
   return null;
 }
 
-async function loadMetadata(bgmids: number[]): Promise<Map<number, AnimeMetadata>> {
+export async function loadAnimeMetadata(
+  bgmids: number[]
+): Promise<Map<number, AnimeMetadata>> {
   const result = new Map<number, AnimeMetadata>();
   if (bgmids.length === 0) return result;
 
@@ -201,73 +204,17 @@ async function buildLocalBase(
     return { seasonKey, items: [] };
   }
 
-  const metadataByBgmid = await loadMetadata([...seenBgmid.keys()]);
-
-  const yearForms = new Set<string>([season.year.trim(), targetYear]);
-  const pathConditions = [...yearForms].map((year) =>
-    like(fileIndex.path, `/${year}/${season.type.trim()}/%`)
-  );
-
-  const fileRows = await db
-    .select({
-      path: fileIndex.path,
-      name: fileIndex.name,
-      firstSeenAt: fileIndex.firstSeenAt,
-    })
-    .from(fileIndex)
-    .innerJoin(
-      drives,
-      and(
-        eq(drives.id, fileIndex.driveId),
-        eq(drives.enabled, 1),
-        eq(drives.librarySync, 1)
-      )
-    )
-    .where(
-      and(
-        eq(fileIndex.deleted, 0),
-        eq(fileIndex.type, "file"),
-        pathConditions.length === 1 ? pathConditions[0] : or(...pathConditions)
-      )
-    )
-    .orderBy(desc(fileIndex.firstSeenAt), desc(fileIndex.id))
-    .limit(MAX_SEASON_FILES);
-
-  if (fileRows.length >= MAX_SEASON_FILES) {
-    log.warn(`[airing-schedule] 当季文件索引超过上限 ${MAX_SEASON_FILES}，结果可能被截断`);
-  }
-
-  const rowByKey = new Map<string, AnimeRow>();
-  for (const row of seasonRows) {
-    rowByKey.set(buildAnimeIdentityKey(row.year, row.type, row.name), row);
-  }
-
-  const filesByAnimeId = new Map<number, RawEpisodeFile[]>();
-  for (const file of fileRows) {
-    const segments = file.path.split("/").filter((segment) => segment.length > 0);
-    if (segments.length < 4) continue;
-    const [year, type, name] = segments;
-    if (!ANIME_YEAR_PATTERN.test(year)) continue;
-    const animeRow = rowByKey.get(buildAnimeIdentityKey(year, type, name));
-    if (!animeRow) continue;
-
-    let files = filesByAnimeId.get(animeRow.id);
-    if (!files) {
-      files = [];
-      filesByAnimeId.set(animeRow.id, files);
-    }
-    files.push({
-      relativePath: segments.slice(3).join("/"),
-      name: file.name,
-      firstSeenAt: file.firstSeenAt ? file.firstSeenAt.getTime() : null,
-    });
-  }
+  const [metadataByBgmid, seasonIndex] = await Promise.all([
+    loadAnimeMetadata([...seenBgmid.keys()]),
+    getSeasonEpisodeIndex({ year: season.year, type: season.type }),
+  ]);
 
   const items: LocalSiteAnime[] = [];
   for (const row of seasonRows) {
     const bgmid = parseSiteBgmid(row.bgmid);
     const metadata = bgmid != null ? metadataByBgmid.get(bgmid) ?? null : null;
-    const stats = computeSiteEpisodeStats(filesByAnimeId.get(row.id) ?? [], {
+    const animeKey = buildAnimeIdentityKey(row.year, row.type, row.name);
+    const stats = computeSiteEpisodeStats(seasonIndex.filesByAnimeKey.get(animeKey) ?? [], {
       episodeStart: row.episode_start ?? null,
       eps: metadata?.subject?.eps ?? null,
     });
@@ -284,7 +231,7 @@ async function buildLocalBase(
 }
 
 async function getLocalBase(season: { year: string; type: string }): Promise<LocalBase> {
-  const seasonKey = `${normalizeAnimeYear(season.year)}/${season.type}`;
+  const seasonKey = buildAnimeGroupKey(season.year, season.type);
   if (
     cachedLocal &&
     cachedLocal.seasonKey === seasonKey &&
