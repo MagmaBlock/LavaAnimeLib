@@ -52,6 +52,16 @@ export type {
   AiringScheduleData,
 } from "./airing-schedule.js";
 export type {
+  FollowFeedAction,
+  FollowFeedAnimeItem,
+  FollowFeedCounts,
+  FollowFeedData,
+  FollowFeedProgress,
+  FollowFeedState,
+  FollowFeedWeekday,
+} from "./follow-feed.js";
+export { FOLLOW_FEED_TIMEZONE, WATCH_DONE_RATIO } from "./follow-feed.js";
+export type {
   BangumiImages,
   BangumiRating,
   BangumiCollection,

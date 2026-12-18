@@ -14,6 +14,7 @@ import { reportViewHistory } from "../../controllers/v2/anime/history/report.js"
 import { getMyViewHistory } from "../../controllers/v2/anime/history/my.js";
 import { getRecentUpdates } from "../../controllers/v2/anime/recent-update/get.js";
 import { getAiringSchedule } from "../../controllers/v2/anime/airing-schedule/get.js";
+import { getFollowFeed } from "../../controllers/v2/anime/follow-feed/get.js";
 import { requireLogin } from "../../middleware/auth/require-auth.js";
 
 const router = Router();
@@ -33,5 +34,6 @@ router.post("/history/report", requireLogin, reportViewHistory);
 router.post("/history/my", requireLogin, getMyViewHistory);
 router.get("/recent-update/get", getRecentUpdates);
 router.get("/airing-schedule/get", getAiringSchedule);
+router.get("/follow-feed/get", getFollowFeed);
 
 export default router;

@@ -17,6 +17,7 @@
 
 <script lang="ts" setup>
 import { useThrottleFn } from "@vueuse/core";
+import { getToken } from "~/utils/token";
 
 // 以下内容用做前端防止未登录用户访问界面的情况
 const router = useRouter();
@@ -24,7 +25,9 @@ const userStore = useUser();
 
 // 创建一个节流函数，1 秒内最多执行一次
 const throttledGetUserInfo = useThrottleFn(() => {
-  // 仅在未登录时获取用户信息
+  // 未登录时不请求 /v2/user/info，避免 401 触发全局拦截器把访客踢去登录页
+  if (!getToken()) return;
+  // 仅在尚未获取用户信息时请求
   if (Object.keys(userStore.userInfo).length === 0) {
     userStore.getUserInfo();
   }

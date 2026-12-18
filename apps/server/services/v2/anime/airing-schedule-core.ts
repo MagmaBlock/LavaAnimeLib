@@ -43,11 +43,30 @@ export interface SiteEpisodeStats {
   fileTimes: number[];
 }
 
-function isVideoFile(name: string, parsed: ReturnType<typeof parseRecentFileName>): boolean {
+export interface SiteEpisodeEntry {
+  episode: string;
+  numeric: number;
+  /** 该集最早入库时间（多字幕组/多节点取最早） */
+  firstSeenAt: number | null;
+}
+
+export interface SiteEpisodeSet extends SiteEpisodeStats {
+  /** 去重后的正片集列表，按集号升序 */
+  episodes: SiteEpisodeEntry[];
+}
+
+export function isVideoFileName(
+  name: string,
+  parsed: ReturnType<typeof parseRecentFileName>
+): boolean {
   if (!parsed) return false;
   if (parsed.extensionName?.type === "video") return true;
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
   return VIDEO_EXTENSIONS.has(extension);
+}
+
+function isVideoFile(name: string, parsed: ReturnType<typeof parseRecentFileName>): boolean {
+  return isVideoFileName(name, parsed);
 }
 
 export function parseSiteEpisodeFile(
@@ -70,10 +89,10 @@ export function parseSiteEpisodeFile(
   return { episode, numeric };
 }
 
-export function computeSiteEpisodeStats(
+export function computeSiteEpisodeSet(
   files: RawEpisodeFile[],
   options: { episodeStart: number | null; eps: number | null }
-): SiteEpisodeStats {
+): SiteEpisodeSet {
   const deduped = new Map<
     string,
     { episode: string; numeric: number; firstSeenAt: number | null }
@@ -99,6 +118,7 @@ export function computeSiteEpisodeStats(
   let latestNumeric = Number.NEGATIVE_INFINITY;
   let latestUpdatedAt: number | null = null;
   const fileTimes: number[] = [];
+  const byNumeric = new Map<number, SiteEpisodeEntry>();
 
   for (const entry of deduped.values()) {
     if (entry.numeric > latestNumeric) {
@@ -111,8 +131,30 @@ export function computeSiteEpisodeStats(
         latestUpdatedAt = entry.firstSeenAt;
       }
     }
+    const existingEpisode = byNumeric.get(entry.numeric);
+    if (!existingEpisode) {
+      byNumeric.set(entry.numeric, {
+        episode: entry.episode,
+        numeric: entry.numeric,
+        firstSeenAt: entry.firstSeenAt,
+      });
+    } else if (
+      entry.firstSeenAt != null &&
+      (existingEpisode.firstSeenAt == null || entry.firstSeenAt < existingEpisode.firstSeenAt)
+    ) {
+      existingEpisode.firstSeenAt = entry.firstSeenAt;
+    }
   }
 
+  const episodes = [...byNumeric.values()].sort((a, b) => a.numeric - b.numeric);
+  return { latestEpisode, latestUpdatedAt, fileTimes, episodes };
+}
+
+export function computeSiteEpisodeStats(
+  files: RawEpisodeFile[],
+  options: { episodeStart: number | null; eps: number | null }
+): SiteEpisodeStats {
+  const { latestEpisode, latestUpdatedAt, fileTimes } = computeSiteEpisodeSet(files, options);
   return { latestEpisode, latestUpdatedAt, fileTimes };
 }
 
