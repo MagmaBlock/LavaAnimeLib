@@ -5,18 +5,24 @@ import {
   findUserByID,
   checkEmailExists,
   checkNameExists,
-  createUser,
+  updateUserEmail,
+  updateUserName,
+  resolveUserDuplicateField,
 } from "../../services/v2/user/user.js";
+import { insertTestUser } from "../helpers/user.js";
 
-const testEmail = `test_${Date.now()}@example.com`;
-const testName = `tester_${Date.now()}`;
+const TS = Date.now();
+const testEmail = `test_${TS}@example.com`;
+const testName = `tester_${TS}`;
+const otherEmail = `other_${TS}@example.com`;
+const otherName = `other_${TS}`;
 
-describe("createUser", () => {
-  it("应创建新用户并返回 true", async () => {
-    const hash = getFormattedPassword("test_pass");
-    const result = await createUser(testEmail, hash, testName);
-    expect(result).toBe(true);
-  });
+let otherUserID: number;
+
+beforeAll(async () => {
+  const hash = getFormattedPassword("test_pass");
+  await insertTestUser(testEmail, hash, testName);
+  otherUserID = await insertTestUser(otherEmail, hash, otherName);
 });
 
 describe("findUser", () => {
@@ -74,5 +80,49 @@ describe("checkNameExists", () => {
 
   it("未注册的用户名应返回 false", async () => {
     expect(await checkNameExists("nonexistent_user_xyz")).toBe(false);
+  });
+});
+
+describe("resolveUserDuplicateField", () => {
+  it("识别 Drizzle cause 链中的邮箱唯一键冲突", () => {
+    const error = new Error("Failed query: insert into user", {
+      cause: {
+        errno: 1062,
+        code: "ER_DUP_ENTRY",
+        message: "Duplicate entry 'x' for key 'user.uq_user_email'",
+      },
+    });
+    expect(resolveUserDuplicateField(error)).toBe("email");
+  });
+
+  it("识别昵称唯一键冲突", () => {
+    const error = {
+      errno: 1062,
+      code: "ER_DUP_ENTRY",
+      message: "Duplicate entry 'x' for key 'uq_user_name'",
+    };
+    expect(resolveUserDuplicateField(error)).toBe("name");
+  });
+
+  it("其他错误返回 null", () => {
+    expect(resolveUserDuplicateField(new Error("boom"))).toBeNull();
+  });
+});
+
+describe("updateUserName / updateUserEmail 唯一约束冲突", () => {
+  it("改名撞昵称唯一键应抛出业务冲突错误", async () => {
+    await expect(updateUserName(otherUserID, testName)).rejects.toMatchObject({
+      name: "UserConflictError",
+      field: "name",
+      message: "昵称已存在，请更换一个",
+    });
+  });
+
+  it("换绑撞邮箱唯一键应抛出业务冲突错误", async () => {
+    await expect(updateUserEmail(otherUserID, testEmail)).rejects.toMatchObject({
+      name: "UserConflictError",
+      field: "email",
+      message: "该邮箱已被注册",
+    });
   });
 });

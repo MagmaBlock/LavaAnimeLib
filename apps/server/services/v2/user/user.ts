@@ -2,7 +2,11 @@ import type { User, UserRow } from "../../../types/models.js";
 import cache from "../../../common/cache.js";
 import { db } from "../../../common/database/connection.js";
 import { user } from "../../../common/database/schema/user.js";
-import { eq, inArray, or, sql } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
+import {
+  getDuplicateEntryKey,
+  isDuplicateEntryError,
+} from "../../../common/database/duplicate-entry.js";
 
 export async function findUser(account: string): Promise<User | false> {
   const rows = await db
@@ -111,14 +115,55 @@ export async function setEmailVerified(
   delete cache.user[userID];
 }
 
+export type UserUniqueField = "email" | "name";
+
+/** 写 user.email / user.name 撞上数据库唯一约束时的业务冲突错误。 */
+export class UserConflictError extends Error {
+  readonly field: UserUniqueField;
+
+  constructor(field: UserUniqueField) {
+    super(
+      field === "email"
+        ? "该邮箱已被注册"
+        : "昵称已存在，请更换一个",
+    );
+    this.name = "UserConflictError";
+    this.field = field;
+  }
+}
+
 /**
- * 换绑邮箱。调用方负责在此之前做重名检查（应用层保证唯一）。
+ * 把数据库唯一键冲突映射到 user 的业务字段。
+ * 只识别本表的 uq_user_email / uq_user_name，其他冲突返回 null 交给上层处理。
+ */
+export function resolveUserDuplicateField(
+  error: unknown,
+): UserUniqueField | null {
+  if (!isDuplicateEntryError(error)) return null;
+  const key = getDuplicateEntryKey(error);
+  if (!key) return null;
+  if (key === "uq_user_email" || key.endsWith("_email")) return "email";
+  if (key === "uq_user_name" || key.endsWith("_name")) return "name";
+  return null;
+}
+
+/**
+ * 换绑邮箱。调用方负责在此之前做重名检查；并发请求仍可能撞唯一约束，
+ * 这里统一转成 UserConflictError 交给上层返回 4xx。
  */
 export async function updateUserEmail(
   userID: number,
   email: string
 ): Promise<void> {
-  await db.update(user).set({ email }).where(eq(user.id, userID));
+  try {
+    await db.update(user).set({ email }).where(eq(user.id, userID));
+  } catch (error) {
+    // 该 UPDATE 只改 email，撞唯一键只可能是 uq_user_email；即使错误文本格式变化也要兜住
+    if (isDuplicateEntryError(error)) {
+      throw new UserConflictError("email");
+    }
+    throw error;
+  }
   delete cache.user[userID];
 }
 
@@ -130,25 +175,16 @@ export async function checkNameExists(name: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function createUser(email: string, password: string, name: string): Promise<boolean> {
-  const result = await db.insert(user).values({ email, password, name });
-  return result[0].affectedRows > 0;
-}
-
-interface AutoIncrementRow {
-  AUTO_INCREMENT: number;
-}
-
-export async function getNextUserID(): Promise<number> {
-  const [rows] = await db.execute(
-    sql`SELECT AUTO_INCREMENT FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'user'`
-  );
-  const autoIncrementRows = rows as unknown as AutoIncrementRow[];
-  return autoIncrementRows[0].AUTO_INCREMENT;
-}
-
 export async function updateUserName(userID: number, name: string): Promise<void> {
-  await db.update(user).set({ name }).where(eq(user.id, userID));
+  try {
+    await db.update(user).set({ name }).where(eq(user.id, userID));
+  } catch (error) {
+    // 该 UPDATE 只改 name，撞唯一键只可能是 uq_user_name
+    if (isDuplicateEntryError(error)) {
+      throw new UserConflictError("name");
+    }
+    throw error;
+  }
   delete cache.user[userID];
 }
 

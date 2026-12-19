@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { getFormattedPassword } from "../../services/v2/user/password.js";
-import { createUser, findUser } from "../../services/v2/user/user.js";
+import { insertTestUser } from "../helpers/user.js";
 import cache from "../../common/cache.js";
 import {
   updateUserData,
@@ -17,13 +17,11 @@ const TS = Date.now();
 
 beforeAll(async () => {
   const hash = getFormattedPassword("test_prof");
-  await createUser(
+  userID = await insertTestUser(
     `profile_${TS}@t.com`,
     hash,
     `profile_${TS}`
   );
-  const foundUser = await findUser(`profile_${TS}`);
-  userID = foundUser.id;
 });
 
 describe("updateUserData", () => {
