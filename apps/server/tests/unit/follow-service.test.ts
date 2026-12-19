@@ -6,17 +6,14 @@ import {
   getAnimeFollowTotal,
 } from "../../services/v2/anime/follow.js";
 import { getFormattedPassword } from "../../services/v2/user/password.js";
-import { createUser } from "../../services/v2/user/user.js";
+import { insertTestUser } from "../helpers/user.js";
 
 let userID: number;
 const TS = Date.now();
 
 beforeAll(async () => {
   const hash = getFormattedPassword("test_follow");
-  await createUser(`follow_ut_${TS}@t.com`, hash, `follow_ut_${TS}`);
-  const { findUser } = await import("../../services/v2/user/user.js");
-  const user = await findUser(`follow_ut_${TS}`);
-  userID = user.id;
+  userID = await insertTestUser(`follow_ut_${TS}@t.com`, hash, `follow_ut_${TS}`);
 });
 
 describe("editAnimeFollow", () => {

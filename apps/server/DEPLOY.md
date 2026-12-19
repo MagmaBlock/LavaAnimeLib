@@ -196,13 +196,11 @@ pnpm sync
 
   后台填 `127.0.0.1` / `1025` / 不加密，用户名密码留空，发件人填 `no-reply@local.test`；打开 `http://localhost:8025` 查看收到的验证码邮件。
 
-- 迁移只给 `user.email` 加了普通索引，唯一性由注册与换绑接口在应用层保证。上线后可以先跑一次只读盘点，确认没有重复邮箱：
+- 迁移 `0018` 已为 `user.email` 与 `user.name` 建立数据库唯一约束（`uq_user_email` / `uq_user_name`），并发注册或改名撞唯一键时会转成业务 4xx。若升级前的历史库尚未去重，请先跑一次只读盘点，确认没有重复邮箱后再执行迁移：
 
   ```bash
   pnpm --filter @lavaanime/server check:duplicate-emails
   ```
-
-  确认无重复后，再单独发一个迁移补 `UNIQUE INDEX uk_user_email`。
 
 ## 9. Docker Compose 开发调试
 

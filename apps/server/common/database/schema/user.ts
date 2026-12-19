@@ -1,4 +1,4 @@
-import { mysqlTable, int, varchar, timestamp, tinyint, index } from "drizzle-orm/mysql-core";
+import { mysqlTable, int, varchar, timestamp, tinyint, uniqueIndex } from "drizzle-orm/mysql-core";
 
 export const user = mysqlTable(
   "user",
@@ -14,7 +14,10 @@ export const user = mysqlTable(
     data: varchar({ length: 2048 }),
     settings: varchar({ length: 2048 }),
   },
-  // 只加普通索引：历史数据可能存在重复邮箱，唯一索引会让启动迁移直接失败。
-  // 唯一性由注册/换绑接口在应用层保证，盘点确认无重复后再单独补 uk_user_email。
-  (table) => [index("idx_user_email").on(table.email)]
+  // email / name 在数据库层做唯一约束（utf8mb4 下 100 字符远低于索引键长上限）；
+  // 并发注册或改名撞唯一键时由服务层识别 ER_DUP_ENTRY 并转成业务 4xx。
+  (table) => [
+    uniqueIndex("uq_user_email").on(table.email),
+    uniqueIndex("uq_user_name").on(table.name),
+  ]
 );

@@ -20,6 +20,7 @@ import {
   findUsersByEmail,
   setEmailVerified,
   updateUserEmail,
+  UserConflictError,
 } from "./user.js";
 import { changeUserPassword } from "./profile.js";
 import { getFormattedPassword, testPassword } from "./password.js";
@@ -551,7 +552,15 @@ export async function confirmEmailChange(input: {
   // 消费验证码后、写库前再查一次，尽量缩小并发占坑窗口
   await assertTargetAvailable(targetEmail, input.user.id);
 
-  await updateUserEmail(input.user.id, targetEmail);
+  try {
+    await updateUserEmail(input.user.id, targetEmail);
+  } catch (error) {
+    // 并发换绑到同一目标邮箱时由数据库唯一约束兜底
+    if (error instanceof UserConflictError && error.field === "email") {
+      throw new EmailAuthError("该邮箱已被其他账号使用");
+    }
+    throw error;
+  }
   await setEmailVerified(input.user.id, true);
 
   log.info(

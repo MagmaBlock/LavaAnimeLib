@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { getFormattedPassword } from "../../services/v2/user/password.js";
-import { createUser } from "../../services/v2/user/user.js";
+import { insertTestUser } from "../helpers/user.js";
 import { listUsers } from "../../services/v2/user/admin.js";
 import { changeUserPassword } from "../../services/v2/user/profile.js";
 import { db } from "../../common/database/connection.js";
@@ -15,7 +15,7 @@ describe("listUsers", () => {
   beforeAll(async () => {
     for (let i = 0; i < 5; i++) {
       const hash = getFormattedPassword("test123");
-      await createUser(`admin_lu_${TS}_${i}@t.com`, hash, `admin_lu_${TS}_${i}`);
+      await insertTestUser(`admin_lu_${TS}_${i}@t.com`, hash, `admin_lu_${TS}_${i}`);
     }
   });
 
@@ -60,12 +60,11 @@ describe("changeUserPassword (admin scenario)", () => {
 
   beforeAll(async () => {
     const hash = getFormattedPassword("initial_pw");
-    await createUser(`admin_cp_${TS}@t.com`, hash, `admin_cp_${TS}`);
-    const rows = await db
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.email, `admin_cp_${TS}@t.com`));
-    testUserID = rows[0]!.id;
+    testUserID = await insertTestUser(
+      `admin_cp_${TS}@t.com`,
+      hash,
+      `admin_cp_${TS}`
+    );
   });
 
   it("密码修改后应反映在数据库中", async () => {

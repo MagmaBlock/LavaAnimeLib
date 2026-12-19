@@ -14,7 +14,7 @@ export interface DuplicateEmailRow {
 
 /**
  * 只读盘点：找出一个邮箱对应多个账号的历史数据。
- * 迁移只加了普通索引，唯一索引要等这份清单清干净后再单独上。
+ * 升级 0018 的 user.email / user.name 唯一约束前，用它确认历史数据已清干净。
  */
 export async function findDuplicateEmails(): Promise<DuplicateEmailRow[]> {
   const rows = await db

@@ -31,6 +31,7 @@ import type {
   UserInviteOverview,
 } from "@lavaanime/shared";
 import { db } from "../../../common/database/connection.js";
+import { isDuplicateEntryError } from "../../../common/database/duplicate-entry.js";
 import { inviteCode } from "../../../common/database/schema/invite-code.js";
 import { user } from "../../../common/database/schema/user.js";
 import { withDeadlockRetry } from "../../../common/database/retry.js";
@@ -90,28 +91,6 @@ export function generateInviteCode(): string {
     }
   }
   return result;
-}
-
-function isDuplicateEntryError(error: unknown): boolean {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    const candidate = current as {
-      errno?: unknown;
-      code?: unknown;
-      cause?: unknown;
-    };
-    if (
-      candidate.errno === 1062 ||
-      candidate.code === "ER_DUP_ENTRY" ||
-      candidate.code === "ER_DUP_KEY"
-    ) {
-      return true;
-    }
-    current = candidate.cause;
-  }
-  return false;
 }
 
 interface InsertExecutor {

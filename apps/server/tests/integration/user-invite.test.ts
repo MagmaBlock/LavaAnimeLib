@@ -13,7 +13,8 @@ import { db } from "../../common/database/connection.js";
 import { inviteCode } from "../../common/database/schema/invite-code.js";
 import { user as userTable } from "../../common/database/schema/user.js";
 import cache from "../../common/cache.js";
-import { createUser, setEmailVerified } from "../../services/v2/user/user.js";
+import { setEmailVerified } from "../../services/v2/user/user.js";
+import { insertTestUser } from "../helpers/user.js";
 import { getFormattedPassword } from "../../services/v2/user/password.js";
 import { updateUserPermission } from "../../services/v2/user/profile.js";
 import {
@@ -894,7 +895,7 @@ describe("双向邀请信息展示", () => {
   it("无邀请码记录的用户 invitedBy 为 null", async () => {
     const key = nextKey("direct");
     const email = `${key}@t.com`;
-    await createUser(email, getFormattedPassword(PASSWORD), key);
+    await insertTestUser(email, getFormattedPassword(PASSWORD), key);
     const login = await request
       .post("/v2/user/login")
       .send({ account: key, password: PASSWORD });
