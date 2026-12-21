@@ -439,7 +439,7 @@
           <article
             v-for="option in displayOptions"
             :key="option.id"
-            class="surface-card relative flex h-full flex-col rounded-card p-2 transition"
+            class="surface-card relative flex h-full flex-col rounded-card p-2.5 transition"
             :class="
               isSelected(option.id)
                 ? 'bg-blue-50/60 ring-2 ring-blue-500 dark:bg-blue-950/20'
@@ -482,7 +482,7 @@
               </span>
             </button>
 
-            <div class="flex flex-1 flex-col px-0.5 pt-2">
+            <div class="mt-2.5 flex flex-1 flex-col px-0.5">
               <button type="button" class="text-left" @click="openOption(option)">
                 <h3
                   class="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-gray-900 transition hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400"
@@ -490,28 +490,30 @@
                   {{ option.title }}
                 </h3>
               </button>
-              <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
+              <div class="mt-1.5 truncate text-xs text-gray-500 dark:text-gray-400">
                 {{ buildVoteOptionMetaLine(option) }}
               </div>
-              <button
-                type="button"
-                class="mt-auto h-8 w-full rounded-control px-2 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-                :class="
-                  isSelected(option.id)
-                    ? 'bg-blue-600 text-white hover:bg-blue-700'
-                    : 'surface-control text-gray-700 hover:text-blue-600 dark:text-zinc-200 dark:hover:text-blue-400'
-                "
-                :disabled="effectivePhase !== 'open'"
-                @click="toggleOption(option.id)"
-              >
-                {{
-                  effectivePhase === "upcoming"
-                    ? "投票尚未开始"
-                    : isSelected(option.id)
-                      ? "✓ 已选"
-                      : "想看"
-                }}
-              </button>
+              <div class="mt-auto pt-3">
+                <button
+                  type="button"
+                  class="h-[34px] w-full rounded-control px-2 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  :class="
+                    isSelected(option.id)
+                      ? 'bg-blue-600 text-white hover:bg-blue-700'
+                      : 'bg-white text-gray-800 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-blue-50 hover:text-blue-600 dark:bg-zinc-700/80 dark:text-zinc-100 dark:shadow-none dark:hover:bg-zinc-700'
+                  "
+                  :disabled="effectivePhase !== 'open'"
+                  @click="toggleOption(option.id)"
+                >
+                  {{
+                    effectivePhase === "upcoming"
+                      ? "投票尚未开始"
+                      : isSelected(option.id)
+                        ? "✓ 已选"
+                        : "想看"
+                  }}
+                </button>
+              </div>
             </div>
           </article>
         </div>
