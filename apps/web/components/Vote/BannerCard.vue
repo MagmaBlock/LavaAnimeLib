@@ -28,7 +28,7 @@
               alt=""
               loading="eager"
               decoding="async"
-              class="block h-full w-full object-cover opacity-0 transition-opacity duration-300"
+              class="block h-full w-full object-cover transition-opacity duration-300"
               :class="loadedPosterUrls.has(tile.url) ? 'opacity-100' : 'opacity-0'"
               @load="markPosterLoaded(tile.url)"
             />
