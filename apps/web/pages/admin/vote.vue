@@ -261,6 +261,9 @@
           :mode="workspaceMode"
           :initial="formInitial"
           :saving="savingForm"
+          :visible-option-count="
+            detail ? detail.options.filter((option) => !option.hidden).length : 0
+          "
           @submit="handleSavePoll"
         >
           <template #actions>

@@ -170,5 +170,14 @@ export {
   filterVoteOptions,
   toggleVoteSelection,
   extractVoteTags,
+  extractVoteGenreTags,
+  filterVoteDisplayTags,
+  isVoteNoiseTag,
   pickBannerPosters,
 } from "./vote.js";
+export type { StandardVoteDescriptionInput } from "./vote-templates.js";
+export {
+  buildStandardVoteDescription,
+  buildVoteGuideLinks,
+  formatBeijingVoteDeadline,
+} from "./vote-templates.js";

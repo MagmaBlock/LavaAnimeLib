@@ -26,8 +26,5 @@ export default <Partial<Config>>{
       },
     },
   },
-  corePlugins: {
-    aspectRatio: false,
-  },
   plugins: [tailwindAspectRatio, tailwindTypography],
 };

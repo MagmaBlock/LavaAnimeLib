@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto max-w-[1180px] px-4 pb-28 pt-4 text-gray-900 dark:text-zinc-100 sm:px-6 lg:px-8 lg:pt-6">
+  <div class="mx-auto max-w-[1400px] px-4 pb-28 pt-4 text-gray-900 dark:text-zinc-100 sm:px-6 lg:px-8 lg:pt-6">
     <!-- 加载骨架 -->
     <template v-if="loading">
       <div class="animate-pulse space-y-5">
@@ -12,9 +12,9 @@
           <div class="h-4 w-2/3 rounded-control bg-[#ECEEF1] dark:bg-zinc-800"></div>
         </div>
         <div class="h-32 rounded-card bg-[#F4F5F7] dark:bg-zinc-900"></div>
-        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div class="grid grid-cols-3 gap-3 md:grid-cols-4 xl:grid-cols-5 min-[1400px]:grid-cols-6">
           <div
-            v-for="n in 8"
+            v-for="n in 12"
             :key="n"
             class="space-y-2 rounded-card bg-[#F4F5F7] p-2.5 dark:bg-zinc-900"
           >
@@ -64,154 +64,125 @@
     </div>
 
     <template v-else>
-      <!-- 期次切换 -->
-      <div
-        v-if="switcherPolls.length > 1"
-        class="mb-4 flex items-center gap-2 overflow-x-auto pb-1"
-      >
-        <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">期次</span>
-        <button
-          v-for="item in switcherPolls"
-          :key="item.id"
-          type="button"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium transition"
-          :class="
-            item.id === detail.poll.id
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'bg-[#F0F1F3] text-gray-600 hover:bg-[#E6E8EC] dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-          "
-          @click="switchPoll(item.id)"
-        >
-          <span>{{ item.seasonYear }}年{{ item.seasonMonth }}月{{ seasonName(item.seasonMonth) }}</span>
-          <span
-            class="h-1.5 w-1.5 rounded-pill"
-            :class="
-              item.id === detail.poll.id
-                ? 'bg-white/80'
-                : item.phase === 'open'
-                  ? 'bg-emerald-500'
-                  : item.phase === 'upcoming'
-                    ? 'bg-amber-500'
-                    : 'bg-gray-400 dark:bg-zinc-500'
-            "
-          ></span>
-        </button>
-      </div>
-
-      <!-- 标题区（开放式排版） -->
-      <header class="pb-5">
-        <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium"
-            :class="phaseBadgeClass"
-          >
-            <span class="relative flex h-1.5 w-1.5">
-              <span
-                v-if="effectivePhase === 'open'"
-                class="absolute inline-flex h-full w-full animate-ping rounded-pill bg-emerald-400 opacity-70"
-              ></span>
-              <span
-                class="relative inline-flex h-1.5 w-1.5 rounded-pill"
-                :class="
-                  effectivePhase === 'open'
-                    ? 'bg-emerald-500'
-                    : effectivePhase === 'upcoming'
-                      ? 'bg-amber-500'
-                      : 'bg-gray-400'
-                "
-              ></span>
+      <!-- 顶部信息区：双栏编辑感版式 -->
+      <header class="pb-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+            <span
+              class="inline-flex items-center gap-1.5 font-medium"
+              :class="phaseToneClass"
+            >
+              <span class="relative flex h-2 w-2">
+                <span
+                  v-if="effectivePhase === 'open'"
+                  class="absolute inline-flex h-full w-full animate-ping rounded-pill bg-emerald-400 opacity-60"
+                ></span>
+                <span
+                  class="relative inline-flex h-2 w-2 rounded-pill"
+                  :class="phaseDotClass"
+                ></span>
+              </span>
+              {{ phaseText }}
+              <template v-if="remainingText">
+                <span class="text-gray-300 dark:text-zinc-600">·</span>
+                <span class="font-normal text-gray-500 dark:text-gray-400">{{ remainingText }}</span>
+              </template>
             </span>
-            {{ phaseText }}
-          </span>
-          <span
-            class="rounded-pill bg-blue-600/10 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
-          >
-            {{ detail.poll.seasonYear }}年{{ detail.poll.seasonMonth }}月 ·
-            {{ seasonName(detail.poll.seasonMonth) }}新番
-          </span>
+            <span class="hidden h-3.5 w-px bg-black/10 dark:bg-white/10 sm:inline"></span>
+            <span class="text-xs text-gray-400 dark:text-zinc-500">{{ seasonLabel }}</span>
+          </div>
+          <NSelect
+            v-if="switcherPolls.length > 1"
+            :value="detail.poll.id"
+            :options="switcherOptions"
+            size="small"
+            class="hidden w-[156px] shrink-0 sm:block"
+            @update:value="switchPoll"
+          />
         </div>
 
-        <h1 class="mt-3 text-2xl font-bold tracking-tight sm:text-[32px] sm:leading-tight">
-          {{ detail.poll.title }}
-        </h1>
+        <NSelect
+          v-if="switcherPolls.length > 1"
+          :value="detail.poll.id"
+          :options="switcherOptions"
+          size="small"
+          class="mt-3 w-full sm:hidden"
+          @update:value="switchPoll"
+        />
 
         <div
-          class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-gray-600 dark:text-gray-300"
+          class="mt-5 grid gap-6"
+          :class="
+            hasGuideLinks
+              ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8'
+              : ''
+          "
         >
-          <span
-            class="inline-flex items-center gap-1.5 font-medium"
-            :class="
-              effectivePhase === 'open'
-                ? 'text-blue-600 dark:text-blue-400'
-                : effectivePhase === 'upcoming'
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-gray-500 dark:text-gray-400'
-            "
-          >
-            <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
-              <path
-                fill-rule="evenodd"
-                d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z"
-                clip-rule="evenodd"
-              />
-            </svg>
-            {{ countdownText }}
-          </span>
-          <span v-if="detail.totalVoters !== null">已有 <strong class="font-semibold text-gray-900 dark:text-zinc-100">{{ detail.totalVoters }}</strong> 人参与</span>
-          <span>{{ detail.options.length }} 部候选</span>
-          <span>每人最多选 {{ detail.poll.maxVotes }} 部</span>
-          <span class="hidden sm:inline">截止 {{ formatDateTime(detail.poll.endTime) }}</span>
-        </div>
-        <div class="mt-2 text-xs text-gray-500 dark:text-gray-400 sm:hidden">
-          投票时间 {{ formatDateTime(detail.poll.startTime) }} ~ {{ formatDateTime(detail.poll.endTime) }}
-        </div>
-      </header>
+          <div class="min-w-0">
+            <h1 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-zinc-100">
+              {{ detail.poll.title }}
+            </h1>
 
-      <!-- 投票说明与导视链接 -->
-      <section class="surface-card rounded-card bg-[#F4F5F7] px-4 py-4 dark:bg-zinc-800/80 sm:px-5">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div class="min-w-0 flex-1">
-            <h2 class="text-sm font-semibold text-gray-900 dark:text-zinc-100">投票说明</h2>
-            <p
-              v-if="detail.poll.description"
-              class="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300"
-            >
-              {{ detail.poll.description }}
-            </p>
-            <p v-else class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              选择你期待的新番，每人最多可选择 {{ detail.poll.maxVotes }} 部，截止前可随时修改自己的选择与备注。
-            </p>
-            <p class="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-              <template v-if="effectivePhase === 'closed'">
-                投票已截止，当前页面按最终得票数自动排序展示。
-              </template>
-              <template v-else-if="effectivePhase === 'upcoming'">
-                投票将于 {{ formatDateTime(detail.poll.startTime) }} 开始，截止后将自动切换为纯票数排行。
-              </template>
-              <template v-else-if="!voteCountsVisible">
-                当前未公开实时票数，截止后公布排行。
-              </template>
-              <template v-else>
-                截止时间 {{ formatDateTime(detail.poll.endTime) }}，截止后将自动切换为纯票数排行展示。
-              </template>
-            </p>
+            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-gray-500 dark:text-gray-400">
+              <span><strong class="font-semibold text-gray-800 dark:text-zinc-100">{{ detail.options.length }}</strong> 部候选</span>
+              <span v-if="detail.poll.plannedCount !== null">
+                预计收录约
+                <strong class="font-semibold text-gray-800 dark:text-zinc-100">{{ detail.poll.plannedCount }}</strong> 部
+              </span>
+              <span>最多选 <strong class="font-semibold text-gray-800 dark:text-zinc-100">{{ detail.poll.maxVotes }}</strong> 部</span>
+              <span>截止 {{ formatDateTime(detail.poll.endTime) }}</span>
+              <span v-if="detail.totalVoters !== null">
+                <strong class="font-semibold text-gray-800 dark:text-zinc-100">{{ detail.totalVoters }}</strong> 人参与
+              </span>
+            </div>
+
+            <div class="mt-5">
+              <div class="text-xs font-medium text-gray-400 dark:text-zinc-500">投票说明</div>
+              <p
+                class="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-gray-600 dark:text-gray-300"
+                :class="{
+                  'line-clamp-5 sm:line-clamp-none':
+                    descriptionLong && !descriptionExpanded,
+                }"
+              >
+                {{ descriptionText }}
+              </p>
+              <button
+                v-if="descriptionLong"
+                type="button"
+                class="mt-2 text-xs font-medium text-blue-600 transition hover:text-blue-700 dark:text-blue-400 sm:hidden"
+                @click="descriptionExpanded = !descriptionExpanded"
+              >
+                {{ descriptionExpanded ? "收起说明" : "展开完整说明" }}
+              </button>
+              <p class="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                {{ phaseHint }}
+              </p>
+            </div>
           </div>
-          <div
-            v-if="detail.poll.guideLinks.length > 0"
-            class="shrink-0 lg:max-w-[48%]"
+
+          <aside
+            v-if="hasGuideLinks"
+            class="surface-card h-fit rounded-card bg-[#F4F5F7] p-4 dark:bg-zinc-800/60 lg:mt-1"
           >
-            <div class="text-xs font-medium text-gray-500 dark:text-gray-400">导视链接</div>
-            <div class="mt-2 flex flex-wrap gap-2">
+            <div class="flex items-center gap-2">
+              <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 text-gray-400">
+                <path d="M10.75 16.82A7.46 7.46 0 0 1 10 15.5a7.46 7.46 0 0 1-.75 1.32 7.5 7.5 0 0 1-3.25-.75V9.25a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5H7.5v5.53c.9.23 1.86.1 2.5-.44V9.25a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-.75v5.84c.64.54 1.6.67 2.5.44V10a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-.75v6.82c-.83.2-1.67.1-2.25-.32Z" />
+                <path d="M5 3.25a2.25 2.25 0 0 0-2.25 2.25v9.5A2.25 2.25 0 0 0 5 17.25h10a2.25 2.25 0 0 0 2.25-2.25V5.5A2.25 2.25 0 0 0 15 3.25H5Zm0 1.5h10a.75.75 0 0 1 .75.75v9.5a.75.75 0 0 1-.75.75H5a.75.75 0 0 1-.75-.75V5.5A.75.75 0 0 1 5 4.75Z" />
+              </svg>
+              <h2 class="text-sm font-semibold text-gray-900 dark:text-zinc-100">新番相关资料</h2>
+            </div>
+            <div class="mt-2.5 space-y-0.5">
               <a
                 v-for="link in detail.poll.guideLinks"
                 :key="link.url + link.title"
                 :href="link.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex max-w-full items-center gap-1 rounded-control surface-control px-3 py-1.5 text-xs font-medium text-blue-600 transition active:scale-95 dark:text-blue-400 sm:text-sm"
+                class="group flex items-center justify-between gap-3 rounded-control px-2 py-2 text-sm text-gray-700 transition hover:bg-white hover:text-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-700/60 dark:hover:text-blue-400"
               >
-                <span class="truncate">{{ link.title }}</span>
-                <svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3 shrink-0 opacity-70">
+                <span class="min-w-0 truncate">{{ link.title }}</span>
+                <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5 shrink-0 text-gray-400 transition group-hover:text-blue-600 dark:group-hover:text-blue-400">
                   <path
                     fill-rule="evenodd"
                     d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z"
@@ -225,9 +196,9 @@
                 </svg>
               </a>
             </div>
-          </div>
+          </aside>
         </div>
-      </section>
+      </header>
 
       <!-- 我的备注（已截止只读展示） -->
       <section
@@ -239,9 +210,9 @@
       </section>
 
       <!-- 工具栏：搜索 / 排序 / 筛选 -->
-      <section v-if="detail.options.length > 0" class="mt-5">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div class="relative w-full lg:max-w-xs">
+      <section v-if="detail.options.length > 0" class="mt-6">
+        <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div class="relative w-full sm:max-w-[300px]">
             <svg
               viewBox="0 0 20 20"
               fill="currentColor"
@@ -257,7 +228,7 @@
               v-model="query"
               type="text"
               placeholder="搜索番剧名称、原名或标签"
-              class="w-full rounded-control border-0 bg-[#F0F1F3] py-2 pl-9 pr-9 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 dark:bg-zinc-800 dark:text-zinc-100"
+              class="h-9 w-full rounded-control border-0 bg-[#F0F1F3] pl-9 pr-9 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 dark:bg-zinc-800 dark:text-zinc-100"
             />
             <button
               v-if="query"
@@ -272,14 +243,27 @@
             </button>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <button
+              type="button"
+              class="h-8 shrink-0 rounded-control px-2.5 text-xs font-medium transition active:scale-95"
+              :class="
+                filterMode === 'selected'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-[#F0F1F3] text-gray-600 hover:bg-[#E6E8EC] dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+              "
+              @click="setFilterSelected"
+            >
+              只看已选（{{ selectedIds.length }}）
+            </button>
+
             <div
-              v-if="effectivePhase !== 'closed'"
-              class="inline-flex rounded-control bg-[#ECEEF1] p-1 dark:bg-zinc-800"
+              v-if="effectivePhase !== 'closed' && voteCountsVisible"
+              class="inline-flex h-8 items-center rounded-control bg-[#ECEEF1] p-0.5 dark:bg-zinc-800"
             >
               <button
                 type="button"
-                class="rounded-control px-3 py-1.5 text-xs font-medium transition"
+                class="h-7 rounded-xs px-2.5 text-xs font-medium transition"
                 :class="
                   sortMode === 'airDate'
                     ? 'bg-white text-gray-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-100'
@@ -290,9 +274,8 @@
                 按开播日期
               </button>
               <button
-                v-if="voteCountsVisible"
                 type="button"
-                class="rounded-control px-3 py-1.5 text-xs font-medium transition"
+                class="h-7 rounded-xs px-2.5 text-xs font-medium transition"
                 :class="
                   sortMode === 'votes'
                     ? 'bg-white text-gray-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-100'
@@ -305,25 +288,17 @@
             </div>
             <span
               v-else
-              class="inline-flex items-center gap-1.5 rounded-pill bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-zinc-800 dark:text-zinc-300"
+              class="inline-flex h-8 items-center rounded-control bg-[#ECEEF1] px-2.5 text-xs font-medium text-gray-600 dark:bg-zinc-800 dark:text-zinc-300"
             >
-              <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
-                <path
-                  fill-rule="evenodd"
-                  d="M10 2a.75.75 0 0 1 .75.75v.258a6.5 6.5 0 0 1 5.5 6.992.75.75 0 0 1-1.5 0 5 5 0 1 0-9.5 2.5.75.75 0 1 1-1.06 1.06A6.5 6.5 0 0 1 9.25 3.008V2.75A.75.75 0 0 1 10 2Z"
-                  clip-rule="evenodd"
-                />
-                <path d="M10 6a.75.75 0 0 1 .75.75v3.19l1.72 1.72a.75.75 0 1 1-1.06 1.06l-1.94-1.94A.75.75 0 0 1 9.25 10V6.75A.75.75 0 0 1 10 6Z" />
-              </svg>
-              最终票数排行
+              {{ effectivePhase === "closed" ? "最终票数排行" : "按开播日期" }}
             </span>
           </div>
         </div>
 
-        <div class="mt-3 flex items-center gap-2 overflow-x-auto pb-1">
+        <div v-if="hotTags.length > 0" class="mt-2.5 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            class="shrink-0 rounded-pill px-3 py-1.5 text-xs font-medium transition"
+            class="h-7 shrink-0 rounded-pill px-2.5 text-xs font-medium transition"
             :class="
               filterMode === 'all'
                 ? 'bg-blue-600 text-white'
@@ -334,27 +309,10 @@
             全部
           </button>
           <button
-            v-if="selectedIds.length > 0 || effectivePhase !== 'closed'"
-            type="button"
-            class="shrink-0 rounded-pill px-3 py-1.5 text-xs font-medium transition"
-            :class="
-              filterMode === 'selected'
-                ? 'bg-blue-600 text-white'
-                : 'bg-[#F0F1F3] text-gray-600 hover:bg-[#E6E8EC] dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-            "
-            @click="setFilterSelected"
-          >
-            我的已选（{{ selectedIds.length }}）
-          </button>
-          <span
-            v-if="hotTags.length > 0"
-            class="mx-1 h-4 w-px shrink-0 bg-gray-200 dark:bg-zinc-700"
-          ></span>
-          <button
-            v-for="tag in hotTags"
+            v-for="tag in visibleHotTags"
             :key="tag"
             type="button"
-            class="shrink-0 rounded-pill px-3 py-1.5 text-xs font-medium transition"
+            class="h-7 shrink-0 rounded-pill px-2.5 text-xs font-medium transition"
             :class="
               filterMode === 'tag' && activeTag === tag
                 ? 'bg-blue-600 text-white'
@@ -363,6 +321,14 @@
             @click="toggleTag(tag)"
           >
             {{ tag }}
+          </button>
+          <button
+            v-if="hotTags.length > VOTE_TAG_LIMIT"
+            type="button"
+            class="h-7 shrink-0 rounded-pill px-2.5 text-xs font-medium text-gray-500 transition hover:bg-black/5 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-zinc-200"
+            @click="tagExpanded = !tagExpanded"
+          >
+            {{ tagExpanded ? "收起" : `展开更多（+${hotTags.length - VOTE_TAG_LIMIT}）` }}
           </button>
         </div>
       </section>
@@ -401,8 +367,12 @@
           <article
             v-for="option in displayOptions"
             :key="option.id"
-            class="surface-card relative flex cursor-pointer gap-3 rounded-card bg-[#F4F5F7] p-2.5 transition dark:bg-zinc-800/80"
-            :class="isSelected(option.id) ? 'ring-2 ring-blue-500' : ''"
+            class="surface-card relative flex cursor-pointer gap-3 rounded-card p-2.5 transition"
+            :class="
+              isSelected(option.id)
+                ? 'bg-blue-50/60 ring-2 ring-blue-500 dark:bg-blue-950/20'
+                : 'bg-[#F4F5F7] dark:bg-zinc-800/80'
+            "
             @click="openOption(option)"
           >
             <div
@@ -421,35 +391,26 @@
                   />
                 </svg>
               </span>
+              <span
+                v-if="voteCountsVisible"
+                class="absolute bottom-1 right-1 rounded-xs bg-black/65 px-1 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm"
+              >
+                {{ option.voteCount ?? 0 }} 票
+              </span>
             </div>
             <div class="flex min-w-0 flex-1 flex-col">
-              <div class="flex items-start justify-between gap-2">
-                <h3 class="line-clamp-2 text-sm font-medium leading-snug text-gray-900 dark:text-zinc-100">
-                  {{ option.title }}
-                </h3>
-                <span
-                  v-if="voteCountsVisible"
-                  class="shrink-0 rounded-xs bg-blue-50 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-blue-600 dark:bg-blue-950/60 dark:text-blue-300"
-                >
-                  {{ option.voteCount }} 票
-                </span>
+              <h3
+                class="line-clamp-2 text-sm font-semibold leading-snug text-gray-900 transition hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400"
+              >
+                {{ option.title }}
+              </h3>
+              <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
+                {{ buildVoteOptionMetaLine(option) }}
               </div>
-              <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {{ option.airDate || "开播时间待定" }}
-              </div>
-              <div class="mt-1.5 flex flex-wrap gap-1">
-                <span
-                  v-for="tag in option.tags.slice(0, 2)"
-                  :key="tag"
-                  class="rounded-xs bg-black/5 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-white/10 dark:text-zinc-300"
-                >
-                  {{ tag }}
-                </span>
-              </div>
-              <div class="mt-auto flex items-center justify-end pt-2">
+              <div class="mt-auto flex items-center justify-end pt-1.5">
                 <button
                   type="button"
-                  class="rounded-pill px-3 py-1 text-xs font-medium transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  class="h-7 rounded-control px-3 text-xs font-medium transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                   :class="
                     isSelected(option.id)
                       ? 'bg-blue-600 text-white'
@@ -471,22 +432,35 @@
           </article>
         </div>
 
-        <!-- 桌面端多列网格 -->
+        <!-- 桌面端多列网格：1440px 下 6 列，封面约原来的 2/3 -->
         <div
-          class="mt-4 hidden grid-cols-2 gap-4 sm:grid md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+          class="mt-4 hidden grid-cols-3 gap-2.5 sm:grid md:grid-cols-4 xl:grid-cols-5 min-[1400px]:grid-cols-6"
         >
           <article
             v-for="option in displayOptions"
             :key="option.id"
-            class="surface-card relative flex flex-col rounded-card bg-[#F4F5F7] p-2.5 transition dark:bg-zinc-800/80"
-            :class="isSelected(option.id) ? 'ring-2 ring-blue-500' : ''"
+            class="surface-card relative flex h-full flex-col rounded-card p-2 transition"
+            :class="
+              isSelected(option.id)
+                ? 'bg-blue-50/60 ring-2 ring-blue-500 dark:bg-blue-950/20'
+                : 'bg-[#F4F5F7] dark:bg-zinc-800/80'
+            "
           >
             <button
               type="button"
-              class="relative block aspect-[2/3] w-full overflow-hidden rounded-control bg-gray-100 text-left dark:bg-zinc-800"
+              class="group relative block aspect-[2/3] w-full overflow-hidden rounded-control bg-gray-100 text-left dark:bg-zinc-800"
               @click="openOption(option)"
             >
               <UniLazyImage :src="option.poster" :alt="option.title" />
+              <span
+                class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/25"
+              >
+                <span
+                  class="rounded-pill bg-white/95 px-2.5 py-1 text-[11px] font-medium text-gray-800 opacity-0 shadow-sm transition group-hover:opacity-100"
+                >
+                  查看简介
+                </span>
+              </span>
               <span
                 v-if="isSelected(option.id)"
                 class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-pill bg-blue-600 px-2 py-1 text-[11px] font-medium text-white shadow"
@@ -504,45 +478,24 @@
                 v-if="voteCountsVisible"
                 class="absolute bottom-2 right-2 rounded-xs bg-black/65 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white backdrop-blur-sm"
               >
-                {{ option.voteCount }} 票
+                {{ option.voteCount ?? 0 }} 票
               </span>
             </button>
 
-            <div class="flex flex-1 flex-col px-0.5 pt-2.5">
+            <div class="flex flex-1 flex-col px-0.5 pt-2">
               <button type="button" class="text-left" @click="openOption(option)">
                 <h3
-                  class="line-clamp-2 text-sm font-medium leading-snug text-gray-900 transition hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400"
+                  class="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-gray-900 transition hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400"
                 >
                   {{ option.title }}
                 </h3>
               </button>
-              <div class="mt-1 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-                <span>{{ option.airDate || "开播时间待定" }}</span>
-                <span
-                  v-if="voteCountsVisible"
-                  class="shrink-0 font-semibold tabular-nums text-blue-600 dark:text-blue-400"
-                >
-                  {{ option.voteCount }} 票
-                </span>
-              </div>
-              <div class="mt-1.5 flex min-h-[20px] flex-wrap gap-1">
-                <span
-                  v-for="tag in option.tags.slice(0, 2)"
-                  :key="tag"
-                  class="rounded-xs bg-black/5 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-white/10 dark:text-zinc-300"
-                >
-                  {{ tag }}
-                </span>
-                <span
-                  v-if="option.tags.length > 2"
-                  class="rounded-xs px-1 py-0.5 text-[11px] text-gray-400"
-                >
-                  +{{ option.tags.length - 2 }}
-                </span>
+              <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
+                {{ buildVoteOptionMetaLine(option) }}
               </div>
               <button
                 type="button"
-                class="mt-2.5 w-full rounded-control px-3 py-2 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                class="mt-auto h-8 w-full rounded-control px-2 text-xs font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 :class="
                   isSelected(option.id)
                     ? 'bg-blue-600 text-white hover:bg-blue-700'
@@ -675,7 +628,7 @@
         class="pointer-events-none fixed inset-x-0 bottom-[104px] z-40 px-4 lg:bottom-6 lg:left-[84px] lg:px-8"
       >
         <div
-          class="pointer-events-auto mx-auto flex max-w-[1180px] items-center gap-2.5 rounded-card border border-black/5 bg-white/95 p-2.5 shadow-lg backdrop-blur dark:border-white/10 dark:bg-zinc-900/95 sm:gap-4 sm:p-3"
+          class="pointer-events-auto mx-auto flex max-w-[1400px] items-center gap-2.5 rounded-card border border-black/5 bg-white/95 p-2.5 shadow-lg backdrop-blur dark:border-white/10 dark:bg-zinc-900/95 sm:gap-4 sm:p-3"
         >
           <button
             type="button"
@@ -898,9 +851,8 @@
           </div>
           <div class="min-w-0 flex-1">
             <div class="line-clamp-1 text-sm font-medium">{{ option.title }}</div>
-            <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {{ option.airDate || "开播时间待定" }}
-              <template v-if="voteCountsVisible"> · {{ option.voteCount }} 票</template>
+            <div class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+              {{ buildVoteOptionMetaLine(option) }}
             </div>
           </div>
           <button
@@ -975,7 +927,7 @@ import type {
 import {
   VOTE_MAX_REMARK_LENGTH,
   canExposeVoteCounts,
-  extractVoteTags,
+  extractVoteGenreTags,
   filterVoteOptions,
   formatVoteRemaining,
   rankVoteOptions,
@@ -986,6 +938,7 @@ import {
 } from "@lavaanime/shared";
 import dayjs from "dayjs";
 import { getToken } from "~/utils/token";
+import { buildVoteOptionMetaLine } from "~/utils/vote-page";
 
 const route = useRoute();
 const router = useRouter();
@@ -1010,6 +963,10 @@ const sortMode = ref<VoteSortMode>("airDate");
 const filterMode = ref<"all" | "selected" | "tag">("all");
 const activeTag = ref<string | null>(null);
 const limitWarning = ref("");
+const tagExpanded = ref(false);
+const descriptionExpanded = ref(false);
+
+const VOTE_TAG_LIMIT = 8;
 
 const detailModalOpen = ref(false);
 const detailOptionId = ref<number | null>(null);
@@ -1041,32 +998,82 @@ const voteCountsVisible = computed(() =>
 const phaseText = computed(() => {
   if (effectivePhase.value === "open") return "投票进行中";
   if (effectivePhase.value === "upcoming") return "即将开始";
-  return "已截止";
-});
-
-const phaseBadgeClass = computed(() => {
-  if (effectivePhase.value === "open") {
-    return "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300";
-  }
-  if (effectivePhase.value === "upcoming") {
-    return "bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300";
-  }
-  return "bg-zinc-500/10 text-zinc-600 dark:bg-zinc-400/15 dark:text-zinc-300";
-});
-
-const countdownText = computed(() => {
-  if (!detail.value) return "";
-  const poll = detail.value.poll;
-  if (effectivePhase.value === "open") {
-    return `截止倒计时：${formatVoteRemaining(poll.endTime, now.value)}`;
-  }
-  if (effectivePhase.value === "upcoming") {
-    return `开始倒计时：${formatVoteRemaining(poll.startTime, now.value)}`;
-  }
   return "投票已截止";
 });
 
+const phaseToneClass = computed(() => {
+  if (effectivePhase.value === "open") {
+    return "text-emerald-600 dark:text-emerald-400";
+  }
+  if (effectivePhase.value === "upcoming") {
+    return "text-amber-600 dark:text-amber-400";
+  }
+  return "text-gray-500 dark:text-gray-400";
+});
+
+const phaseDotClass = computed(() => {
+  if (effectivePhase.value === "open") return "bg-emerald-500";
+  if (effectivePhase.value === "upcoming") return "bg-amber-500";
+  return "bg-gray-400 dark:bg-zinc-500";
+});
+
+const remainingText = computed(() => {
+  if (!detail.value) return "";
+  if (effectivePhase.value === "open") {
+    return formatVoteRemaining(detail.value.poll.endTime, now.value);
+  }
+  if (effectivePhase.value === "upcoming") {
+    return formatVoteRemaining(detail.value.poll.startTime, now.value);
+  }
+  return "";
+});
+
+const seasonLabel = computed(() => {
+  if (!detail.value) return "";
+  return `${detail.value.poll.seasonYear}年${detail.value.poll.seasonMonth}月 · ${seasonNameOfMonth(
+    detail.value.poll.seasonMonth
+  )}新番`;
+});
+
+const descriptionText = computed(() => {
+  if (!detail.value) return "";
+  const description = detail.value.poll.description.trim();
+  if (description) return description;
+  return `选择你期待的新番，每人最多可选择 ${detail.value.poll.maxVotes} 部，截止前可随时修改自己的选择与备注。`;
+});
+
+const descriptionLong = computed(() => descriptionText.value.length > 180);
+
+const phaseHint = computed(() => {
+  if (!detail.value) return "";
+  if (effectivePhase.value === "closed") {
+    return "投票已截止，当前页面按最终得票数自动排序展示。";
+  }
+  if (effectivePhase.value === "upcoming") {
+    return `投票将于 ${formatDateTime(
+      detail.value.poll.startTime
+    )} 开始，截止后自动切换为纯票数排行。`;
+  }
+  if (!voteCountsVisible.value) {
+    return "当前未公开实时票数，截止后公布排行。";
+  }
+  return "截止后将自动切换为纯票数排行展示。";
+});
+
+const hasGuideLinks = computed(
+  () => (detail.value?.poll.guideLinks.length ?? 0) > 0
+);
+
 const hasVoted = computed(() => savedIds.value.length > 0);
+
+const switcherOptions = computed(() =>
+  switcherPolls.value.map((item) => ({
+    label: `${item.seasonYear}年${item.seasonMonth}月 · ${seasonNameOfMonth(
+      item.seasonMonth
+    )}`,
+    value: item.id,
+  }))
+);
 
 const switcherPolls = computed(() => {
   const list = [...polls.value];
@@ -1092,7 +1099,11 @@ const switcherPolls = computed(() => {
 });
 
 const hotTags = computed(() =>
-  detail.value ? extractVoteTags(detail.value.options, 10) : []
+  detail.value ? extractVoteGenreTags(detail.value.options, 10) : []
+);
+
+const visibleHotTags = computed(() =>
+  tagExpanded.value ? hotTags.value : hotTags.value.slice(0, VOTE_TAG_LIMIT)
 );
 
 const filterInput = computed<VoteFilterInput>(() => ({
@@ -1132,10 +1143,6 @@ const selectedOptions = computed<VoteOption[]>(() => {
 });
 
 const remarkLength = computed(() => [...remarkDraft.value].length);
-
-function seasonName(month: number) {
-  return seasonNameOfMonth(month);
-}
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) return "—";
@@ -1197,6 +1204,7 @@ function resetFilters() {
   query.value = "";
   filterMode.value = "all";
   activeTag.value = null;
+  tagExpanded.value = false;
 }
 
 function showLimitWarning() {
@@ -1393,6 +1401,7 @@ watch(
   () => route.params.id,
   () => {
     resetFilters();
+    descriptionExpanded.value = false;
     detailModalOpen.value = false;
     selectedModalOpen.value = false;
     remarkModalOpen.value = false;
