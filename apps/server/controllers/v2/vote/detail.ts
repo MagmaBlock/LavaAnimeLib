@@ -9,7 +9,10 @@ export async function getVoteDetail(req: Request, res: Response): Promise<void> 
   const query = parseQuery(voteDetailQuerySchema, req, res);
   if (!query) return;
   try {
-    const data = await getPublicVoteDetail(query.id, req.user?.id);
+    const data = await getPublicVoteDetail(query.id, req.user?.id, {
+      preview: query.preview !== undefined,
+      isAdmin: Boolean(req.user?.data?.permission?.admin),
+    });
     success(res, data);
   } catch (error) {
     handleVoteError(res, error);

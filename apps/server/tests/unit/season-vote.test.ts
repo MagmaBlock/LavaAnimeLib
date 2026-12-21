@@ -6,6 +6,7 @@ import {
   extractVoteTags,
   filterVoteOptions,
   formatVoteRemaining,
+  getVoteEarlyPremiereRange,
   getVoteQuarterRange,
   isVoteOpen,
   normalizeSeasonMonth,
@@ -25,6 +26,10 @@ import {
   parseBangumiSearchResults,
   parseBangumiSubjectForVote,
 } from "../../services/v2/vote/bangumi.js";
+import {
+  isR18OrHentaiSubject,
+  shouldAutoHideBangumiSubject,
+} from "../../services/v2/vote/subject-filter.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -85,6 +90,22 @@ describe("投票赛季与时间工具", () => {
     });
     expect(getVoteQuarterRange(2027, 10)).toEqual({
       startDate: "2027-10-01",
+      endDate: "2028-01-01",
+    });
+    expect(getVoteEarlyPremiereRange(2027, 1)).toEqual({
+      startDate: "2026-12-18",
+      endDate: "2027-01-01",
+    });
+    expect(getVoteEarlyPremiereRange(2027, 4)).toEqual({
+      startDate: "2027-03-18",
+      endDate: "2027-04-01",
+    });
+    expect(getVoteEarlyPremiereRange(2027, 10)).toEqual({
+      startDate: "2027-09-17",
+      endDate: "2027-10-01",
+    });
+    expect(getVoteEarlyPremiereRange(2028, 1)).toEqual({
+      startDate: "2027-12-18",
       endDate: "2028-01-01",
     });
   });
@@ -319,6 +340,147 @@ describe("候选排序、筛选与选择限制", () => {
     expect(picked[0]).toBe("p1");
     expect(picked[11]).toBe("p20");
     expect(new Set(picked).size).toBe(12);
+  });
+});
+
+describe("Bangumi 导入过滤与预隐藏", () => {
+  it("699329 的 nsfw 为 false 但里番标签占比高，必须直接过滤", () => {
+    const subject = {
+      id: 699329,
+      name: "カラダにイイ男",
+      platform: "TV",
+      nsfw: false,
+      tags: [
+        { name: "里番", count: 4 },
+        { name: "漫画改", count: 2 },
+        { name: "泡面番", count: 1 },
+        { name: "2027", count: 1 },
+        { name: "日本动画", count: 1 },
+        { name: "TV", count: 1 },
+        { name: "僧侣", count: 1 },
+        { name: "2027年1月", count: 1 },
+        { name: "日本", count: 1 },
+      ],
+      meta_tags: ["TV", "日本", "漫画改"],
+    };
+    expect(isR18OrHentaiSubject(subject)).toBe(true);
+  });
+
+  it("正常番剧的玩梗「里番」标签与擦边 TV 不会被误杀", () => {
+    const mygo = {
+      id: 548133,
+      name: "BanG Dream! MyGO!!!!! // Ave Mujica",
+      nsfw: false,
+      tags: [
+        { name: "原创", count: 225 },
+        { name: "TV", count: 156 },
+        { name: "音乐", count: 134 },
+        { name: "BandDream", count: 132 },
+        { name: "2027年1月", count: 115 },
+        { name: "无法预测的命运之舞台", count: 110 },
+        { name: "乐队", count: 95 },
+        { name: "百合", count: 92 },
+        { name: "日本", count: 70 },
+        { name: "里番", count: 27 },
+        { name: "大粪", count: 20 },
+        { name: "答辩", count: 4 },
+      ],
+      meta_tags: ["TV", "日本", "原创", "音乐"],
+    };
+    const ecchiTv = {
+      id: 478555,
+      name: "在遍地都是丧尸的世界里唯独我不被袭击",
+      nsfw: false,
+      tags: [
+        { name: "TV", count: 28 },
+        { name: "小说改", count: 27 },
+        { name: "2027年1月", count: 24 },
+        { name: "日本", count: 14 },
+        { name: "里番", count: 13 },
+        { name: "肉番", count: 3 },
+        { name: "巨乳", count: 1 },
+      ],
+      meta_tags: ["TV", "日本", "小说改"],
+    };
+    expect(isR18OrHentaiSubject(mygo)).toBe(false);
+    expect(isR18OrHentaiSubject(ecchiTv)).toBe(false);
+  });
+
+  it("nsfw 与明确成人标签优先拦截，异常输入安全返回 false", () => {
+    expect(isR18OrHentaiSubject({ nsfw: true })).toBe(true);
+    expect(
+      isR18OrHentaiSubject({ tags: [{ name: "R-18", count: 1 }] })
+    ).toBe(true);
+    expect(
+      isR18OrHentaiSubject({ meta_tags: ["18禁"] })
+    ).toBe(true);
+    expect(isR18OrHentaiSubject({ tags: [{ name: "里番", count: 1 }] })).toBe(
+      false
+    );
+    expect(isR18OrHentaiSubject(null)).toBe(false);
+    expect(isR18OrHentaiSubject({ tags: "bad" })).toBe(false);
+  });
+
+  it("自动预隐藏：只保留有日本信号的 TV/WEB，不误杀网飞日本 WEB", () => {
+    expect(
+      shouldAutoHideBangumiSubject(
+        { name: "日本 TV", meta_tags: ["TV", "日本"] },
+        "TV"
+      )
+    ).toBe(false);
+    expect(
+      shouldAutoHideBangumiSubject(
+        { name: "日本剧场版", meta_tags: ["剧场版", "日本"] },
+        "剧场版"
+      )
+    ).toBe(true);
+    expect(
+      shouldAutoHideBangumiSubject(
+        { name: "American Show", meta_tags: ["TV", "美国"] },
+        "TV"
+      )
+    ).toBe(true);
+    expect(
+      shouldAutoHideBangumiSubject(
+        {
+          name: "ディズニー ツイステッドワンダーランド",
+          meta_tags: ["游戏改", "WEB"],
+          tags: [{ name: "日本动画", count: 1 }],
+        },
+        "WEB"
+      )
+    ).toBe(false);
+    expect(
+      shouldAutoHideBangumiSubject(
+        {
+          name: "Invincible Season 5",
+          meta_tags: ["WEB"],
+          tags: [{ name: "WEB", count: 2 }],
+        },
+        "WEB"
+      )
+    ).toBe(true);
+    expect(
+      shouldAutoHideBangumiSubject(
+        { name: "SEKIRO: NO DEFEAT", meta_tags: ["TV", "游戏改"], tags: [{ name: "日本", count: 2 }] },
+        "TV"
+      )
+    ).toBe(false);
+    expect(
+      shouldAutoHideBangumiSubject(
+        { name: "国产动画", meta_tags: ["WEB", "中国"] },
+        "WEB"
+      )
+    ).toBe(true);
+    expect(
+      shouldAutoHideBangumiSubject(
+        { name: "日韩合拍", meta_tags: ["TV", "日本", "韩国"] },
+        "TV"
+      )
+    ).toBe(false);
+    expect(
+      shouldAutoHideBangumiSubject({ name: "无名条目" }, null)
+    ).toBe(true);
   });
 });
 

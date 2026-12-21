@@ -1,4 +1,4 @@
-import { and, asc, count, countDistinct, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import type {
   VoteActivePoll,
   VotePollDetailData,
@@ -13,13 +13,12 @@ import { db } from "../../../common/database/connection.js";
 import { seasonVoteOption } from "../../../common/database/schema/season-vote-option.js";
 import { seasonVoteChoice } from "../../../common/database/schema/season-vote-choice.js";
 import {
+  getPollRowById,
   getPollRows,
-  getTotalVoters,
   getUserVoteState,
   getVoteCountMap,
   getVoteImageConfig,
   pickFeaturedPollRow,
-  requirePollRow,
   serializePoll,
   serializeVoteOption,
 } from "./utils.js";
@@ -44,10 +43,6 @@ export async function getActiveVotePoll(userId?: number): Promise<VoteActivePoll
   const posters = pickBannerPosters(transformedPosters, VOTE_BANNER_POSTER_LIMIT);
   const userState = await getUserVoteState(poll.id, userId);
   const serialized = serializePoll(poll);
-  const exposeVoteCounts = canExposeVoteCounts(serialized);
-  const totalVoters = exposeVoteCounts
-    ? await getTotalVoters(poll.id)
-    : null;
 
   return {
     id: serialized.id,
@@ -59,7 +54,8 @@ export async function getActiveVotePoll(userId?: number): Promise<VoteActivePoll
     endTime: serialized.endTime,
     maxVotes: serialized.maxVotes,
     plannedCount: serialized.plannedCount,
-    totalVoters,
+    // 公开接口永不下发真实参与人数；仅管理员后台保留。
+    totalVoters: null,
     optionCount: options.length,
     userVotedCount: userState.optionIds.length,
     showOnHome: serialized.showOnHome,
@@ -84,18 +80,10 @@ export async function listPublicVotes(): Promise<VotePollListItem[]> {
       )
     )
     .groupBy(seasonVoteOption.pollId);
-  const voterRows = await db
-    .select({ pollId: seasonVoteChoice.pollId, value: countDistinct(seasonVoteChoice.userId) })
-    .from(seasonVoteChoice)
-    .where(inArray(seasonVoteChoice.pollId, pollIds))
-    .groupBy(seasonVoteChoice.pollId);
-
   const optionCountMap = new Map(optionRows.map((row) => [row.pollId, Number(row.value)]));
-  const voterMap = new Map(voterRows.map((row) => [row.pollId, Number(row.value)]));
 
   return polls.map((poll) => {
     const serialized = serializePoll(poll);
-    const exposeVoteCounts = canExposeVoteCounts(serialized);
     return {
       id: serialized.id,
       title: serialized.title,
@@ -108,19 +96,34 @@ export async function listPublicVotes(): Promise<VotePollListItem[]> {
       maxVotes: serialized.maxVotes,
       plannedCount: serialized.plannedCount,
       optionCount: optionCountMap.get(poll.id) ?? 0,
-      totalVoters: exposeVoteCounts ? voterMap.get(poll.id) ?? 0 : null,
+      totalVoters: null,
       showLiveVotes: serialized.showLiveVotes,
     };
   });
 }
 
+export interface PublicVoteDetailOptions {
+  preview?: boolean;
+  isAdmin?: boolean;
+}
+
 export async function getPublicVoteDetail(
   pollId: number | undefined,
-  userId?: number
+  userId?: number,
+  previewOptions: PublicVoteDetailOptions = {}
 ): Promise<VotePollDetailData> {
   let poll;
+  let isPreview = false;
   if (pollId !== undefined) {
-    poll = await requirePollRow(pollId, { allowDraft: false });
+    const row = await getPollRowById(pollId);
+    if (!row) throw new VoteServiceError(404, "投票期次不存在");
+    if (row.status === "draft") {
+      if (!previewOptions.preview || !previewOptions.isAdmin) {
+        throw new VoteServiceError(404, "投票期次不存在");
+      }
+      isPreview = true;
+    }
+    poll = row;
   } else {
     const featured = pickFeaturedPollRow(await getPollRows());
     if (!featured) throw new VoteServiceError(404, "暂无投票期次");
@@ -147,17 +150,16 @@ export async function getPublicVoteDetail(
       imageConfig
     )
   );
-  const totalVoters = exposeVoteCounts
-    ? await getTotalVoters(poll.id)
-    : null;
   const userState = await getUserVoteState(poll.id, userId);
 
   return {
     poll: serialized,
     options,
-    totalVoters,
+    // 公开接口永不下发真实参与人数；仅管理员后台保留。
+    totalVoters: null,
     showLiveVotes: serialized.showLiveVotes,
     myOptionIds: userState.optionIds,
     myRemark: userState.remark,
+    ...(isPreview ? { isPreview: true } : {}),
   };
 }

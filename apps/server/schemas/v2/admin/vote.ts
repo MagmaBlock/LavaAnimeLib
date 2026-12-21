@@ -23,6 +23,18 @@ const dateValueSchema = z
   .transform((value) => (value instanceof Date ? value : new Date(value)))
   .refine((value) => !Number.isNaN(value.getTime()), "时间格式不正确");
 
+const optionalPosterSchema = z.union([httpUrlSchema, z.literal("")]).nullable().optional();
+const optionalAirDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}(?:-\d{2})?$/, "开播日期格式应为 YYYY-MM 或 YYYY-MM-DD")
+  .nullable()
+  .optional();
+const optionTitleSchema = z.string().trim().min(1, "请填写作品标题").max(255, "标题不能超过 255 字");
+const optionTagsSchema = z
+  .array(z.string().trim().min(1).max(20, "单个标签不能超过 20 字"))
+  .max(20, "标签最多 20 个");
+
 export const adminVoteDetailQuerySchema = z.object({
   id: z
     .string()
@@ -71,6 +83,7 @@ export const importBangumiBodySchema = z.object({
   pollId: z.number().int().positive(),
   year: z.number().int().min(2000).max(2100),
   month: z.number().int().min(1).max(12),
+  autoHideNonJapanTvWeb: z.boolean().optional().default(true),
 });
 
 export const addVoteOptionBodySchema = z.object({
@@ -89,3 +102,34 @@ export const removeVoteOptionBodySchema = z.object({
   optionId: z.number().int().positive(),
   force: z.boolean().optional(),
 });
+
+export const createCustomVoteOptionBodySchema = z.object({
+  pollId: z.number().int().positive(),
+  title: optionTitleSchema,
+  originalTitle: z.string().trim().max(255, "原名不能超过 255 字").nullable().optional(),
+  poster: optionalPosterSchema,
+  airDate: optionalAirDateSchema,
+  platform: z.string().trim().max(32, "平台不能超过 32 字").nullable().optional(),
+  tags: optionTagsSchema.optional(),
+  summary: z.string().max(5000, "简介不能超过 5000 字").nullable().optional(),
+  adminNote: z.string().max(500, "管理员备注不能超过 500 字").nullable().optional(),
+});
+
+export const updateVoteOptionBodySchema = z
+  .object({
+    pollId: z.number().int().positive(),
+    optionId: z.number().int().positive(),
+    title: optionTitleSchema.optional(),
+    originalTitle: z.string().trim().max(255, "原名不能超过 255 字").nullable().optional(),
+    poster: optionalPosterSchema,
+    airDate: optionalAirDateSchema,
+    platform: z.string().trim().max(32, "平台不能超过 32 字").nullable().optional(),
+    tags: optionTagsSchema.optional(),
+    summary: z.string().max(5000, "简介不能超过 5000 字").nullable().optional(),
+    adminNote: z.string().max(500, "管理员备注不能超过 500 字").nullable().optional(),
+  })
+  .refine(
+    (value) =>
+      Object.keys(value).some((key) => key !== "pollId" && key !== "optionId"),
+    "请至少填写一个要修改的字段"
+  );

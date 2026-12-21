@@ -191,6 +191,7 @@ export function serializeVoteOption(
     tags: readTags(row.tags),
     summary: row.summary ?? "",
     platform: row.platform ?? null,
+    adminNote: row.adminNote ?? "",
     sortOrder: row.sortOrder,
     voteCount,
   };

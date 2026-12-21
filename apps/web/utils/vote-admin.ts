@@ -129,6 +129,29 @@ export function seasonMonthLabel(month: number): string {
   return `${month} 月（${seasonNameOfMonth(month)}）`;
 }
 
+/** 把管理员输入的逗号/换行分隔标签归一化为去重数组。 */
+export function parseVoteTagInput(value: string, limit = 20): string[] {
+  if (limit <= 0) return [];
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const part of value.split(/[,，、\n]+/)) {
+    const tag = part.trim();
+    if (!tag || seen.has(tag)) continue;
+    seen.add(tag);
+    tags.push(tag.slice(0, 20));
+    if (tags.length >= limit) break;
+  }
+  return tags;
+}
+
+/** 草稿期次的前台入口走管理员预览地址，避免误开 404。 */
+export function buildAdminVoteFrontPath(poll: {
+  id: number;
+  status: VotePollStatus;
+}): string {
+  return poll.status === "draft" ? `/vote/${poll.id}?preview=1` : `/vote/${poll.id}`;
+}
+
 export function buildTopNVoteList(
   options: ReadonlyArray<AdminVoteOption>,
   count: number
@@ -148,7 +171,9 @@ export function buildTopNVoteList(
     .slice(0, limit)
     .map(
       (option, index) =>
-        `${index + 1}. ${option.title}（BGM ID: ${option.bgmid}） - ${option.voteCount} 票`
+        `${index + 1}. ${option.title}（${
+          option.bgmid === null ? "自定义作品" : `BGM ID: ${option.bgmid}`
+        }） - ${option.voteCount} 票`
     )
     .join("\n");
 }

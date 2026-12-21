@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import type { VotePollStatus, VoteSubmitResult } from "@lavaanime/shared";
 import {
   isVoteOpen,
@@ -122,7 +122,6 @@ async function submitVoteTransaction(
 
     const exposeVoteCounts = Boolean(poll.showLiveVotes);
     let voteCounts: Record<number, number> | null = null;
-    let totalVoters: number | null = null;
     if (exposeVoteCounts) {
       const countRows = await tx
         .select({ optionId: seasonVoteChoice.optionId, value: count() })
@@ -133,17 +132,13 @@ async function submitVoteTransaction(
       for (const row of countRows) {
         voteCounts[row.optionId] = Number(row.value);
       }
-      const [votersRow] = await tx
-        .select({ value: countDistinct(seasonVoteChoice.userId) })
-        .from(seasonVoteChoice)
-        .where(eq(seasonVoteChoice.pollId, poll.id));
-      totalVoters = Number(votersRow?.value ?? 0);
     }
 
     return {
       myOptionIds: optionIds,
       myRemark: nextRemark,
-      totalVoters,
+      // 公开接口永不下发真实参与人数；仅管理员后台保留。
+      totalVoters: null,
       voteCounts,
       showLiveVotes: exposeVoteCounts,
     };

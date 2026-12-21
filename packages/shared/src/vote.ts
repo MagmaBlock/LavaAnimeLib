@@ -12,6 +12,7 @@ export const VOTE_DEFAULT_PLANNED_COUNT = 30;
 export const VOTE_MAX_SELECTABLE_LIMIT = 50;
 export const VOTE_BANNER_POSTER_LIMIT = 12;
 export const VOTE_HOME_UPCOMING_WINDOW_DAYS = 14;
+export const VOTE_EARLY_PREMIERE_WINDOW_DAYS = 14;
 
 const SEASON_NAMES: Record<number, string> = {
   1: "冬季",
@@ -36,6 +37,27 @@ export function buildSeasonVoteTitle(year: number, month: number): string {
   return `${year}年${seasonMonth}月${seasonNameOfMonth(seasonMonth)}新番收录投票`;
 }
 
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+export function getVoteEarlyPremiereRange(
+  year: number,
+  month: number,
+  days: number = VOTE_EARLY_PREMIERE_WINDOW_DAYS
+): { startDate: string; endDate: string } {
+  const { startDate } = getVoteQuarterRange(year, month);
+  const safeDays = Number.isFinite(days) ? Math.max(1, Math.floor(days)) : 0;
+  const end = new Date(`${startDate}T00:00:00.000Z`);
+  end.setUTCDate(end.getUTCDate() - safeDays);
+  return {
+    startDate: `${end.getUTCFullYear()}-${pad2(end.getUTCMonth() + 1)}-${pad2(
+      end.getUTCDate()
+    )}`,
+    endDate: startDate,
+  };
+}
+
 export function getVoteQuarterRange(
   year: number,
   month: number
@@ -47,10 +69,9 @@ export function getVoteQuarterRange(
     endYear += 1;
     endMonth -= 12;
   }
-  const pad = (value: number) => String(value).padStart(2, "0");
   return {
-    startDate: `${year}-${pad(startMonth)}-01`,
-    endDate: `${endYear}-${pad(endMonth)}-01`,
+    startDate: `${year}-${pad2(startMonth)}-01`,
+    endDate: `${endYear}-${pad2(endMonth)}-01`,
   };
 }
 
@@ -196,7 +217,8 @@ export interface VotePollListItem {
 
 export interface VoteOption {
   id: number;
-  bgmid: number;
+  /** 自定义作品没有 Bangumi ID。 */
+  bgmid: number | null;
   title: string;
   originalTitle: string | null;
   poster: string | null;
@@ -204,6 +226,8 @@ export interface VoteOption {
   tags: string[];
   summary: string;
   platform: string | null;
+  /** 管理员补充说明，公开页面可见。 */
+  adminNote: string;
   sortOrder: number;
   voteCount: number | null;
 }
@@ -215,6 +239,8 @@ export interface VotePollDetailData {
   showLiveVotes: boolean;
   myOptionIds: number[];
   myRemark: string;
+  /** 仅管理员以 preview=1 打开草稿期次时为 true。 */
+  isPreview?: boolean;
 }
 
 export interface VoteSubmitResult {
@@ -260,11 +286,17 @@ export interface AdminVoteImportResult {
   imported: number;
   updated: number;
   total: number;
+  /** 本次新建条目中因非日本或非 TV/WEB 而自动预隐藏的数量。 */
+  autoHidden: number;
+  /** 本次从「提前开播」补查中并入的先行番数量。 */
+  earlyPremiereCount: number;
+  /** 本次被里番/成人向标签规则直接跳过的条目数量。 */
+  skippedR18: number;
 }
 
 export interface VoteOptionLike {
   id: number;
-  bgmid?: number;
+  bgmid?: number | null;
   airDate?: string | null;
   voteCount?: number | null;
   sortOrder?: number;

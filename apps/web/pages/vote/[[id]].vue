@@ -64,6 +64,45 @@
     </div>
 
     <template v-else>
+      <!-- 管理员草稿预览提示 -->
+      <section
+        v-if="isPreview"
+        class="mb-4 flex flex-col gap-3 rounded-card border border-blue-500/20 bg-blue-50/80 px-4 py-3 dark:border-blue-400/20 dark:bg-blue-950/40 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div class="flex items-start gap-2.5">
+          <span
+            class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-pill bg-blue-600/10 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+              <path d="M10 1.5c-3.314 0-6 2.686-6 6v3.879l-1.06 1.06a.75.75 0 0 0 .53 1.281h13.06a.75.75 0 0 0 .53-1.28L16 10.378V7.5c0-3.314-2.686-6-6-6Zm0 16.25a2.5 2.5 0 0 1-2.45-2h4.9a2.5 2.5 0 0 1-2.45 2Z" />
+            </svg>
+          </span>
+          <div>
+            <p class="text-sm font-semibold text-blue-800 dark:text-blue-200">
+              草稿预览模式 · 仅管理员可见（可模拟勾选体验，不会提交真实投票）
+            </p>
+            <p class="mt-0.5 text-xs text-blue-700/80 dark:text-blue-300/80">
+              所有勾选与备注仅保存在当前页面，不读写浏览器投票草稿，也不会请求提交接口。
+            </p>
+          </div>
+        </div>
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-control bg-blue-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-blue-700 active:scale-95"
+            @click="cardPreviewOpen = true"
+          >
+            预览名片入口
+          </button>
+          <NuxtLink
+            :to="adminPreviewBackLink"
+            class="inline-flex items-center gap-1.5 rounded-control surface-control px-3 py-2 text-xs font-medium text-gray-700 transition active:scale-95 dark:text-zinc-200"
+          >
+            返回后台
+          </NuxtLink>
+        </div>
+      </section>
+
       <!-- 顶部信息区：双栏编辑感版式 -->
       <header class="pb-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -131,9 +170,6 @@
               </span>
               <span>最多选 <strong class="font-semibold text-gray-800 dark:text-zinc-100">{{ detail.poll.maxVotes }}</strong> 部</span>
               <span>截止 {{ formatDateTime(detail.poll.endTime) }}</span>
-              <span v-if="detail.totalVoters !== null">
-                <strong class="font-semibold text-gray-800 dark:text-zinc-100">{{ detail.totalVoters }}</strong> 人参与
-              </span>
             </div>
 
             <div class="mt-5">
@@ -199,6 +235,30 @@
           </aside>
         </div>
       </header>
+
+      <!-- 本地未提交草稿提示 -->
+      <section
+        v-if="draftRestored && !isPreview"
+        class="mt-4 flex flex-col gap-2 rounded-card bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:bg-amber-400/10 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <span class="font-medium">有未提交修改（已自动暂存）</span>
+        <span class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="rounded-control bg-white/70 px-2.5 py-1 font-medium text-amber-800 transition hover:bg-white active:scale-95 dark:bg-zinc-800/80 dark:text-amber-200 dark:hover:bg-zinc-800"
+            @click="restoreSubmittedDraft"
+          >
+            恢复已提交内容
+          </button>
+          <button
+            type="button"
+            class="rounded-control px-2.5 py-1 font-medium text-amber-700 transition hover:bg-amber-500/10 active:scale-95 dark:text-amber-300"
+            @click="discardVoteDraft"
+          >
+            放弃草稿
+          </button>
+        </span>
+      </section>
 
       <!-- 我的备注（已截止只读展示） -->
       <section
@@ -397,6 +457,13 @@
               >
                 {{ option.voteCount ?? 0 }} 票
               </span>
+              <span
+                v-if="option.adminNote"
+                class="absolute right-1 top-1 rounded-xs bg-blue-600/90 px-1 py-0.5 text-[10px] font-medium text-white shadow-sm"
+                :title="option.adminNote"
+              >
+                说明
+              </span>
             </div>
             <div class="flex min-w-0 flex-1 flex-col">
               <h3
@@ -416,11 +483,11 @@
                       ? 'bg-blue-600 text-white'
                       : 'surface-control text-gray-700 dark:text-zinc-200'
                   "
-                  :disabled="effectivePhase !== 'open'"
+                  :disabled="!canInteract"
                   @click.stop="toggleOption(option.id)"
                 >
                   {{
-                    effectivePhase === "upcoming"
+                    !canInteract
                       ? "未开始"
                       : isSelected(option.id)
                         ? "✓ 已选"
@@ -480,6 +547,13 @@
               >
                 {{ option.voteCount ?? 0 }} 票
               </span>
+              <span
+                v-if="option.adminNote"
+                class="absolute right-2 top-2 rounded-xs bg-blue-600/90 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm"
+                :title="option.adminNote"
+              >
+                说明
+              </span>
             </button>
 
             <div class="mt-2.5 flex flex-1 flex-col px-0.5">
@@ -502,11 +576,11 @@
                       ? 'bg-blue-600 text-white hover:bg-blue-700'
                       : 'bg-white text-gray-800 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-blue-50 hover:text-blue-600 dark:bg-zinc-700/80 dark:text-zinc-100 dark:shadow-none dark:hover:bg-zinc-700'
                   "
-                  :disabled="effectivePhase !== 'open'"
+                  :disabled="!canInteract"
                   @click="toggleOption(option.id)"
                 >
                   {{
-                    effectivePhase === "upcoming"
+                    !canInteract
                       ? "投票尚未开始"
                       : isSelected(option.id)
                         ? "✓ 已选"
@@ -657,7 +731,13 @@
 
           <div class="min-w-0 flex-1 truncate text-xs">
             <span
-              v-if="effectivePhase === 'upcoming'"
+              v-if="isPreview"
+              class="text-blue-600 dark:text-blue-300"
+            >
+              预览模式：勾选仅在本地生效，不会提交真实投票
+            </span>
+            <span
+              v-else-if="effectivePhase === 'upcoming'"
               class="text-amber-600 dark:text-amber-400"
             >
               投票尚未开始
@@ -680,7 +760,8 @@
             <button
               type="button"
               class="relative inline-flex items-center gap-1.5 rounded-control surface-control px-2.5 py-2 text-xs font-medium text-gray-700 transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-200 sm:px-3 sm:text-sm"
-              :disabled="effectivePhase !== 'open'"
+              :disabled="!canInteract"
+              title="备注仅管理员可见，不会公开展示"
               @click="openRemarkModal"
             >
               <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
@@ -696,7 +777,16 @@
             </button>
 
             <button
-              v-if="!loggedIn"
+              v-if="isPreview"
+              type="button"
+              class="whitespace-nowrap rounded-control bg-blue-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-blue-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:text-sm"
+              :disabled="saving || selectedIds.length === 0"
+              @click="handleSubmit"
+            >
+              预览模式不可提交
+            </button>
+            <button
+              v-else-if="!loggedIn"
               type="button"
               class="whitespace-nowrap rounded-control bg-blue-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-blue-700 active:scale-95 sm:px-4 sm:text-sm"
               @click="goLogin"
@@ -726,6 +816,26 @@
         </div>
       </div>
     </template>
+
+    <!-- 名片入口预览 -->
+    <UniModal
+      v-model:show="cardPreviewOpen"
+      title="名片入口预览"
+      subtitle="首页与索引页的 20° 动态海报墙名片 1:1 效果（管理员草稿预览）"
+      size="lg"
+    >
+      <div class="flex justify-center py-2">
+        <VoteBannerCard
+          v-if="previewCardPoll"
+          :poll-override="previewCardPoll"
+          preview
+          placement="index"
+        />
+      </div>
+      <p class="mt-3 text-center text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+        名片文案不会展示参与人数；实际入口会根据登录状态显示「去投票 / 修改投票 / 查看排行」。预览中点击按钮不会跳转。
+      </p>
+    </UniModal>
 
     <!-- 候选详情弹窗 -->
     <UniModal
@@ -761,6 +871,12 @@
             >
               · {{ detailOption.platform }}
             </span>
+            <span
+              v-if="detailOption.bgmid === null"
+              class="rounded-pill bg-violet-500/10 px-2 py-0.5 text-[11px] font-medium text-violet-700 dark:bg-violet-400/15 dark:text-violet-300"
+            >
+              自定义作品
+            </span>
           </div>
           <div class="mt-3 flex flex-wrap gap-1.5">
             <span
@@ -771,19 +887,31 @@
               {{ tag }}
             </span>
           </div>
+          <div
+            v-if="detailOption.adminNote"
+            class="mt-3 rounded-card bg-blue-50/80 px-3 py-2.5 text-xs leading-relaxed text-blue-800 dark:bg-blue-950/40 dark:text-blue-200"
+          >
+            <span class="font-semibold">管理员说明：</span>
+            <span class="whitespace-pre-line">{{ detailOption.adminNote }}</span>
+          </div>
           <div class="mt-4 rounded-card bg-[#F4F5F7] p-3.5 dark:bg-zinc-800/70">
             <div class="text-xs font-medium text-gray-500 dark:text-gray-400">番剧简介</div>
             <p
               class="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-200"
             >
-              {{ detailOption.summary || "暂无简介，可前往 Bangumi 查看详情。" }}
+               {{
+                 detailOption.summary ||
+                 (detailOption.bgmid === null
+                   ? "暂无简介。"
+                   : "暂无简介，可前往 Bangumi 查看详情。")
+               }}
             </p>
           </div>
         </div>
       </div>
       <template #footer>
         <a
-          v-if="detailOption"
+          v-if="detailOption && detailOption.bgmid !== null"
           :href="`https://bgm.tv/subject/${detailOption.bgmid}`"
           target="_blank"
           rel="noopener noreferrer"
@@ -805,7 +933,7 @@
         </a>
         <span v-else></span>
         <button
-          v-if="detailOption && effectivePhase === 'open'"
+          v-if="detailOption && canInteract"
           type="button"
           class="rounded-control px-4 py-2 text-sm font-medium transition active:scale-95"
           :class="
@@ -818,7 +946,7 @@
           {{ isSelected(detailOption.id) ? "取消选择" : "选择这部" }}
         </button>
         <span
-          v-else-if="detailOption && effectivePhase === 'upcoming'"
+          v-else-if="detailOption && !canInteract && effectivePhase === 'upcoming'"
           class="rounded-control bg-[#F0F1F3] px-4 py-2 text-sm text-gray-500 dark:bg-zinc-800 dark:text-gray-400"
         >
           投票尚未开始
@@ -858,7 +986,7 @@
             </div>
           </div>
           <button
-            v-if="effectivePhase === 'open'"
+            v-if="canInteract"
             type="button"
             class="shrink-0 rounded-pill surface-control px-3 py-1.5 text-xs font-medium text-gray-600 transition active:scale-95 dark:text-zinc-200"
             @click="toggleOption(option.id)"
@@ -885,15 +1013,20 @@
       subtitle="可以写一句应援理由或补充说明，截止前可随时修改"
       size="lg"
     >
+      <div
+        class="mb-3 rounded-control bg-blue-50/80 px-3 py-2 text-xs leading-relaxed text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+      >
+        备注仅管理员可见，不会公开展示，截止前可随时修改
+      </div>
       <textarea
         v-model="remarkDraft"
         rows="6"
         maxlength="500"
-        placeholder="例如：这部 PV 质量很高，期待值拉满…（选填，所有用户可见）"
+        placeholder="例如：这部 PV 质量很高，期待值拉满…（选填，仅管理员可见）"
         class="w-full resize-none rounded-control border-0 bg-[#F4F5F7] p-3 text-sm leading-relaxed text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 dark:bg-zinc-800 dark:text-zinc-100"
       ></textarea>
       <div class="mt-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-        <span>选填，请文明发言</span>
+        <span>选填，仅管理员可见</span>
         <span class="tabular-nums">{{ remarkLength }} / {{ VOTE_MAX_REMARK_LENGTH }}</span>
       </div>
       <template #footer>
@@ -918,6 +1051,7 @@
 
 <script lang="ts" setup>
 import type {
+  VoteActivePoll,
   VoteFilterInput,
   VoteOption,
   VotePhase,
@@ -927,11 +1061,13 @@ import type {
   VoteSubmitResult,
 } from "@lavaanime/shared";
 import {
+  VOTE_BANNER_POSTER_LIMIT,
   VOTE_MAX_REMARK_LENGTH,
   canExposeVoteCounts,
   extractVoteGenreTags,
   filterVoteOptions,
   formatVoteRemaining,
+  pickBannerPosters,
   rankVoteOptions,
   resolveVotePhase,
   seasonNameOfMonth,
@@ -940,11 +1076,22 @@ import {
 } from "@lavaanime/shared";
 import dayjs from "dayjs";
 import { getToken } from "~/utils/token";
-import { buildVoteOptionMetaLine } from "~/utils/vote-page";
+import { isVotePreviewQuery, buildVoteOptionMetaLine } from "~/utils/vote-page";
+import {
+  clearVoteDraft,
+  hasVoteDraftChanges,
+  readVoteDraft,
+  sanitizeVoteDraft,
+  shouldAdoptGuestDraft,
+  voteDraftKey,
+  writeVoteDraft,
+  type VoteDraftSnapshot,
+} from "~/utils/vote-draft";
 
 const route = useRoute();
 const router = useRouter();
 const message = useMessage();
+const userStore = useUser();
 
 const detail = ref<VotePollDetailData | null>(null);
 const polls = ref<VotePollListItem[]>([]);
@@ -952,6 +1099,11 @@ const loading = ref(true);
 const loadError = ref("");
 const now = ref(Date.now());
 const loggedIn = ref(false);
+const currentUserId = ref<number | null>(null);
+const isPreview = ref(false);
+const cardPreviewOpen = ref(false);
+const draftRestored = ref(false);
+const draftHydrated = ref(false);
 
 const selectedIds = ref<number[]>([]);
 const savedIds = ref<number[]>([]);
@@ -978,6 +1130,14 @@ const remarkModalOpen = ref(false);
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 let limitTimer: ReturnType<typeof setTimeout> | null = null;
 
+const previewRequested = computed(() => isVotePreviewQuery(route.query.preview));
+
+const adminPreviewBackLink = computed(() =>
+  detail.value
+    ? { path: "/admin/vote", query: { poll: String(detail.value.poll.id) } }
+    : "/admin/vote"
+);
+
 const routePollId = computed<number | undefined>(() => {
   const raw = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id;
   if (!raw) return undefined;
@@ -990,20 +1150,31 @@ const effectivePhase = computed<VotePhase>(() => {
   return resolveVotePhase(detail.value.poll, now.value);
 });
 
-const voteCountsVisible = computed(() =>
-  canExposeVoteCounts({
-    phase: effectivePhase.value,
-    showLiveVotes: detail.value?.poll.showLiveVotes ?? true,
-  })
+/** 草稿预览允许本地模拟勾选；真实票选仍只允许 open。 */
+const canInteract = computed(
+  () => isPreview.value || effectivePhase.value === "open"
+);
+
+const voteCountsVisible = computed(
+  () =>
+    isPreview.value ||
+    canExposeVoteCounts({
+      phase: effectivePhase.value,
+      showLiveVotes: detail.value?.poll.showLiveVotes ?? true,
+    })
 );
 
 const phaseText = computed(() => {
+  if (isPreview.value) return "草稿预览";
   if (effectivePhase.value === "open") return "投票进行中";
   if (effectivePhase.value === "upcoming") return "即将开始";
   return "投票已截止";
 });
 
 const phaseToneClass = computed(() => {
+  if (isPreview.value) {
+    return "text-blue-600 dark:text-blue-300";
+  }
   if (effectivePhase.value === "open") {
     return "text-emerald-600 dark:text-emerald-400";
   }
@@ -1014,13 +1185,14 @@ const phaseToneClass = computed(() => {
 });
 
 const phaseDotClass = computed(() => {
+  if (isPreview.value) return "bg-blue-500";
   if (effectivePhase.value === "open") return "bg-emerald-500";
   if (effectivePhase.value === "upcoming") return "bg-amber-500";
   return "bg-gray-400 dark:bg-zinc-500";
 });
 
 const remainingText = computed(() => {
-  if (!detail.value) return "";
+  if (!detail.value || isPreview.value) return "";
   if (effectivePhase.value === "open") {
     return formatVoteRemaining(detail.value.poll.endTime, now.value);
   }
@@ -1048,6 +1220,9 @@ const descriptionLong = computed(() => descriptionText.value.length > 180);
 
 const phaseHint = computed(() => {
   if (!detail.value) return "";
+  if (isPreview.value) {
+    return "当前为草稿预览，可模拟勾选与备注体验；任何操作都不会提交真实投票，也不会写入本地投票草稿。";
+  }
   if (effectivePhase.value === "closed") {
     return "投票已截止，当前页面按最终得票数自动排序展示。";
   }
@@ -1144,6 +1319,33 @@ const selectedOptions = computed<VoteOption[]>(() => {
     .filter((option): option is VoteOption => Boolean(option));
 });
 
+/** 名片预览用当前草稿期次构造，不请求 /v2/vote/active。 */
+const previewCardPoll = computed<VoteActivePoll | null>(() => {
+  const data = detail.value;
+  if (!data) return null;
+  return {
+    id: data.poll.id,
+    title: data.poll.title,
+    seasonYear: data.poll.seasonYear,
+    seasonMonth: data.poll.seasonMonth,
+    phase: effectivePhase.value,
+    startTime: data.poll.startTime,
+    endTime: data.poll.endTime,
+    maxVotes: data.poll.maxVotes,
+    plannedCount: data.poll.plannedCount,
+    totalVoters: null,
+    optionCount: data.options.length,
+    userVotedCount: 0,
+    showOnHome: data.poll.showOnHome,
+    showOnIndex: data.poll.showOnIndex,
+    showLiveVotes: data.poll.showLiveVotes,
+    posters: pickBannerPosters(
+      data.options.map((option) => option.poster),
+      VOTE_BANNER_POSTER_LIMIT
+    ),
+  };
+});
+
 const remarkLength = computed(() => [...remarkDraft.value].length);
 
 function formatDateTime(value: string | null | undefined) {
@@ -1209,6 +1411,142 @@ function resetFilters() {
   tagExpanded.value = false;
 }
 
+function getDraftStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function persistVoteDraft() {
+  const data = detail.value;
+  if (!data || isPreview.value || !draftHydrated.value) return;
+  if (effectivePhase.value !== "open") return;
+  const storage = getDraftStorage();
+  if (!storage) return;
+  const ownerKey = voteDraftKey(data.poll.id, currentUserId.value);
+  const snapshot: VoteDraftSnapshot = {
+    optionIds: [...selectedIds.value],
+    remark: remark.value.trim(),
+    updatedAt: Date.now(),
+  };
+  if (snapshot.optionIds.length === 0 && !snapshot.remark) {
+    clearVoteDraft(storage, ownerKey);
+    draftRestored.value = false;
+    return;
+  }
+  if (!hasVoteDraftChanges(snapshot, savedIds.value, savedRemark.value)) {
+    clearVoteDraft(storage, ownerKey);
+    draftRestored.value = false;
+    return;
+  }
+  writeVoteDraft(storage, ownerKey, snapshot);
+  draftRestored.value = true;
+}
+
+function applyRestoredDraft(draft: VoteDraftSnapshot) {
+  selectedIds.value = [...draft.optionIds];
+  remark.value = draft.remark;
+  draftRestored.value = hasVoteDraftChanges(
+    draft,
+    savedIds.value,
+    savedRemark.value
+  );
+}
+
+/** 读取本地暂存并恢复；预览模式严格不读写任何草稿键。 */
+function restoreDraftFromStorage() {
+  draftRestored.value = false;
+  draftHydrated.value = false;
+  const data = detail.value;
+  if (!data || isPreview.value) return;
+  const storage = getDraftStorage();
+  if (!storage) {
+    draftHydrated.value = true;
+    return;
+  }
+  const pollId = data.poll.id;
+  if (effectivePhase.value !== "open") {
+    clearVoteDraft(storage, voteDraftKey(pollId, currentUserId.value));
+    clearVoteDraft(storage, voteDraftKey(pollId, null));
+    draftHydrated.value = true;
+    return;
+  }
+  const validIds = new Set(data.options.map((option) => option.id));
+  const maxVotes = data.poll.maxVotes;
+  const userKey = voteDraftKey(pollId, currentUserId.value);
+  const rawUserDraft = readVoteDraft(storage, userKey);
+  const userDraft = rawUserDraft
+    ? sanitizeVoteDraft(rawUserDraft, validIds, maxVotes)
+    : null;
+  if (rawUserDraft && !userDraft) clearVoteDraft(storage, userKey);
+  if (userDraft) {
+    applyRestoredDraft(userDraft);
+    draftHydrated.value = true;
+    return;
+  }
+
+  const guestKey = voteDraftKey(pollId, null);
+  const rawGuestDraft = readVoteDraft(storage, guestKey);
+  const guestDraft = rawGuestDraft
+    ? sanitizeVoteDraft(rawGuestDraft, validIds, maxVotes)
+    : null;
+  if (rawGuestDraft && !guestDraft) clearVoteDraft(storage, guestKey);
+  if (
+    loggedIn.value &&
+    guestDraft &&
+    shouldAdoptGuestDraft({
+      userDraft: null,
+      guestDraft,
+      serverHasSubmission: savedIds.value.length > 0 || savedRemark.value.trim() !== "",
+    })
+  ) {
+    clearVoteDraft(storage, guestKey);
+    writeVoteDraft(storage, userKey, guestDraft);
+    applyRestoredDraft(guestDraft);
+    message.info("已承接登录前的未提交选择");
+  } else if (!loggedIn.value && guestDraft) {
+    applyRestoredDraft(guestDraft);
+  }
+  draftHydrated.value = true;
+}
+
+function clearPollDrafts() {
+  const data = detail.value;
+  const storage = getDraftStorage();
+  if (!data || !storage) {
+    draftRestored.value = false;
+    return;
+  }
+  clearVoteDraft(storage, voteDraftKey(data.poll.id, currentUserId.value));
+  clearVoteDraft(storage, voteDraftKey(data.poll.id, null));
+  draftRestored.value = false;
+}
+
+function restoreSubmittedDraft() {
+  const data = detail.value;
+  const storage = getDraftStorage();
+  if (data && storage) {
+    clearVoteDraft(storage, voteDraftKey(data.poll.id, currentUserId.value));
+  }
+  selectedIds.value = [...savedIds.value];
+  remark.value = savedRemark.value;
+  draftRestored.value = false;
+  message.info("已恢复上次提交的内容");
+}
+
+function discardVoteDraft() {
+  const data = detail.value;
+  const storage = getDraftStorage();
+  if (data && storage) {
+    clearVoteDraft(storage, voteDraftKey(data.poll.id, currentUserId.value));
+  }
+  draftRestored.value = false;
+  message.info("已放弃本地暂存草稿");
+}
+
 function showLimitWarning() {
   if (!detail.value) return;
   const text = `已选满 ${detail.value.poll.maxVotes} 部，可先取消一部再选`;
@@ -1222,12 +1560,12 @@ function showLimitWarning() {
 
 function toggleOption(optionId: number) {
   if (!detail.value) return;
-  if (effectivePhase.value === "upcoming") {
-    message.info("投票尚未开始");
-    return;
-  }
-  if (effectivePhase.value !== "open") {
-    message.warning("投票已截止，无法再修改选择");
+  if (!canInteract.value) {
+    if (effectivePhase.value === "upcoming") {
+      message.info("投票尚未开始");
+    } else {
+      message.warning("投票已截止，无法再修改选择");
+    }
     return;
   }
   const result = toggleVoteSelection(
@@ -1241,6 +1579,7 @@ function toggleOption(optionId: number) {
   }
   limitWarning.value = "";
   selectedIds.value = result.ids;
+  persistVoteDraft();
 }
 
 function openOption(option: VoteOption) {
@@ -1261,6 +1600,11 @@ function saveRemark() {
   }
   remark.value = next;
   remarkModalOpen.value = false;
+  if (isPreview.value) {
+    message.info("预览模式：备注仅本地演示，不会提交真实投票");
+    return;
+  }
+  persistVoteDraft();
   message.success(
     hasVoted.value ? "备注已保存，点击「更新投票」后生效" : "备注已保存，提交投票时一并生效"
   );
@@ -1275,6 +1619,10 @@ function goLogin() {
 
 async function handleSubmit() {
   if (!detail.value) return;
+  if (isPreview.value) {
+    message.info("预览模式不可提交，本次勾选不会发送到服务器");
+    return;
+  }
   if (!loggedIn.value) {
     goLogin();
     return;
@@ -1316,6 +1664,7 @@ async function handleSubmit() {
     savedIds.value = [...data.myOptionIds];
     remark.value = data.myRemark ?? "";
     savedRemark.value = remark.value;
+    clearPollDrafts();
     detail.value.totalVoters = data.totalVoters;
     detail.value.poll.showLiveVotes = data.showLiveVotes;
     detail.value.showLiveVotes = data.showLiveVotes;
@@ -1361,8 +1710,11 @@ async function loadDetail(options: { silent?: boolean } = {}) {
     loadError.value = "";
   }
   try {
+    const params: Record<string, unknown> = {};
+    if (routePollId.value) params.id = routePollId.value;
+    if (previewRequested.value) params.preview = 1;
     const response = await api.get("/v2/vote/detail", {
-      params: routePollId.value ? { id: routePollId.value } : {},
+      params,
       noCatch: true,
     } as any);
     if (response.data?.code !== 200) {
@@ -1370,6 +1722,7 @@ async function loadDetail(options: { silent?: boolean } = {}) {
     }
     const data = response.data.data as VotePollDetailData;
     detail.value = data;
+    isPreview.value = data.isPreview === true;
     selectedIds.value = [...data.myOptionIds];
     savedIds.value = [...data.myOptionIds];
     remark.value = data.myRemark ?? "";
@@ -1383,9 +1736,11 @@ async function loadDetail(options: { silent?: boolean } = {}) {
       sortMode.value = "airDate";
     }
     loadError.value = "";
+    restoreDraftFromStorage();
   } catch (error: any) {
     if (!options.silent) {
       detail.value = null;
+      isPreview.value = false;
       loadError.value =
         error?.response?.data?.message || error?.message || "投票期次加载失败";
     }
@@ -1414,6 +1769,7 @@ watch(
 watch(effectivePhase, (phase, previous) => {
   if (phase === "closed") {
     sortMode.value = "votes";
+    if (!isPreview.value) clearPollDrafts();
     if (previous && previous !== "closed" && detail.value) {
       void loadDetail({ silent: true });
     }
@@ -1424,14 +1780,20 @@ watch(voteCountsVisible, (visible) => {
   if (!visible) sortMode.value = "airDate";
 });
 
-onMounted(() => {
+onMounted(async () => {
   loggedIn.value = Boolean(getToken());
+  if (loggedIn.value) {
+    await userStore.getUserInfo();
+    const userId = Number(userStore.userInfo?.id);
+    currentUserId.value =
+      Number.isInteger(userId) && userId > 0 ? userId : null;
+  }
   now.value = Date.now();
   clockTimer = setInterval(() => {
     now.value = Date.now();
   }, 1000);
   void loadPolls();
-  void loadDetail();
+  await loadDetail();
 });
 
 onBeforeUnmount(() => {
