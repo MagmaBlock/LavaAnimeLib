@@ -12,6 +12,38 @@ export interface ParsedBangumiVoteOption {
 const NOISE_TAGS = new Set(["日本", "动画"]);
 const MAX_TAGS = 5;
 
+const PLATFORM_ALIASES: Record<string, string> = {
+  tv: "TV",
+  tva: "TV",
+  电视动画: "TV",
+  電視動畫: "TV",
+  web: "WEB",
+  网络动画: "WEB",
+  網絡動畫: "WEB",
+  ova: "OVA",
+  oad: "OVA",
+  剧场版: "剧场版",
+  劇場版: "剧场版",
+  动画电影: "剧场版",
+  動畫電影: "剧场版",
+  电影: "剧场版",
+  电影版: "剧场版",
+  映画: "剧场版",
+  动态漫画: "动态漫画",
+  動態漫畫: "动态漫画",
+  其他: "其他",
+  other: "其他",
+};
+
+const DERIVABLE_PLATFORMS: Record<string, true> = {
+  TV: true,
+  WEB: true,
+  OVA: true,
+  剧场版: true,
+  动态漫画: true,
+  其他: true,
+};
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -65,6 +97,35 @@ function normalizePoster(imagesRaw: Record<string, unknown> | null): string | nu
   );
 }
 
+function canonicalizePlatform(value: string): string {
+  const trimmed = value.trim();
+  return PLATFORM_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+}
+
+function pickPlatformCandidate(object: Record<string, unknown>): string | null {
+  const direct = nonEmptyString(object.platform);
+  if (direct) return canonicalizePlatform(direct);
+
+  const candidates: string[] = [];
+  if (Array.isArray(object.meta_tags)) {
+    for (const item of object.meta_tags) {
+      const name = nonEmptyString(item);
+      if (name) candidates.push(name);
+    }
+  }
+  if (Array.isArray(object.tags)) {
+    for (const item of object.tags) {
+      const name = nonEmptyString(asRecord(item)?.name);
+      if (name) candidates.push(name);
+    }
+  }
+  for (const candidate of candidates) {
+    const canonical = canonicalizePlatform(candidate);
+    if (DERIVABLE_PLATFORMS[canonical]) return canonical;
+  }
+  return null;
+}
+
 function normalizeTags(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const entries: Array<{ name: string; count: number; index: number }> = [];
@@ -110,7 +171,7 @@ export function parseBangumiSubjectForVote(raw: unknown): ParsedBangumiVoteOptio
     normalizeAirDate(object.air_date) ?? normalizeAirDate(object.date);
   const tags = normalizeTags(object.tags);
   const summary = nonEmptyString(object.summary) ?? "";
-  const platform = nonEmptyString(object.platform);
+  const platform = pickPlatformCandidate(object);
 
   return {
     bgmid,
@@ -143,10 +204,12 @@ export function getBangumiSearchRawLength(raw: unknown): number {
 }
 
 export function getBangumiSearchTotal(raw: unknown): number {
+  if (Array.isArray(raw)) return raw.length;
   const object = asRecord(raw);
   const total = toFiniteNumber(object?.total);
   if (total !== null && total >= 0) return Math.floor(total);
-  return extractSearchData(raw).length;
+  // 缺少 total 时返回 0（未知），避免用当前页条数充当总数导致提前结束翻页。
+  return 0;
 }
 
 /** 解析 Bangumi 搜索响应：去重、过滤异常条目，并按开播日期升序。 */

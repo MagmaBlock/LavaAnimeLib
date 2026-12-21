@@ -359,15 +359,66 @@ export function toggleVoteSelection(
   return { ids, added: true, removed: false, limitReached: false };
 }
 
-export function extractVoteTags(
+const VOTE_NOISE_PLATFORM_TAGS =
+  /^(?:(?:tv|web|ova|oad)(?:动画|動畫)?|tva|剧场版|劇場版|动画电影|動畫電影|动态漫画|動態漫畫)$/i;
+const VOTE_NOISE_SEASON_TAG =
+  /^\d{4}年(?:(?:\d{1,2}月|春|夏|秋|冬)(?:季)?)?(?:新番)?$/;
+const VOTE_NOISE_REGION_TAGS: Record<string, true> = {
+  日本: true,
+  中国: true,
+  中國: true,
+  国产: true,
+  國產: true,
+  韩国: true,
+  韓國: true,
+  美国: true,
+  美國: true,
+  欧美: true,
+  歐美: true,
+  英国: true,
+  英國: true,
+  法国: true,
+  法國: true,
+};
+
+/** 判断 Bangumi 标签是否为年份、平台或地区噪音（不用于弹窗完整标签）。 */
+export function isVoteNoiseTag(rawTag: string): boolean {
+  const tag = rawTag.trim();
+  if (!tag) return true;
+  if (VOTE_NOISE_PLATFORM_TAGS.test(tag)) return true;
+  if (VOTE_NOISE_SEASON_TAG.test(tag)) return true;
+  if (/^\d{4}$/.test(tag)) return true;
+  return Boolean(VOTE_NOISE_REGION_TAGS[tag]);
+}
+
+/** 过滤噪音标签并按原顺序去重，可限制数量；供卡片与快捷题材筛选使用。 */
+export function filterVoteDisplayTags(
+  tags: readonly string[],
+  limit?: number
+): string[] {
+  if (limit !== undefined && limit <= 0) return [];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const rawTag of tags) {
+    const tag = rawTag.trim();
+    if (!tag || seen.has(tag) || isVoteNoiseTag(tag)) continue;
+    seen.add(tag);
+    result.push(tag);
+    if (limit !== undefined && result.length >= limit) break;
+  }
+  return result;
+}
+
+function collectVoteTags(
   options: ReadonlyArray<{ tags?: string[] }>,
-  limit = 10
+  limit: number,
+  accept: (tag: string) => boolean
 ): string[] {
   const counts = new Map<string, number>();
   for (const option of options) {
     for (const rawTag of option.tags ?? []) {
       const tag = rawTag.trim();
-      if (!tag) continue;
+      if (!tag || !accept(tag)) continue;
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
   }
@@ -378,6 +429,21 @@ export function extractVoteTags(
     })
     .slice(0, Math.max(0, limit))
     .map(([tag]) => tag);
+}
+
+export function extractVoteTags(
+  options: ReadonlyArray<{ tags?: string[] }>,
+  limit = 10
+): string[] {
+  return collectVoteTags(options, limit, () => true);
+}
+
+/** 仅统计真正的题材/原作类型标签，过滤年份、平台与地区噪音。 */
+export function extractVoteGenreTags(
+  options: ReadonlyArray<{ tags?: string[] }>,
+  limit = 10
+): string[] {
+  return collectVoteTags(options, limit, (tag) => !isVoteNoiseTag(tag));
 }
 
 export function pickBannerPosters(

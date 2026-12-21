@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import {
   and,
   asc,
@@ -54,8 +55,11 @@ import {
 import { VoteServiceError } from "../vote/errors.js";
 import { findUsersByIDs } from "../user/user.js";
 
-const IMPORT_PAGE_SIZE = 50;
-const IMPORT_MAX_PAGES = 20;
+// Bangumi 搜索接口每页最多返回 20 条（即使 limit 传 50 也只给 20 条），
+// 因此页大小必须对齐 20，并按实际返回条数推进 offset。
+const IMPORT_PAGE_SIZE = 20;
+const IMPORT_MAX_PAGES = 25;
+const IMPORT_PAGE_DELAY_MS = 200;
 
 export async function getAdminVoteList(): Promise<AdminVotePollSummary[]> {
   const polls = await getPollRows({ includeDraft: true });
@@ -301,7 +305,9 @@ async function fetchSeasonOptionsFromBangumi(
   const { startDate, endDate } = getVoteQuarterRange(year, month);
   const collected = new Map<number, ParsedBangumiVoteOption>();
   let offset = 0;
+  let total = 0;
   for (let page = 0; page < IMPORT_MAX_PAGES; page += 1) {
+    if (page > 0) await delay(IMPORT_PAGE_DELAY_MS);
     let raw: unknown;
     try {
       raw = await searchBangumiSubjects({
@@ -319,13 +325,21 @@ async function fetchSeasonOptionsFromBangumi(
       throw new VoteServiceError(503, "Bangumi 番剧列表获取失败，请稍后重试");
     }
     const rawLength = getBangumiSearchRawLength(raw);
-    const total = getBangumiSearchTotal(raw);
+    const pageTotal = getBangumiSearchTotal(raw);
+    if (pageTotal > 0) total = pageTotal;
     const parsed = parseBangumiSearchResults(raw);
     for (const item of parsed) {
       if (!collected.has(item.bgmid)) collected.set(item.bgmid, item);
     }
-    offset += IMPORT_PAGE_SIZE;
-    if (rawLength === 0 || rawLength < IMPORT_PAGE_SIZE || offset >= total) break;
+    offset += rawLength;
+    if (rawLength === 0) break;
+    if (total > 0 && offset >= total) break;
+  }
+  if (total > 0 && offset < total) {
+    log.warn(
+      { year, month, total, fetched: offset, pages: IMPORT_MAX_PAGES },
+      "Bangumi 季度导入达到分页安全上限，结果可能不完整"
+    );
   }
   return [...collected.values()].sort((a, b) => {
     const aDate = a.airDate ?? "9999-99-99";
@@ -388,6 +402,32 @@ export async function importBangumiSeasonOptions(
               });
               imported += 1;
             }
+          }
+
+          // 统一重排 sortOrder：本季条目按开播日期占 1..N，手工添加或已下架条目按原顺序排在后面，
+          // 避免先少量导入、再手工添加、再全量导入时出现重复的 sortOrder。
+          const importRank = new Map(
+            items.map((item, index) => [item.bgmid, index + 1])
+          );
+          const allRows = await tx
+            .select({
+              id: seasonVoteOption.id,
+              bgmid: seasonVoteOption.bgmid,
+              sortOrder: seasonVoteOption.sortOrder,
+            })
+            .from(seasonVoteOption)
+            .where(eq(seasonVoteOption.pollId, pollId))
+            .orderBy(asc(seasonVoteOption.sortOrder), asc(seasonVoteOption.id));
+          let trailingRank = items.length + 1;
+          for (const row of allRows) {
+            const importedRank = importRank.get(row.bgmid);
+            const targetRank = importedRank ?? trailingRank;
+            if (importedRank === undefined) trailingRank += 1;
+            if (row.sortOrder === targetRank) continue;
+            await tx
+              .update(seasonVoteOption)
+              .set({ sortOrder: targetRank })
+              .where(eq(seasonVoteOption.id, row.id));
           }
         }),
       { label: "season-vote-import" }
