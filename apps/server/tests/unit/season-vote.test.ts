@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildSeasonVoteTitle,
+  canExposeVoteCounts,
   compareVoteOptions,
   extractVoteTags,
   filterVoteOptions,
@@ -64,6 +65,13 @@ describe("投票赛季与时间工具", () => {
     expect(buildSeasonVoteTitle(2027, 1)).toBe("2027年1月冬季新番收录投票");
     expect(buildSeasonVoteTitle(2027, 10)).toBe("2027年10月秋季新番收录投票");
     expect(buildSeasonVoteTitle(2027, 12)).toBe("2027年10月秋季新番收录投票");
+  });
+
+  it("canExposeVoteCounts 仅在已截止或明确公开时返回 true", () => {
+    expect(canExposeVoteCounts({ phase: "open", showLiveVotes: true })).toBe(true);
+    expect(canExposeVoteCounts({ phase: "open", showLiveVotes: false })).toBe(false);
+    expect(canExposeVoteCounts({ phase: "upcoming", showLiveVotes: false })).toBe(false);
+    expect(canExposeVoteCounts({ phase: "closed", showLiveVotes: false })).toBe(true);
   });
 
   it("getVoteQuarterRange 计算跨年季度区间", () => {

@@ -59,6 +59,7 @@ export const saveVotePollBodySchema = z.object({
   status: z.enum(["draft", "open", "closed"]).optional(),
   showOnHome: z.boolean().optional(),
   showOnIndex: z.boolean().optional(),
+  showLiveVotes: z.boolean().optional(),
   cloneFromPollId: z.number().int().positive().optional(),
 });
 

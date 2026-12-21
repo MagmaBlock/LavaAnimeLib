@@ -4,7 +4,11 @@ import type {
   VotePollDetailData,
   VotePollListItem,
 } from "@lavaanime/shared";
-import { pickBannerPosters, VOTE_BANNER_POSTER_LIMIT } from "@lavaanime/shared";
+import {
+  canExposeVoteCounts,
+  pickBannerPosters,
+  VOTE_BANNER_POSTER_LIMIT,
+} from "@lavaanime/shared";
 import { db } from "../../../common/database/connection.js";
 import { seasonVoteOption } from "../../../common/database/schema/season-vote-option.js";
 import { seasonVoteChoice } from "../../../common/database/schema/season-vote-choice.js";
@@ -38,9 +42,12 @@ export async function getActiveVotePoll(userId?: number): Promise<VoteActivePoll
     serializeVoteOption(option, 0, imageConfig).poster
   );
   const posters = pickBannerPosters(transformedPosters, VOTE_BANNER_POSTER_LIMIT);
-  const totalVoters = await getTotalVoters(poll.id);
   const userState = await getUserVoteState(poll.id, userId);
   const serialized = serializePoll(poll);
+  const exposeVoteCounts = canExposeVoteCounts(serialized);
+  const totalVoters = exposeVoteCounts
+    ? await getTotalVoters(poll.id)
+    : null;
 
   return {
     id: serialized.id,
@@ -57,6 +64,7 @@ export async function getActiveVotePoll(userId?: number): Promise<VoteActivePoll
     userVotedCount: userState.optionIds.length,
     showOnHome: serialized.showOnHome,
     showOnIndex: serialized.showOnIndex,
+    showLiveVotes: serialized.showLiveVotes,
     posters,
   };
 }
@@ -87,6 +95,7 @@ export async function listPublicVotes(): Promise<VotePollListItem[]> {
 
   return polls.map((poll) => {
     const serialized = serializePoll(poll);
+    const exposeVoteCounts = canExposeVoteCounts(serialized);
     return {
       id: serialized.id,
       title: serialized.title,
@@ -99,7 +108,8 @@ export async function listPublicVotes(): Promise<VotePollListItem[]> {
       maxVotes: serialized.maxVotes,
       plannedCount: serialized.plannedCount,
       optionCount: optionCountMap.get(poll.id) ?? 0,
-      totalVoters: voterMap.get(poll.id) ?? 0,
+      totalVoters: exposeVoteCounts ? voterMap.get(poll.id) ?? 0 : null,
+      showLiveVotes: serialized.showLiveVotes,
     };
   });
 }
@@ -124,18 +134,29 @@ export async function getPublicVoteDetail(
       and(eq(seasonVoteOption.pollId, poll.id), eq(seasonVoteOption.hidden, false))
     )
     .orderBy(asc(seasonVoteOption.sortOrder), asc(seasonVoteOption.id));
-  const countMap = await getVoteCountMap(poll.id);
+  const serialized = serializePoll(poll);
+  const exposeVoteCounts = canExposeVoteCounts(serialized);
+  const countMap = exposeVoteCounts
+    ? await getVoteCountMap(poll.id)
+    : null;
   const imageConfig = await getVoteImageConfig();
   const options = optionRows.map((row) =>
-    serializeVoteOption(row, countMap.get(row.id) ?? 0, imageConfig)
+    serializeVoteOption(
+      row,
+      exposeVoteCounts ? countMap?.get(row.id) ?? 0 : null,
+      imageConfig
+    )
   );
-  const totalVoters = await getTotalVoters(poll.id);
+  const totalVoters = exposeVoteCounts
+    ? await getTotalVoters(poll.id)
+    : null;
   const userState = await getUserVoteState(poll.id, userId);
 
   return {
-    poll: serializePoll(poll),
+    poll: serialized,
     options,
     totalVoters,
+    showLiveVotes: serialized.showLiveVotes,
     myOptionIds: userState.optionIds,
     myRemark: userState.remark,
   };

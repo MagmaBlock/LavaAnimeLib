@@ -2816,6 +2816,14 @@
           "autoincrement": false,
           "default": true
         },
+        "show_live_votes": {
+          "name": "show_live_votes",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
         "created_by": {
           "name": "created_by",
           "type": "int",

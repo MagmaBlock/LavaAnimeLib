@@ -51,6 +51,7 @@ CREATE TABLE `season_vote_poll` (
 	`status` varchar(16) NOT NULL DEFAULT 'draft',
 	`show_on_home` boolean NOT NULL DEFAULT true,
 	`show_on_index` boolean NOT NULL DEFAULT true,
+	`show_live_votes` boolean NOT NULL DEFAULT true,
 	`created_by` int NOT NULL,
 	`created_at` timestamp NOT NULL DEFAULT (now()),
 	`updated_at` timestamp NOT NULL DEFAULT (now()),

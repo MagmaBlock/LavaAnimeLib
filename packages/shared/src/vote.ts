@@ -79,6 +79,13 @@ export function resolveVotePhase(
   return "open";
 }
 
+export function canExposeVoteCounts(poll: {
+  phase: VotePhase;
+  showLiveVotes: boolean;
+}): boolean {
+  return poll.phase === "closed" || poll.showLiveVotes;
+}
+
 export function isVoteOpen(
   poll: VotePhaseInput,
   now: number = Date.now()
@@ -142,6 +149,7 @@ export interface VotePoll {
   status: VotePollStatus;
   showOnHome: boolean;
   showOnIndex: boolean;
+  showLiveVotes: boolean;
   createdBy?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -161,11 +169,12 @@ export interface VoteActivePoll {
   endTime: string;
   maxVotes: number;
   plannedCount: number | null;
-  totalVoters: number;
+  totalVoters: number | null;
   optionCount: number;
   userVotedCount: number;
   showOnHome: boolean;
   showOnIndex: boolean;
+  showLiveVotes: boolean;
   posters: string[];
 }
 
@@ -181,7 +190,8 @@ export interface VotePollListItem {
   maxVotes: number;
   plannedCount: number | null;
   optionCount: number;
-  totalVoters: number;
+  totalVoters: number | null;
+  showLiveVotes: boolean;
 }
 
 export interface VoteOption {
@@ -195,13 +205,14 @@ export interface VoteOption {
   summary: string;
   platform: string | null;
   sortOrder: number;
-  voteCount: number;
+  voteCount: number | null;
 }
 
 export interface VotePollDetailData {
   poll: VotePollWithPhase;
   options: VoteOption[];
-  totalVoters: number;
+  totalVoters: number | null;
+  showLiveVotes: boolean;
   myOptionIds: number[];
   myRemark: string;
 }
@@ -209,8 +220,9 @@ export interface VotePollDetailData {
 export interface VoteSubmitResult {
   myOptionIds: number[];
   myRemark: string;
-  totalVoters: number;
-  voteCounts: Record<number, number>;
+  totalVoters: number | null;
+  voteCounts: Record<number, number> | null;
+  showLiveVotes: boolean;
 }
 
 export interface AdminVotePollSummary extends VotePollWithPhase {
@@ -221,7 +233,8 @@ export interface AdminVotePollSummary extends VotePollWithPhase {
   updatedAt: string;
 }
 
-export interface AdminVoteOption extends VoteOption {
+export interface AdminVoteOption extends Omit<VoteOption, "voteCount"> {
+  voteCount: number;
   hidden: boolean;
 }
 
@@ -253,7 +266,7 @@ export interface VoteOptionLike {
   id: number;
   bgmid?: number;
   airDate?: string | null;
-  voteCount?: number;
+  voteCount?: number | null;
   sortOrder?: number;
 }
 

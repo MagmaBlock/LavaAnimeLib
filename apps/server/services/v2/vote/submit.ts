@@ -120,25 +120,32 @@ async function submitVoteTransaction(
       });
     }
 
-    const countRows = await tx
-      .select({ optionId: seasonVoteChoice.optionId, value: count() })
-      .from(seasonVoteChoice)
-      .where(eq(seasonVoteChoice.pollId, poll.id))
-      .groupBy(seasonVoteChoice.optionId);
-    const voteCounts: Record<number, number> = {};
-    for (const row of countRows) {
-      voteCounts[row.optionId] = Number(row.value);
+    const exposeVoteCounts = Boolean(poll.showLiveVotes);
+    let voteCounts: Record<number, number> | null = null;
+    let totalVoters: number | null = null;
+    if (exposeVoteCounts) {
+      const countRows = await tx
+        .select({ optionId: seasonVoteChoice.optionId, value: count() })
+        .from(seasonVoteChoice)
+        .where(eq(seasonVoteChoice.pollId, poll.id))
+        .groupBy(seasonVoteChoice.optionId);
+      voteCounts = {};
+      for (const row of countRows) {
+        voteCounts[row.optionId] = Number(row.value);
+      }
+      const [votersRow] = await tx
+        .select({ value: countDistinct(seasonVoteChoice.userId) })
+        .from(seasonVoteChoice)
+        .where(eq(seasonVoteChoice.pollId, poll.id));
+      totalVoters = Number(votersRow?.value ?? 0);
     }
-    const [votersRow] = await tx
-      .select({ value: countDistinct(seasonVoteChoice.userId) })
-      .from(seasonVoteChoice)
-      .where(eq(seasonVoteChoice.pollId, poll.id));
 
     return {
       myOptionIds: optionIds,
       myRemark: nextRemark,
-      totalVoters: Number(votersRow?.value ?? 0),
+      totalVoters,
       voteCounts,
+      showLiveVotes: exposeVoteCounts,
     };
   });
 }

@@ -1,14 +1,9 @@
 <template>
   <section
     v-if="visible && poll"
-    class="relative isolate overflow-hidden rounded-card bg-[#F1F3F6] text-gray-900 dark:bg-zinc-900 dark:text-zinc-100"
-    :class="
-      variant === 'hero'
-        ? 'min-h-[228px] sm:min-h-[280px]'
-        : 'min-h-[148px] sm:min-h-[168px]'
-    "
+    class="relative isolate min-h-[116px] w-full max-w-[380px] overflow-hidden rounded-card bg-[#F1F3F6] text-gray-900 dark:bg-zinc-900 dark:text-zinc-100 sm:min-h-[128px] sm:max-w-[400px]"
   >
-    <!-- 45° 旋转的多行动态海报墙，行方向交替、缓慢漂移 -->
+    <!-- 20° 旋转的三行动态海报墙，行方向交替、缓慢漂移 -->
     <div class="poster-wall pointer-events-none absolute" aria-hidden="true">
       <div
         v-for="row in posterRows"
@@ -40,26 +35,16 @@
       aria-hidden="true"
     ></div>
 
-    <div
-      class="relative z-10 flex h-full items-center"
-      :class="
-        variant === 'hero'
-          ? 'px-5 py-6 sm:px-8 sm:py-8 lg:px-10'
-          : 'px-4 py-4 sm:px-6 sm:py-5'
-      "
-    >
-      <div
-        class="flex min-w-0 flex-col items-start"
-        :class="variant === 'hero' ? 'max-w-[86%] sm:max-w-[64%]' : 'max-w-[88%] sm:max-w-[64%]'"
-      >
-        <div class="flex flex-wrap items-center gap-2">
+    <div class="relative z-10 flex min-h-[116px] items-center px-4 py-3 sm:min-h-[128px] sm:px-5 sm:py-3.5">
+      <div class="flex min-w-0 max-w-[82%] flex-col items-start sm:max-w-[78%]">
+        <div class="flex flex-wrap items-center gap-1.5">
           <span
-            class="inline-flex items-center gap-1.5 rounded-pill bg-blue-600/10 px-2.5 py-1 text-[11px] font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
+            class="inline-flex items-center gap-1 rounded-pill bg-blue-600/10 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
           >
             {{ seasonLabel }}
           </span>
           <span
-            class="inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-[11px] font-medium"
+            class="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[10px] font-medium"
             :class="phaseBadgeClass"
           >
             <span
@@ -71,39 +56,38 @@
         </div>
 
         <h2
-          class="mt-2.5 line-clamp-2 font-bold tracking-tight text-gray-900 dark:text-zinc-50"
-          :class="variant === 'hero' ? 'text-lg sm:text-[30px] sm:leading-[1.2]' : 'text-base sm:text-xl'"
+          class="mt-1.5 line-clamp-2 text-[15px] font-bold leading-snug tracking-tight text-gray-900 dark:text-zinc-50 sm:text-lg"
         >
           {{ poll.title }}
         </h2>
 
-        <p
-          class="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-600 dark:text-gray-300 sm:text-sm"
-        >
-          <span v-if="poll.totalVoters > 0">已有 {{ poll.totalVoters }} 人参与</span>
-          <span v-else>{{ poll.optionCount }} 部候选新番</span>
-          <span class="opacity-40" aria-hidden="true">·</span>
-          <span v-if="poll.totalVoters > 0">{{ poll.optionCount }} 部候选</span>
-          <span v-else>点击查看候选</span>
-          <span class="opacity-40" aria-hidden="true">·</span>
-          <span :class="phase === 'open' ? 'font-medium text-blue-700 dark:text-blue-300' : ''">
-            {{ countdownLabel }}
-          </span>
-        </p>
+        <div class="mt-1.5 flex w-full items-center justify-between gap-2">
+          <p
+            class="min-w-0 truncate text-[11px] leading-tight text-gray-600 dark:text-gray-300 sm:text-xs"
+            :title="countdownLabel"
+          >
+            <span v-if="poll.totalVoters !== null && poll.totalVoters > 0">已有 {{ poll.totalVoters }} 人参与</span>
+            <span v-else>{{ poll.optionCount }} 部候选</span>
+            <span class="mx-1 opacity-40" aria-hidden="true">·</span>
+            <span :class="phase === 'open' ? 'font-medium text-blue-700 dark:text-blue-300' : ''">
+              {{ shortCountdownLabel }}
+            </span>
+          </p>
 
-        <NuxtLink
-          :to="`/vote/${poll.id}`"
-          class="mt-3.5 inline-flex items-center gap-1.5 rounded-control bg-blue-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-blue-700 active:scale-95 sm:px-4 sm:text-sm"
-        >
-          <span>{{ ctaLabel }}</span>
-          <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5">
-            <path
-              fill-rule="evenodd"
-              d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </NuxtLink>
+          <NuxtLink
+            :to="`/vote/${poll.id}`"
+            class="inline-flex shrink-0 items-center gap-1 rounded-control bg-blue-600 px-2 py-1 text-[10px] font-medium text-white shadow-sm transition hover:bg-blue-700 active:scale-95 sm:px-2.5 sm:py-1.5 sm:text-[11px]"
+          >
+            <span>{{ ctaLabel }}</span>
+            <svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3">
+              <path
+                fill-rule="evenodd"
+                d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </NuxtLink>
+        </div>
       </div>
     </div>
   </section>
@@ -168,11 +152,7 @@ const seasonLabel = computed(() => {
 });
 
 const phaseLabel = computed(() => {
-  if (phase.value === "open") {
-    return poll.value && poll.value.totalVoters > 0
-      ? `进行中 · ${poll.value.totalVoters} 人已投`
-      : "投票进行中";
-  }
+  if (phase.value === "open") return "投票进行中";
   if (phase.value === "upcoming") return "即将开始";
   return "已截止";
 });
@@ -198,10 +178,22 @@ const countdownLabel = computed(() => {
   return "投票已结束";
 });
 
+const shortCountdownLabel = computed(() => {
+  if (!poll.value) return "";
+  if (phase.value === "open") {
+    return formatVoteRemaining(poll.value.endTime, now.value);
+  }
+  if (phase.value === "upcoming") {
+    const remaining = formatVoteRemaining(poll.value.startTime, now.value);
+    return `${remaining.replace(/^剩\s*/, "")}后开始`;
+  }
+  return "已截止";
+});
+
 const ctaLabel = computed(() => {
-  if (phase.value === "open") return "立即投票";
-  if (phase.value === "upcoming") return "查看投票详情";
-  return "查看投票结果";
+  if (phase.value === "open") return "去投票";
+  if (phase.value === "upcoming") return "看详情";
+  return "看结果";
 });
 
 const posterRows = computed(() => {
@@ -325,11 +317,11 @@ onBeforeUnmount(() => {
 .poster-wall {
   top: 50%;
   left: 50%;
-  width: 170%;
+  width: 160%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  transform: translate(-50%, -50%) rotate(-45deg);
+  gap: 7px;
+  transform: translate(-50%, -50%) rotate(-20deg);
 }
 
 .poster-row {
@@ -346,19 +338,19 @@ onBeforeUnmount(() => {
 }
 
 .poster-tile {
-  width: 100px;
-  flex: 0 0 100px;
-  padding-right: 12px;
+  width: 38px;
+  flex: 0 0 38px;
+  padding-right: 6px;
 }
 
 .poster-card {
-  width: 88px;
-  height: 124px;
-  border-radius: var(--radius-control);
+  width: 30px;
+  height: 45px;
+  border-radius: var(--radius-xs);
   background-color: #d9dde3;
   background-position: center;
   background-size: cover;
-  box-shadow: 0 4px 10px rgb(0 0 0 / 12%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
 }
 
 :global(.dark) .poster-card {
@@ -383,19 +375,19 @@ onBeforeUnmount(() => {
 
 @media (max-width: 639px) {
   .poster-wall {
-    width: 190%;
-    gap: 10px;
+    width: 175%;
+    gap: 6px;
   }
 
   .poster-tile {
-    width: 80px;
-    flex-basis: 80px;
-    padding-right: 10px;
+    width: 35px;
+    flex-basis: 35px;
+    padding-right: 5px;
   }
 
   .poster-card {
-    width: 70px;
-    height: 100px;
+    width: 29px;
+    height: 43px;
   }
 }
 </style>

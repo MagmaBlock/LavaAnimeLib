@@ -160,6 +160,7 @@ export {
   buildSeasonVoteTitle,
   getVoteQuarterRange,
   resolveVotePhase,
+  canExposeVoteCounts,
   isVoteOpen,
   formatVoteRemaining,
   shouldShowVoteOnHome,

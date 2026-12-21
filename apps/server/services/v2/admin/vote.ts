@@ -109,10 +109,18 @@ export async function getAdminVoteDetail(pollId: number): Promise<AdminVotePollD
     .orderBy(asc(seasonVoteOption.sortOrder), asc(seasonVoteOption.id));
   const countMap = await getVoteCountMap(poll.id);
   const imageConfig = await getVoteImageConfig();
-  const options: AdminVoteOption[] = optionRows.map((row) => ({
-    ...serializeVoteOption(row, countMap.get(row.id) ?? 0, imageConfig),
-    hidden: Boolean(row.hidden),
-  }));
+  const options: AdminVoteOption[] = optionRows.map((row) => {
+    const serialized = serializeVoteOption(
+      row,
+      countMap.get(row.id) ?? 0,
+      imageConfig
+    );
+    return {
+      ...serialized,
+      voteCount: serialized.voteCount ?? 0,
+      hidden: Boolean(row.hidden),
+    };
+  });
   const totalVoters = await getTotalVoters(poll.id);
 
   const ballotRows = await db
@@ -176,6 +184,7 @@ export interface SaveVotePollInput {
   status?: VotePollStatus;
   showOnHome?: boolean;
   showOnIndex?: boolean;
+  showLiveVotes?: boolean;
   cloneFromPollId?: number;
 }
 
@@ -218,6 +227,8 @@ export async function saveVotePoll(
       status: input.status ?? (current.status as VotePollStatus),
       showOnHome: input.showOnHome ?? Boolean(current.showOnHome),
       showOnIndex: input.showOnIndex ?? Boolean(current.showOnIndex),
+      showLiveVotes:
+        input.showLiveVotes ?? Boolean(current.showLiveVotes),
     };
     if (!merged.title.trim()) throw new VoteServiceError(400, "请填写投票标题");
     await db
@@ -256,6 +267,9 @@ export async function saveVotePoll(
     status: input.status ?? "draft",
     showOnHome: input.showOnHome ?? (clone ? Boolean(clone.showOnHome) : true),
     showOnIndex: input.showOnIndex ?? (clone ? Boolean(clone.showOnIndex) : true),
+    showLiveVotes:
+      input.showLiveVotes ??
+      (clone ? Boolean(clone.showLiveVotes) : true),
     createdBy: adminUserId,
     createdAt: new Date(),
     updatedAt: new Date(),

@@ -26,6 +26,7 @@ export const seasonVotePoll = mysqlTable(
     status: varchar({ length: 16 }).notNull().default("draft"),
     showOnHome: boolean("show_on_home").notNull().default(true),
     showOnIndex: boolean("show_on_index").notNull().default(true),
+    showLiveVotes: boolean("show_live_votes").notNull().default(true),
     createdBy: int("created_by").notNull(),
     createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),

@@ -157,7 +157,7 @@
             </svg>
             {{ countdownText }}
           </span>
-          <span>已有 <strong class="font-semibold text-gray-900 dark:text-zinc-100">{{ detail.totalVoters }}</strong> 人参与</span>
+          <span v-if="detail.totalVoters !== null">已有 <strong class="font-semibold text-gray-900 dark:text-zinc-100">{{ detail.totalVoters }}</strong> 人参与</span>
           <span>{{ detail.options.length }} 部候选</span>
           <span>每人最多选 {{ detail.poll.maxVotes }} 部</span>
           <span class="hidden sm:inline">截止 {{ formatDateTime(detail.poll.endTime) }}</span>
@@ -187,6 +187,9 @@
               </template>
               <template v-else-if="effectivePhase === 'upcoming'">
                 投票将于 {{ formatDateTime(detail.poll.startTime) }} 开始，截止后将自动切换为纯票数排行。
+              </template>
+              <template v-else-if="!voteCountsVisible">
+                当前未公开实时票数，截止后公布排行。
               </template>
               <template v-else>
                 截止时间 {{ formatDateTime(detail.poll.endTime) }}，截止后将自动切换为纯票数排行展示。
@@ -287,6 +290,7 @@
                 按开播日期
               </button>
               <button
+                v-if="voteCountsVisible"
                 type="button"
                 class="rounded-control px-3 py-1.5 text-xs font-medium transition"
                 :class="
@@ -424,6 +428,7 @@
                   {{ option.title }}
                 </h3>
                 <span
+                  v-if="voteCountsVisible"
                   class="shrink-0 rounded-xs bg-blue-50 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-blue-600 dark:bg-blue-950/60 dark:text-blue-300"
                 >
                   {{ option.voteCount }} 票
@@ -496,6 +501,7 @@
                 已选
               </span>
               <span
+                v-if="voteCountsVisible"
                 class="absolute bottom-2 right-2 rounded-xs bg-black/65 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white backdrop-blur-sm"
               >
                 {{ option.voteCount }} 票
@@ -512,7 +518,10 @@
               </button>
               <div class="mt-1 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
                 <span>{{ option.airDate || "开播时间待定" }}</span>
-                <span class="shrink-0 font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+                <span
+                  v-if="voteCountsVisible"
+                  class="shrink-0 font-semibold tabular-nums text-blue-600 dark:text-blue-400"
+                >
                   {{ option.voteCount }} 票
                 </span>
               </div>
@@ -634,18 +643,18 @@
                   <div class="h-1.5 flex-1 overflow-hidden rounded-xs bg-black/5 dark:bg-white/10">
                     <div
                       class="h-full rounded-xs bg-blue-500 transition-all duration-500"
-                      :style="{ width: barWidth(option.voteCount) }"
+                      :style="{ width: barWidth(option.voteCount ?? 0) }"
                     ></div>
                   </div>
                   <span class="w-10 shrink-0 text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">
-                    {{ votePercent(option.voteCount) }}%
+                    {{ votePercent(option.voteCount ?? 0) }}%
                   </span>
                 </div>
               </div>
 
               <div class="shrink-0 text-right">
                 <div class="text-lg font-bold tabular-nums leading-none text-blue-600 dark:text-blue-400 sm:text-xl">
-                  {{ option.voteCount }}
+                  {{ option.voteCount ?? 0 }}
                 </div>
                 <div class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">票</div>
               </div>
@@ -780,6 +789,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <span
+              v-if="voteCountsVisible"
               class="inline-flex items-center rounded-pill bg-blue-600/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
             >
               实时得票 {{ detailOption.voteCount }} 票
@@ -889,7 +899,8 @@
           <div class="min-w-0 flex-1">
             <div class="line-clamp-1 text-sm font-medium">{{ option.title }}</div>
             <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {{ option.airDate || "开播时间待定" }} · {{ option.voteCount }} 票
+              {{ option.airDate || "开播时间待定" }}
+              <template v-if="voteCountsVisible"> · {{ option.voteCount }} 票</template>
             </div>
           </div>
           <button
@@ -963,6 +974,7 @@ import type {
 } from "@lavaanime/shared";
 import {
   VOTE_MAX_REMARK_LENGTH,
+  canExposeVoteCounts,
   extractVoteTags,
   filterVoteOptions,
   formatVoteRemaining,
@@ -1019,6 +1031,13 @@ const effectivePhase = computed<VotePhase>(() => {
   return resolveVotePhase(detail.value.poll, now.value);
 });
 
+const voteCountsVisible = computed(() =>
+  canExposeVoteCounts({
+    phase: effectivePhase.value,
+    showLiveVotes: detail.value?.poll.showLiveVotes ?? true,
+  })
+);
+
 const phaseText = computed(() => {
   if (effectivePhase.value === "open") return "投票进行中";
   if (effectivePhase.value === "upcoming") return "即将开始";
@@ -1066,6 +1085,7 @@ const switcherPolls = computed(() => {
       plannedCount: poll.plannedCount,
       optionCount: detail.value.options.length,
       totalVoters: detail.value.totalVoters,
+      showLiveVotes: poll.showLiveVotes,
     });
   }
   return list;
@@ -1086,11 +1106,17 @@ const displayOptions = computed<VoteOption[]>(() => {
   const options = detail.value?.options ?? [];
   const filtered = filterVoteOptions(options, filterInput.value);
   if (effectivePhase.value === "closed") return rankVoteOptions(filtered);
-  return sortVoteOptions(filtered, sortMode.value);
+  return sortVoteOptions(
+    filtered,
+    voteCountsVisible.value ? sortMode.value : "airDate"
+  );
 });
 
 const totalVoteSum = computed(() =>
-  (detail.value?.options ?? []).reduce((sum, option) => sum + option.voteCount, 0)
+  (detail.value?.options ?? []).reduce(
+    (sum, option) => sum + (option.voteCount ?? 0),
+    0
+  )
 );
 
 const detailOption = computed<VoteOption | null>(
@@ -1281,9 +1307,15 @@ async function handleSubmit() {
     remark.value = data.myRemark ?? "";
     savedRemark.value = remark.value;
     detail.value.totalVoters = data.totalVoters;
-    for (const option of detail.value.options) {
-      const nextCount = data.voteCounts[option.id];
-      if (typeof nextCount === "number") option.voteCount = nextCount;
+    detail.value.poll.showLiveVotes = data.showLiveVotes;
+    detail.value.showLiveVotes = data.showLiveVotes;
+    if (data.voteCounts) {
+      for (const option of detail.value.options) {
+        const nextCount = data.voteCounts[option.id];
+        if (typeof nextCount === "number") option.voteCount = nextCount;
+      }
+    } else {
+      for (const option of detail.value.options) option.voteCount = null;
     }
     if (wasVoted) {
       message.success(dirty ? "投票已更新" : "已同步最新投票状态");
@@ -1332,8 +1364,13 @@ async function loadDetail(options: { silent?: boolean } = {}) {
     savedIds.value = [...data.myOptionIds];
     remark.value = data.myRemark ?? "";
     savedRemark.value = data.myRemark ?? "";
-    if (resolveVotePhase(data.poll, Date.now()) === "closed") {
+    const phase = resolveVotePhase(data.poll, Date.now());
+    if (phase === "closed") {
       sortMode.value = "votes";
+    } else if (
+      !canExposeVoteCounts({ phase, showLiveVotes: data.poll.showLiveVotes })
+    ) {
+      sortMode.value = "airDate";
     }
     loadError.value = "";
   } catch (error: any) {
@@ -1370,6 +1407,10 @@ watch(effectivePhase, (phase, previous) => {
       void loadDetail({ silent: true });
     }
   }
+});
+
+watch(voteCountsVisible, (visible) => {
+  if (!visible) sortMode.value = "airDate";
 });
 
 onMounted(() => {

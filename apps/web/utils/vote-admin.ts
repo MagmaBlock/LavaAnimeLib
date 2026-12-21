@@ -23,6 +23,7 @@ export interface AdminVoteSavePayload {
   status?: VotePollStatus;
   showOnHome?: boolean;
   showOnIndex?: boolean;
+  showLiveVotes?: boolean;
   cloneFromPollId?: number;
 }
 
@@ -41,6 +42,7 @@ export interface VoteFormInitial {
   status?: VotePollStatus;
   showOnHome?: boolean;
   showOnIndex?: boolean;
+  showLiveVotes?: boolean;
 }
 
 function pad2(value: number): string {

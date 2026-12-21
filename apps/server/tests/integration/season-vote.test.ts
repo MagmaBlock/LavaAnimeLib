@@ -106,6 +106,7 @@ async function createPoll(
     status: "open",
     showOnHome: true,
     showOnIndex: true,
+    showLiveVotes: true,
     ...overrides,
   };
   const res = await request
@@ -318,6 +319,7 @@ describe("后台投票配置管理", () => {
     expect(created.poll.phase).toBe("open");
     expect(created.poll.showOnHome).toBe(true);
     expect(created.poll.showOnIndex).toBe(true);
+    expect(created.poll.showLiveVotes).toBe(true);
     expect(created.options).toEqual([]);
     expect(created.ballots).toEqual([]);
 
@@ -388,6 +390,7 @@ describe("后台投票配置管理", () => {
     expect(clone.poll.maxVotes).toBe(3);
     expect(clone.poll.status).toBe("draft");
     expect(clone.poll.seasonMonth).toBe(4);
+    expect(clone.poll.showLiveVotes).toBe(true);
     expect(clone.options).toEqual([]);
 
     const delRes = await request
@@ -1147,5 +1150,156 @@ describe("公开读取、投票、改票与实时统计", () => {
     const adminDetail = await getAdminDetail(pollId);
     expect(adminDetail.ballots).toHaveLength(4);
     expect(new Set(adminDetail.ballots.map((b: { remark: string }) => b.remark)).size).toBe(4);
+  });
+});
+
+describe("实时公开投票量开关", () => {
+  async function prepareHiddenPoll() {
+    const pollId = await createPoll({ showLiveVotes: false });
+    const optA = await addOptionByApi(pollId, 930001, {
+      name_cn: "隐番甲",
+      air_date: "2027-01-01",
+    });
+    const optB = await addOptionByApi(pollId, 930002, {
+      name_cn: "隐番乙",
+      air_date: "2027-01-02",
+    });
+    const submitted = await submitVoteApi(user1.token, {
+      pollId,
+      optionIds: [optA],
+      remark: "关闭实时票数时的备注",
+    });
+    expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
+    return { pollId, optA, optB, submitted };
+  }
+
+  it("关闭时公开 detail/active/list 与提交响应不泄露票数和人数，管理员始终完整", async () => {
+    const { pollId, optA, submitted } = await prepareHiddenPoll();
+
+    expect(submitted.body.data.showLiveVotes).toBe(false);
+    expect(submitted.body.data.totalVoters).toBeNull();
+    expect(submitted.body.data.voteCounts).toBeNull();
+
+    const detail = await request.get(`/v2/vote/detail?id=${pollId}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.showLiveVotes).toBe(false);
+    expect(detail.body.data.poll.showLiveVotes).toBe(false);
+    expect(detail.body.data.totalVoters).toBeNull();
+    expect(detail.body.data.options).toHaveLength(2);
+    for (const option of detail.body.data.options) {
+      expect(option.voteCount).toBeNull();
+    }
+
+    const active = await request.get("/v2/vote/active");
+    expect(active.status).toBe(200);
+    expect(active.body.data.id).toBe(pollId);
+    expect(active.body.data.showLiveVotes).toBe(false);
+    expect(active.body.data.totalVoters).toBeNull();
+
+    const list = await request.get("/v2/vote/list");
+    expect(list.body.data[0]).toMatchObject({
+      id: pollId,
+      totalVoters: null,
+      showLiveVotes: false,
+    });
+
+    const adminDetail = await getAdminDetail(pollId);
+    expect(adminDetail.poll.showLiveVotes).toBe(false);
+    expect(adminDetail.totalVoters).toBe(1);
+    expect(
+      adminDetail.options.find((o: { id: number }) => o.id === optA).voteCount,
+    ).toBe(1);
+    expect(adminDetail.ballots[0].remark).toBe("关闭实时票数时的备注");
+
+    const adminList = await request
+      .get("/v2/admin/vote/list")
+      .set(auth(admin.token));
+    expect(adminList.body.data[0].showLiveVotes).toBe(false);
+    expect(adminList.body.data[0].totalVoters).toBe(1);
+  });
+
+  it("动态开启立即公开实时票数，关闭后截止自动恢复完整排行", async () => {
+    const { pollId, optA, optB } = await prepareHiddenPoll();
+    const adminDetail = await getAdminDetail(pollId);
+    const base = {
+      id: pollId,
+      title: adminDetail.poll.title,
+      seasonYear: adminDetail.poll.seasonYear,
+      seasonMonth: adminDetail.poll.seasonMonth,
+      startTime: adminDetail.poll.startTime,
+      endTime: adminDetail.poll.endTime,
+      status: "open" as const,
+    };
+
+    const enable = await request
+      .post("/v2/admin/vote/save")
+      .set(auth(admin.token))
+      .send({ ...base, showLiveVotes: true });
+    expect(enable.status).toBe(200);
+
+    const visible = await request.get(`/v2/vote/detail?id=${pollId}`);
+    expect(visible.body.data.showLiveVotes).toBe(true);
+    expect(visible.body.data.totalVoters).toBe(1);
+    expect(
+      visible.body.data.options.find((o: { id: number }) => o.id === optA).voteCount,
+    ).toBe(1);
+    expect(
+      visible.body.data.options.find((o: { id: number }) => o.id === optB).voteCount,
+    ).toBe(0);
+
+    await request
+      .post("/v2/admin/vote/save")
+      .set(auth(admin.token))
+      .send({ ...base, showLiveVotes: false });
+    const hidden = await request.get(`/v2/vote/detail?id=${pollId}`);
+    expect(hidden.body.data.totalVoters).toBeNull();
+    expect(
+      hidden.body.data.options.find((o: { id: number }) => o.id === optA).voteCount,
+    ).toBeNull();
+
+    const close = await request
+      .post("/v2/admin/vote/save")
+      .set(auth(admin.token))
+      .send({ ...base, status: "closed", showLiveVotes: false });
+    expect(close.status).toBe(200);
+
+    const closed = await request.get(`/v2/vote/detail?id=${pollId}`);
+    expect(closed.body.data.poll.phase).toBe("closed");
+    expect(closed.body.data.totalVoters).toBe(1);
+    expect(
+      closed.body.data.options.find((o: { id: number }) => o.id === optA).voteCount,
+    ).toBe(1);
+    expect(
+      closed.body.data.options.find((o: { id: number }) => o.id === optB).voteCount,
+    ).toBe(0);
+
+    const closedActive = await request.get("/v2/vote/active");
+    expect(closedActive.body.data.phase).toBe("closed");
+    expect(closedActive.body.data.totalVoters).toBe(1);
+
+    const closedSubmit = await submitVoteApi(user1.token, {
+      pollId,
+      optionIds: [optB],
+    });
+    expect(closedSubmit.status).toBe(400);
+    expect(closedSubmit.body.message).toContain("已截止");
+  });
+
+  it("模板复制沿用关闭的实时公开投票量配置", async () => {
+    const pollId = await createPoll({ showLiveVotes: false });
+    const cloneRes = await request
+      .post("/v2/admin/vote/save")
+      .set(auth(admin.token))
+      .send({
+        cloneFromPollId: pollId,
+        title: "2027年4月春季新番收录投票",
+        seasonYear: 2027,
+        seasonMonth: 4,
+        startTime: dateIso(10 * DAY),
+        endTime: dateIso(17 * DAY),
+      });
+    expect(cloneRes.status).toBe(200);
+    const clone = await getAdminDetail(cloneRes.body.data.id);
+    expect(clone.poll.showLiveVotes).toBe(false);
   });
 });

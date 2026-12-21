@@ -190,6 +190,10 @@ describe("投票系统数据库迁移", () => {
         expect(columnMap.has("guide_links")).toBe(true);
         expect(columnMap.has("show_on_home")).toBe(true);
         expect(columnMap.has("show_on_index")).toBe(true);
+        expect(columnMap.get("show_live_votes")).toMatchObject({
+          columnDefault: "1",
+          isNullable: "NO",
+        });
       } finally {
         await conn.promise().end();
       }
@@ -221,11 +225,12 @@ describe("投票系统数据库迁移", () => {
           .query(
             "INSERT INTO season_vote_poll (title, season_year, season_month, description, guide_links, start_time, end_time, created_by) VALUES ('升级后写入', 2027, 1, '', '[]', NOW(), DATE_ADD(NOW(), INTERVAL 1 DAY), 1)",
           );
-        const rows = await query<{ title: string }>(
+        const rows = await query<{ title: string; showLiveVotes: number }>(
           conn,
-          "SELECT title FROM season_vote_poll",
+          "SELECT title, show_live_votes AS showLiveVotes FROM season_vote_poll",
         );
         expect(rows.map((r) => r.title)).toEqual(["升级后写入"]);
+        expect(rows[0]?.showLiveVotes).toBe(1);
 
         await conn
           .promise()

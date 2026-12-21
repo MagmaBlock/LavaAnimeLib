@@ -207,10 +207,19 @@
                 索引页展示海报墙
               </div>
               <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                在番剧索引页顶部展示 45° 动态海报墙入口
+                在番剧索引页顶部展示斜向动态海报墙入口
               </div>
             </div>
             <NSwitch v-model:value="showOnIndex" />
+          </div>
+          <div class="flex items-center justify-between gap-3 rounded-control bg-white/60 px-3 py-2.5 dark:bg-zinc-800/50">
+            <div>
+              <div class="text-sm font-medium text-gray-800 dark:text-zinc-100">实时公开投票量</div>
+              <div class="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                关闭后投票期间用户端不显示各番票数、参与人数与按票数排序，截止后自动公布完整排行
+              </div>
+            </div>
+            <NSwitch v-model:value="showLiveVotes" />
           </div>
         </div>
 
@@ -272,6 +281,7 @@ const endLocal = ref(toDateTimeLocalValue(props.initial.endTime));
 const status = ref<VotePollStatus>(props.initial.status ?? "draft");
 const showOnHome = ref(props.initial.showOnHome ?? true);
 const showOnIndex = ref(props.initial.showOnIndex ?? true);
+const showLiveVotes = ref(props.initial.showLiveVotes ?? true);
 const guideLinks = ref<VoteGuideLink[]>(
   (props.initial.guideLinks ?? []).map((link) => ({ ...link }))
 );
@@ -375,6 +385,7 @@ function handleSubmit() {
     status: status.value,
     showOnHome: showOnHome.value,
     showOnIndex: showOnIndex.value,
+    showLiveVotes: showLiveVotes.value,
   };
   if (props.mode === "create" && props.initial.cloneFromPollId) {
     payload.cloneFromPollId = props.initial.cloneFromPollId;

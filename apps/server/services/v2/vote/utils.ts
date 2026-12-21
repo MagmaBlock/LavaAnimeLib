@@ -76,6 +76,7 @@ export function serializePoll(row: VotePollRow, now: number = Date.now()): VoteP
     status,
     showOnHome: Boolean(row.showOnHome),
     showOnIndex: Boolean(row.showOnIndex),
+    showLiveVotes: Boolean(row.showLiveVotes),
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -177,7 +178,7 @@ export async function getVoteImageConfig(): Promise<BangumiImageConfig> {
 
 export function serializeVoteOption(
   row: VoteOptionRow,
-  voteCount: number,
+  voteCount: number | null,
   imageConfig: BangumiImageConfig
 ): VoteOption {
   return {

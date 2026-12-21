@@ -177,6 +177,19 @@
           </p>
         </div>
         <div v-if="workspaceMode === 'edit' && currentPollId" class="flex shrink-0 flex-wrap items-center gap-2">
+          <div
+            v-if="detail && activeTab !== 'basic'"
+            class="inline-flex items-center gap-2 rounded-control bg-[#ECEEF1] px-3 py-2 text-xs font-medium text-gray-700 dark:bg-zinc-800 dark:text-zinc-200"
+          >
+            <span>实时公开票数</span>
+            <NSwitch
+              size="small"
+              :value="detail.poll.showLiveVotes"
+              :loading="togglingLiveVotes"
+              :disabled="togglingLiveVotes"
+              @update:value="toggleLiveVotes"
+            />
+          </div>
           <NButton
             v-if="activeTab !== 'basic'"
             secondary
@@ -380,6 +393,7 @@ const cloneLoadingId = ref<number | null>(null);
 const deleteModalOpen = ref(false);
 const deleteTarget = ref<AdminVotePollSummary | null>(null);
 const deleting = ref(false);
+const togglingLiveVotes = ref(false);
 
 const latestPoll = computed(() => polls.value[0] ?? null);
 
@@ -417,6 +431,7 @@ const createInitial = computed<VoteFormInitial>(() => {
       status: "draft",
       showOnHome: base.showOnHome,
       showOnIndex: base.showOnIndex,
+      showLiveVotes: base.showLiveVotes,
     };
   }
   return {
@@ -432,6 +447,7 @@ const createInitial = computed<VoteFormInitial>(() => {
     status: "draft",
     showOnHome: true,
     showOnIndex: true,
+    showLiveVotes: true,
   };
 });
 
@@ -453,6 +469,7 @@ const formInitial = computed<VoteFormInitial>(() => {
     status: poll.status,
     showOnHome: poll.showOnHome,
     showOnIndex: poll.showOnIndex,
+    showLiveVotes: poll.showLiveVotes,
   };
 });
 
@@ -608,6 +625,47 @@ function backToList() {
   resetWorkspaceState();
   if (route.query.poll) {
     void router.replace({ path: route.path, query: {} });
+  }
+}
+
+async function toggleLiveVotes(value: boolean) {
+  const poll = detail.value?.poll;
+  if (!poll || togglingLiveVotes.value) return;
+  togglingLiveVotes.value = true;
+  try {
+    const response = await api.post(
+      "/v2/admin/vote/save",
+      {
+        id: poll.id,
+        title: poll.title,
+        seasonYear: poll.seasonYear,
+        seasonMonth: poll.seasonMonth,
+        description: poll.description,
+        guideLinks: poll.guideLinks,
+        maxVotes: poll.maxVotes,
+        plannedCount: poll.plannedCount,
+        startTime: poll.startTime,
+        endTime: poll.endTime,
+        status: poll.status,
+        showOnHome: poll.showOnHome,
+        showOnIndex: poll.showOnIndex,
+        showLiveVotes: value,
+      },
+      { noCatch: true } as any
+    );
+    if (response.data?.code !== 200) {
+      throw new Error(response.data?.message || "切换失败");
+    }
+    poll.showLiveVotes = value;
+    message.success(
+      value
+        ? "已开启实时公开投票量"
+        : "已关闭实时公开投票量，投票期间前台不显示票数与人数"
+    );
+  } catch (error: any) {
+    message.error(errorMessage(error, "切换实时公开投票量失败"));
+  } finally {
+    togglingLiveVotes.value = false;
   }
 }
 
