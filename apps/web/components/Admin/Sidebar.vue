@@ -74,6 +74,11 @@ const menuOptions = [
         icon: renderIcon("fluent:megaphone-loud-24-regular"),
       },
       {
+        label: "新番投票",
+        key: "admin-vote",
+        icon: renderIcon("fluent:vote-24-regular"),
+      },
+      {
         label: "站点代码",
         key: "admin-site-code",
         icon: renderIcon("fluent:code-24-regular"),
