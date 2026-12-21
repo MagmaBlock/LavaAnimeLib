@@ -395,6 +395,45 @@ describe("Bangumi 候选项解析", () => {
     expect(noPoster?.airDate).toBeNull();
   });
 
+  it("platform 缺失时从 meta_tags / tags 补全并归一化常见别名", () => {
+    const fromMeta = parseBangumiSubjectForVote({
+      id: 104,
+      name: "Meta Platform",
+      meta_tags: ["日本", "WEB"],
+    });
+    expect(fromMeta?.platform).toBe("WEB");
+
+    const fromTags = parseBangumiSubjectForVote({
+      id: 105,
+      name: "Tag Platform",
+      tags: [{ name: "剧场版", count: 10 }],
+    });
+    expect(fromTags?.platform).toBe("剧场版");
+
+    const alias = parseBangumiSubjectForVote({
+      id: 106,
+      name: "Alias Platform",
+      platform: " TVA ",
+    });
+    expect(alias?.platform).toBe("TV");
+
+    const unknown = parseBangumiSubjectForVote({
+      id: 107,
+      name: "Unknown Platform",
+      platform: "短片",
+    });
+    expect(unknown?.platform).toBe("短片");
+
+    const none = parseBangumiSubjectForVote({
+      id: 108,
+      name: "No Platform",
+      platform: "  ",
+      meta_tags: ["日本"],
+      tags: [{ name: "日本", count: 1 }],
+    });
+    expect(none?.platform).toBeNull();
+  });
+
   it("空标题或异常 ID 返回 null", () => {
     expect(parseBangumiSubjectForVote(null)).toBeNull();
     expect(parseBangumiSubjectForVote([])).toBeNull();
@@ -453,6 +492,7 @@ describe("Bangumi 候选项解析", () => {
     expect(parseBangumiSearchResults(arrayPayload).map((item) => item.bgmid)).toEqual([4, 5]);
     expect(getBangumiSearchRawLength(null)).toBe(0);
     expect(getBangumiSearchTotal({ total: "bad" })).toBe(0);
+    expect(getBangumiSearchTotal({ data: [{ id: 1, name: "A" }] })).toBe(0);
     expect(parseBangumiSearchResults({ data: "bad" })).toEqual([]);
   });
 });

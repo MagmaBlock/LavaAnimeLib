@@ -477,7 +477,7 @@ describe("Bangumi 导入与候选管理", () => {
         air_date: [">=2027-01-01", "<2027-04-01"],
         nsfw: false,
       },
-      limit: 50,
+      limit: 20,
       offset: 0,
       sort: "rank",
     });
@@ -500,33 +500,81 @@ describe("Bangumi 导入与候选管理", () => {
     expect(third.poster).toBe("https://lain.bgm.tv/pic/cover/c/900103.jpg");
   });
 
-  it("导入会跟随分页直到取完所有结果", async () => {
+  it("Bangumi 每页固定返回 20 条时仍按实际条数翻页并拉齐 65 部", async () => {
     const pollId = await createPoll();
-    const page1 = Array.from({ length: 50 }, (_, index) =>
-      rawSubject(710000 + index + 1, {
-        name_cn: `分页番${index + 1}`,
-        air_date: "2027-01-15",
-      }),
-    );
-    const page2 = [
-      rawSubject(710051, { name_cn: "分页番51", air_date: "2027-02-01" }),
-      rawSubject(710052, { name_cn: "分页番52", air_date: "2027-02-02" }),
-    ];
+    const buildPage = (start: number, count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        rawSubject(710000 + start + index, {
+          name_cn: `分页番${start + index}`,
+          air_date: "2027-01-15",
+        }),
+      );
     mockSearch
-      .mockResolvedValueOnce({ total: 52, data: page1 } as never)
-      .mockResolvedValueOnce({ total: 52, data: page2 } as never);
+      .mockResolvedValueOnce({ total: 65, data: buildPage(1, 20) } as never)
+      .mockResolvedValueOnce({ total: 65, data: buildPage(21, 20) } as never)
+      .mockResolvedValueOnce({ total: 65, data: buildPage(41, 20) } as never)
+      .mockResolvedValueOnce({ total: 65, data: buildPage(61, 5) } as never);
 
     const res = await request
       .post("/v2/admin/vote/import-bangumi")
       .set(auth(admin.token))
       .send({ pollId, year: 2027, month: 1 });
-    expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ imported: 52, updated: 0, total: 52 });
-    expect(mockSearch).toHaveBeenCalledTimes(2);
-    expect(mockSearch.mock.calls[1][0]).toMatchObject({ offset: 50, limit: 50 });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.data).toEqual({ imported: 65, updated: 0, total: 65 });
+    expect(mockSearch).toHaveBeenCalledTimes(4);
+    expect(mockSearch.mock.calls.map(([options]) => options.offset)).toEqual([
+      0, 20, 40, 60,
+    ]);
+    expect(mockSearch.mock.calls.map(([options]) => options.limit)).toEqual([
+      20, 20, 20, 20,
+    ]);
 
     const detail = await getAdminDetail(pollId);
-    expect(detail.options).toHaveLength(52);
+    expect(detail.options).toHaveLength(65);
+    expect(detail.options[0].bgmid).toBe(710001);
+    expect(detail.options[64].bgmid).toBe(710065);
+  });
+
+  it("重复导入会重排 sortOrder，手工候选不会与本季条目冲突", async () => {
+    const pollId = await createPoll();
+    mockSearch.mockResolvedValueOnce({
+      total: 2,
+      data: [
+        rawSubject(710101, { air_date: "2027-01-05" }),
+        rawSubject(710102, { air_date: "2027-01-06" }),
+      ],
+    } as never);
+    const first = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(first.status).toBe(200);
+
+    await addOptionByApi(pollId, 710103, { air_date: "2027-02-01" });
+
+    mockSearch.mockResolvedValueOnce({
+      total: 4,
+      data: [
+        rawSubject(710104, { air_date: "2027-01-07" }),
+        rawSubject(710102, { air_date: "2027-01-06" }),
+        rawSubject(710101, { air_date: "2027-01-05" }),
+        rawSubject(710105, { air_date: "2027-01-08" }),
+      ],
+    } as never);
+    const reImport = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(reImport.status).toBe(200);
+    expect(reImport.body.data).toEqual({ imported: 2, updated: 2, total: 4 });
+
+    const detail = await getAdminDetail(pollId);
+    expect(detail.options.map((option: { bgmid: number }) => option.bgmid)).toEqual([
+      710101, 710102, 710104, 710105, 710103,
+    ]);
+    expect(detail.options.map((option: { sortOrder: number }) => option.sortOrder)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
   });
 
   it("重复导入刷新元数据但保留管理员隐藏状态，单部添加可刷新并取消隐藏", async () => {

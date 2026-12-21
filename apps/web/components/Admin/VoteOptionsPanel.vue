@@ -33,7 +33,7 @@
           </NButton>
         </div>
         <p class="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-          按 Bangumi 季度 air_date 范围拉取并自动分页，候选按开播日期升序排列。已存在的番剧会刷新标题、海报、标签等元数据，同时保留你之前设置的隐藏状态。
+          Bangumi 搜索每页最多返回 20 条，导入会自动翻页（安全上限 500 部）并按开播日期升序排列。已存在的番剧会刷新标题、海报、标签等元数据，同时保留你之前设置的隐藏状态。
         </p>
       </NCard>
 
@@ -112,6 +112,58 @@
               {{ item.label }}
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- 平台 / 标签筛选与筛选结果批量操作 -->
+      <div
+        v-if="detail.options.length > 0"
+        class="mt-3 flex flex-col gap-2 rounded-card bg-white/70 px-3 py-2 dark:bg-zinc-800/60 xl:flex-row xl:items-center xl:justify-between"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-gray-500 dark:text-gray-400">平台</span>
+          <NSelect
+            v-model:value="platformFilter"
+            :options="platformFilterOptions"
+            size="small"
+            class="w-[150px]"
+          />
+          <span class="text-xs text-gray-500 dark:text-gray-400">标签</span>
+          <NSelect
+            v-model:value="tagFilter"
+            :options="tagFilterOptions"
+            size="small"
+            clearable
+            placeholder="全部标签"
+            class="w-[160px]"
+          />
+          <span class="text-xs text-gray-500 dark:text-gray-400">
+            筛选出
+            <strong class="tabular-nums text-gray-800 dark:text-zinc-100">
+              {{ filteredOptions.length }}
+            </strong>
+            部
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <NButton
+            size="small"
+            secondary
+            :disabled="filteredVisibleCount === 0 || busy"
+            :loading="batchBusy && batchAction === 'hide-filtered'"
+            @click="handleFilteredVisibility(true)"
+          >
+            隐藏筛选结果（{{ filteredVisibleCount }}）
+          </NButton>
+          <NButton
+            size="small"
+            secondary
+            :disabled="filteredHiddenCount === 0 || busy"
+            :loading="batchBusy && batchAction === 'show-filtered'"
+            @click="handleFilteredVisibility(false)"
+          >
+            显示筛选结果（{{ filteredHiddenCount }}）
+          </NButton>
         </div>
       </div>
 
@@ -313,14 +365,20 @@ const importing = ref(false);
 const addBgmid = ref("");
 const adding = ref(false);
 
+const IMPORT_REQUEST_TIMEOUT_MS = 60_000;
+
 const searchQuery = ref("");
 const visibilityFilter = ref<"all" | "visible" | "hidden">("all");
+const platformFilter = ref<PlatformFilter>("all");
+const tagFilter = ref<string | null>(null);
 const selectedIds = ref<number[]>([]);
 
 const busy = ref(false);
 const singleBusyId = ref<number | null>(null);
 const batchBusy = ref(false);
-const batchAction = ref<"hide" | "show" | null>(null);
+const batchAction = ref<
+  "hide" | "show" | "hide-filtered" | "show-filtered" | null
+>(null);
 
 const removeModalOpen = ref(false);
 const removeTarget = ref<AdminVoteOption | null>(null);
@@ -331,11 +389,72 @@ const monthOptions = [1, 4, 7, 10].map((month) => ({
   value: month,
 }));
 
+type PlatformGroup = "TV" | "WEB" | "剧场版" | "OVA" | "其他";
+type PlatformFilter = "all" | PlatformGroup;
+
+const PLATFORM_ORDER: PlatformGroup[] = ["TV", "WEB", "剧场版", "OVA", "其他"];
+const TAG_FILTER_LIMIT = 12;
+
 const filterOptions: Array<{ label: string; value: "all" | "visible" | "hidden" }> = [
   { label: "全部", value: "all" },
   { label: "仅显示", value: "visible" },
   { label: "仅隐藏", value: "hidden" },
 ];
+
+function platformGroupOf(platform: string | null): PlatformGroup {
+  const value = platform?.trim().toLowerCase();
+  if (!value) return "其他";
+  if (value === "tv" || value === "tva" || value === "电视动画" || value === "電視動畫") {
+    return "TV";
+  }
+  if (value === "web" || value === "网络动画" || value === "網絡動畫") return "WEB";
+  if (value === "ova" || value === "oad") return "OVA";
+  if (
+    value === "剧场版" ||
+    value === "劇場版" ||
+    value === "动画电影" ||
+    value === "動畫電影" ||
+    value === "映画" ||
+    value === "电影" ||
+    value === "电影版"
+  ) {
+    return "剧场版";
+  }
+  return "其他";
+}
+
+const platformCounts = computed(() => {
+  const counts = new Map<PlatformGroup, number>();
+  for (const option of props.detail.options) {
+    const group = platformGroupOf(option.platform);
+    counts.set(group, (counts.get(group) ?? 0) + 1);
+  }
+  return counts;
+});
+
+const platformFilterOptions = computed(() => {
+  const options: Array<{ label: string; value: PlatformFilter }> = [
+    { label: `全部平台（${props.detail.options.length}）`, value: "all" },
+  ];
+  for (const group of PLATFORM_ORDER) {
+    const count = platformCounts.value.get(group) ?? 0;
+    if (count > 0) options.push({ label: `${group}（${count}）`, value: group });
+  }
+  return options;
+});
+
+const tagFilterOptions = computed(() => {
+  const counts = new Map<string, number>();
+  for (const option of props.detail.options) {
+    for (const tag of option.tags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-Hans-CN"))
+    .slice(0, TAG_FILTER_LIMIT)
+    .map(([tag, count]) => ({ label: `${tag}（${count}）`, value: tag }));
+});
 
 const visibleCount = computed(
   () => props.detail.options.filter((option) => !option.hidden).length
@@ -349,6 +468,13 @@ const filteredOptions = computed(() => {
   return props.detail.options.filter((option) => {
     if (visibilityFilter.value === "visible" && option.hidden) return false;
     if (visibilityFilter.value === "hidden" && !option.hidden) return false;
+    if (
+      platformFilter.value !== "all" &&
+      platformGroupOf(option.platform) !== platformFilter.value
+    ) {
+      return false;
+    }
+    if (tagFilter.value && !option.tags.includes(tagFilter.value)) return false;
     if (query) {
       const haystack = `${option.title} ${option.originalTitle ?? ""} ${
         option.bgmid
@@ -358,6 +484,13 @@ const filteredOptions = computed(() => {
     return true;
   });
 });
+
+const filteredVisibleCount = computed(
+  () => filteredOptions.value.filter((option) => !option.hidden).length
+);
+const filteredHiddenCount = computed(
+  () => filteredOptions.value.filter((option) => option.hidden).length
+);
 
 const allVisibleSelected = computed(
   () =>
@@ -373,6 +506,8 @@ watch(
     importMonth.value = props.detail.poll.seasonMonth;
     searchQuery.value = "";
     visibilityFilter.value = "all";
+    platformFilter.value = "all";
+    tagFilter.value = null;
     selectedIds.value = [];
   }
 );
@@ -382,6 +517,20 @@ watch(
   (ids) => {
     const idSet = new Set(ids);
     selectedIds.value = selectedIds.value.filter((id) => idSet.has(id));
+    if (
+      platformFilter.value !== "all" &&
+      !platformFilterOptions.value.some(
+        (option) => option.value === platformFilter.value
+      )
+    ) {
+      platformFilter.value = "all";
+    }
+    if (
+      tagFilter.value &&
+      !tagFilterOptions.value.some((option) => option.value === tagFilter.value)
+    ) {
+      tagFilter.value = null;
+    }
   }
 );
 
@@ -420,7 +569,7 @@ async function handleImport() {
         year: Math.floor(importYear.value),
         month: importMonth.value,
       },
-      { noCatch: true } as any
+      { noCatch: true, timeout: IMPORT_REQUEST_TIMEOUT_MS } as any
     );
     if (response.data?.code !== 200) {
       throw new Error(response.data?.message || "导入失败");
@@ -488,6 +637,34 @@ async function handleToggleSingle(option: AdminVoteOption) {
   } finally {
     busy.value = false;
     singleBusyId.value = null;
+  }
+}
+
+async function handleFilteredVisibility(hidden: boolean) {
+  if (busy.value) return;
+  const targets = filteredOptions.value.filter(
+    (option) => option.hidden !== hidden
+  );
+  if (targets.length === 0) {
+    message.info(hidden ? "当前筛选结果已全部隐藏" : "当前筛选结果已全部显示");
+    return;
+  }
+  busy.value = true;
+  batchBusy.value = true;
+  batchAction.value = hidden ? "hide-filtered" : "show-filtered";
+  try {
+    await requestVisibility(
+      targets.map((option) => option.id),
+      hidden
+    );
+    message.success(`${hidden ? "已隐藏" : "已显示"} ${targets.length} 部候选番`);
+    emit("refresh");
+  } catch (error: any) {
+    message.error(errorMessage(error, "批量操作失败，请稍后重试"));
+  } finally {
+    busy.value = false;
+    batchBusy.value = false;
+    batchAction.value = null;
   }
 }
 
