@@ -24,6 +24,11 @@ import {
   suggestNextSeasonVote,
   toDateTimeLocalValue,
 } from "../utils/vote-admin";
+import {
+  dismissHomeVote,
+  homeVoteDismissKey,
+  isHomeVoteDismissed,
+} from "../utils/vote-home";
 
 function makeAdminOption(overrides: Partial<AdminVoteOption> = {}): AdminVoteOption {
   return {
@@ -151,6 +156,36 @@ describe("后台投票辅助函数", () => {
     const times = buildDefaultVoteTimes(now, 14);
     expect(times.startTime).toBe(now.toISOString());
     expect(times.endTime).toBe(new Date(now.getTime() + 14 * 24 * 3600 * 1000).toISOString());
+  });
+
+  it("首页投票提醒按 pollId 记录当前会话关闭状态", () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value);
+      },
+    };
+
+    expect(homeVoteDismissKey(7)).toBe("vote:home-dismiss:7");
+    expect(isHomeVoteDismissed(storage, 7)).toBe(false);
+    dismissHomeVote(storage, 7);
+    expect(isHomeVoteDismissed(storage, 7)).toBe(true);
+    expect(isHomeVoteDismissed(storage, 8)).toBe(false);
+    expect(data.get("vote:home-dismiss:7")).toBe("1");
+  });
+
+  it("sessionStorage 不可用时关闭状态安全降级", () => {
+    const broken = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => {
+        throw new Error("denied");
+      },
+    };
+    expect(isHomeVoteDismissed(broken, 1)).toBe(false);
+    expect(() => dismissHomeVote(broken, 1)).not.toThrow();
   });
 
   it("datetime-local 与展示时间格式化", () => {

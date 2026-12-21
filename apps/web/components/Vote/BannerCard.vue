@@ -5,7 +5,7 @@
   >
     <!-- 20° 旋转的三行动态海报墙，行方向交替、缓慢漂移 -->
     <div
-      class="poster-wall pointer-events-none absolute opacity-25 dark:opacity-35"
+      class="poster-wall pointer-events-none absolute opacity-45 dark:opacity-50"
       aria-hidden="true"
     >
       <div
@@ -20,10 +20,19 @@
           :key="tile.key"
           class="poster-tile"
         >
-          <div
-            class="poster-card"
-            :style="{ backgroundImage: `url(${tile.url})` }"
-          ></div>
+          <div class="poster-card">
+            <img
+              :src="tile.url"
+              width="60"
+              height="90"
+              alt=""
+              loading="eager"
+              decoding="async"
+              class="block h-full w-full object-cover opacity-0 transition-opacity duration-300"
+              :class="loadedPosterUrls.has(tile.url) ? 'opacity-100' : 'opacity-0'"
+              @load="markPosterLoaded(tile.url)"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -31,6 +40,18 @@
     <!-- 渐变遮罩：左侧 56% 干净留白托底文字，右侧轻透出海报墙 -->
     <div class="wall-mask-light pointer-events-none absolute inset-0 dark:hidden" aria-hidden="true"></div>
     <div class="wall-mask-dark pointer-events-none absolute inset-0 hidden dark:block" aria-hidden="true"></div>
+
+    <button
+      v-if="dismissible"
+      type="button"
+      aria-label="关闭投票提醒"
+      class="absolute right-2.5 top-2.5 z-20 hidden h-6 w-6 items-center justify-center rounded-pill bg-white/80 text-gray-500 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-gray-800 active:scale-95 dark:bg-zinc-800/90 dark:text-gray-300 dark:hover:bg-zinc-700 dark:hover:text-white md:inline-flex"
+      @click.stop.prevent="dismiss"
+    >
+      <svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3" aria-hidden="true">
+        <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+      </svg>
+    </button>
 
     <div class="relative z-10 flex h-full flex-col px-4 py-3.5 sm:px-5 sm:py-4">
       <div class="flex items-center gap-1.5 text-[11px] font-medium text-gray-600 dark:text-gray-300">
@@ -84,29 +105,24 @@ import {
   resolveVotePhase,
   shouldShowVoteOnHome,
 } from "@lavaanime/shared";
-import {
-  coverImageQueue,
-  hasImageLoaded,
-  markImageLoaded,
-  type ImageLoadTicket,
-} from "~/utils/image-load-queue";
+import { dismissHomeVote, isHomeVoteDismissed } from "~/utils/vote-home";
 
 const props = withDefaults(
   defineProps<{
     variant?: "hero" | "compact";
     placement?: "home" | "index";
+    dismissible?: boolean;
   }>(),
-  { variant: "hero", placement: "index" }
+  { variant: "hero", placement: "index", dismissible: false }
 );
 
 const poll = ref<VoteActivePoll | null>(null);
 const loaded = ref(false);
+const dismissed = ref(false);
 const now = ref(Date.now());
-const loadedPosters = ref<string[]>([]);
+const loadedPosterUrls = ref<Set<string>>(new Set());
 
 let clockTimer: ReturnType<typeof setInterval> | null = null;
-let disposed = false;
-let tickets: Array<{ cancel: () => void }> = [];
 
 const phase = computed(() => {
   const current = poll.value;
@@ -122,7 +138,7 @@ const phase = computed(() => {
 });
 
 const visible = computed(() => {
-  if (!loaded.value || !poll.value) return false;
+  if (!loaded.value || !poll.value || dismissed.value) return false;
   if (props.placement === "home") {
     return shouldShowVoteOnHome(poll.value, now.value);
   }
@@ -186,7 +202,9 @@ const ctaLabel = computed(() => {
 });
 
 const posterRows = computed(() => {
-  const posters = loadedPosters.value;
+  const posters = [...new Set(poll.value?.posters ?? [])]
+    .filter(Boolean)
+    .slice(0, 12);
   if (posters.length === 0) return [];
   const rowCount = 3;
   const groups: string[][] = Array.from({ length: rowCount }, () => []);
@@ -197,16 +215,16 @@ const posterRows = computed(() => {
   return groups
     .filter((group) => group.length > 0)
     .map((group, rowIndex) => {
-      const base: string[] = [];
-      while (base.length < 10) {
-        base.push(...group);
-      }
+      const repeatCount = Math.max(
+        4,
+        Math.ceil(12 / group.length / 4) * 4
+      );
       const tiles: Array<{ key: string; url: string }> = [];
-      for (let repeat = 0; repeat < 4; repeat += 1) {
-        for (let index = 0; index < base.length; index += 1) {
+      for (let repeat = 0; repeat < repeatCount; repeat += 1) {
+        for (let index = 0; index < group.length; index += 1) {
           tiles.push({
             key: `${rowIndex}-${repeat}-${index}`,
-            url: base[index],
+            url: group[index],
           });
         }
       }
@@ -219,64 +237,29 @@ const posterRows = computed(() => {
     });
 });
 
-function cancelPosterTickets() {
-  for (const item of tickets) item.cancel();
-  tickets = [];
+function markPosterLoaded(url: string) {
+  if (loadedPosterUrls.value.has(url)) return;
+  const next = new Set(loadedPosterUrls.value);
+  next.add(url);
+  loadedPosterUrls.value = next;
 }
 
-function queuePoster(url: string) {
-  if (hasImageLoaded(url)) {
-    loadedPosters.value = [...loadedPosters.value, url];
-    return;
+function dismiss() {
+  const current = poll.value;
+  if (!current || typeof window === "undefined") return;
+  dismissed.value = true;
+  try {
+    dismissHomeVote(window.sessionStorage, current.id);
+  } catch {
+    // Keep the in-memory dismissal if sessionStorage is unavailable.
   }
-  let settled = false;
-  let ticket: ImageLoadTicket | null = null;
-  const current: { cancel: () => void } = {
-    cancel: () => {
-      if (settled) return;
-      settled = true;
-      ticket?.cancel();
-    },
-  };
-  tickets.push(current);
-  ticket = coverImageQueue.request(() => {
-    if (settled || disposed) return;
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = () => {
-      if (settled) return;
-      settled = true;
-      ticket?.release("success");
-      markImageLoaded(url);
-      if (!disposed) loadedPosters.value = [...loadedPosters.value, url];
-    };
-    image.onerror = () => {
-      if (settled) return;
-      settled = true;
-      ticket?.release("failure");
-    };
-    image.src = url;
-  });
-}
-
-function resetPosters(posters: string[]) {
-  cancelPosterTickets();
-  loadedPosters.value = [];
-  const unique = [...new Set(posters.filter(Boolean))].slice(0, 12);
-  for (const url of unique) queuePoster(url);
 }
 
 watch(
-  [visible, poll],
-  ([isVisible, currentPoll]) => {
-    if (isVisible && currentPoll) {
-      resetPosters(currentPoll.posters ?? []);
-    } else {
-      cancelPosterTickets();
-      loadedPosters.value = [];
-    }
-  },
-  { immediate: true }
+  () => poll.value?.id,
+  () => {
+    loadedPosterUrls.value = new Set();
+  }
 );
 
 onMounted(async () => {
@@ -287,6 +270,16 @@ onMounted(async () => {
     const result = await api.get("/v2/vote/active", { noCatch: true } as any);
     if (result.data?.code === 200) {
       poll.value = (result.data.data ?? null) as VoteActivePoll | null;
+      if (props.dismissible && poll.value && typeof window !== "undefined") {
+        try {
+          dismissed.value = isHomeVoteDismissed(
+            window.sessionStorage,
+            poll.value.id
+          );
+        } catch {
+          dismissed.value = false;
+        }
+      }
     }
   } catch {
     poll.value = null;
@@ -296,9 +289,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-  disposed = true;
   if (clockTimer) clearInterval(clockTimer);
-  cancelPosterTickets();
 });
 </script>
 
@@ -307,9 +298,9 @@ onBeforeUnmount(() => {
   background: linear-gradient(
     90deg,
     #f3f5f7 0%,
-    #f3f5f7 56%,
-    rgb(243 245 247 / 86%) 72%,
-    rgb(243 245 247 / 22%) 100%
+    #f3f5f7 46%,
+    rgb(243 245 247 / 80%) 64%,
+    rgb(243 245 247 / 18%) 100%
   );
 }
 
@@ -317,9 +308,9 @@ onBeforeUnmount(() => {
   background: linear-gradient(
     90deg,
     #18181b 0%,
-    #18181b 56%,
-    rgb(24 24 27 / 82%) 72%,
-    rgb(24 24 27 / 28%) 100%
+    #18181b 46%,
+    rgb(24 24 27 / 78%) 64%,
+    rgb(24 24 27 / 26%) 100%
   );
 }
 
@@ -330,12 +321,13 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  filter: saturate(0.75);
+  filter: saturate(0.98);
   transform: translate(-50%, -50%) rotate(-20deg);
 }
 
 .poster-row {
   display: flex;
+  flex-wrap: nowrap;
   width: max-content;
   animation-name: vote-wall-scroll;
   animation-timing-function: linear;
@@ -356,10 +348,9 @@ onBeforeUnmount(() => {
 .poster-card {
   width: 60px;
   height: 90px;
+  overflow: hidden;
   border-radius: var(--radius-xs);
   background-color: #d9dde3;
-  background-position: center;
-  background-size: cover;
   box-shadow: 0 5px 14px rgb(0 0 0 / 16%);
 }
 

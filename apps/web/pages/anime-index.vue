@@ -85,8 +85,7 @@ export default {
 
 <template>
   <ContainerPage>
-    <VoteBannerCard variant="hero" placement="index" class="mb-6" />
-    <ContainerPageLeftMenuRightContent>
+    <ContainerPageLeftMenuRightContent class="index-vote-layout">
       <!-- 选项本体部分，将粘连屏幕 -->
       <template #left>
         <div>
@@ -152,6 +151,11 @@ export default {
             </NSpace>
           </NSpin>
         </div>
+        <VoteBannerCard
+          variant="hero"
+          placement="index"
+          class="mt-4 w-full max-w-[400px]"
+        />
       </template>
       <!-- 番剧栅格部分 -->
       <template #right>
@@ -164,3 +168,16 @@ export default {
     </ContainerPageLeftMenuRightContent>
   </ContainerPage>
 </template>
+
+<style>
+@media (min-width: 1024px) {
+  .index-vote-layout {
+    grid-template-columns: 400px minmax(0, 1fr) !important;
+  }
+
+  .index-vote-layout > div:first-child,
+  .index-vote-layout > div:nth-child(2) {
+    grid-column: span 1 / span 1 !important;
+  }
+}
+</style>
