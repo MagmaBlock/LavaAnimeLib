@@ -1,0 +1,393 @@
+export type VotePollStatus = "draft" | "open" | "closed";
+
+export type VotePhase = "upcoming" | "open" | "closed";
+
+export type VoteSortMode = "airDate" | "votes";
+
+export const VOTE_SEASON_MONTHS = [1, 4, 7, 10] as const;
+
+export const VOTE_MAX_REMARK_LENGTH = 500;
+export const VOTE_DEFAULT_MAX_VOTES = 10;
+export const VOTE_DEFAULT_PLANNED_COUNT = 30;
+export const VOTE_MAX_SELECTABLE_LIMIT = 50;
+export const VOTE_BANNER_POSTER_LIMIT = 12;
+export const VOTE_HOME_UPCOMING_WINDOW_DAYS = 14;
+
+const SEASON_NAMES: Record<number, string> = {
+  1: "冬季",
+  4: "春季",
+  7: "夏季",
+  10: "秋季",
+};
+
+export function normalizeSeasonMonth(month: number): number {
+  const normalized = Number.isFinite(month)
+    ? Math.min(Math.max(Math.floor(month), 1), 12)
+    : 1;
+  return Math.floor((normalized - 1) / 3) * 3 + 1;
+}
+
+export function seasonNameOfMonth(month: number): string {
+  return SEASON_NAMES[normalizeSeasonMonth(month)] ?? "冬季";
+}
+
+export function buildSeasonVoteTitle(year: number, month: number): string {
+  const seasonMonth = normalizeSeasonMonth(month);
+  return `${year}年${seasonMonth}月${seasonNameOfMonth(seasonMonth)}新番收录投票`;
+}
+
+export function getVoteQuarterRange(
+  year: number,
+  month: number
+): { startDate: string; endDate: string } {
+  const startMonth = normalizeSeasonMonth(month);
+  let endYear = year;
+  let endMonth = startMonth + 3;
+  if (endMonth > 12) {
+    endYear += 1;
+    endMonth -= 12;
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return {
+    startDate: `${year}-${pad(startMonth)}-01`,
+    endDate: `${endYear}-${pad(endMonth)}-01`,
+  };
+}
+
+function toTimestamp(value: Date | string | number): number {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "number") return value;
+  return new Date(value).getTime();
+}
+
+export interface VotePhaseInput {
+  status: VotePollStatus;
+  startTime: Date | string | number;
+  endTime: Date | string | number;
+}
+
+export function resolveVotePhase(
+  poll: VotePhaseInput,
+  now: number = Date.now()
+): VotePhase {
+  if (poll.status === "closed") return "closed";
+  if (poll.status !== "open") return "upcoming";
+  const end = toTimestamp(poll.endTime);
+  if (Number.isFinite(end) && now >= end) return "closed";
+  const start = toTimestamp(poll.startTime);
+  if (Number.isFinite(start) && now < start) return "upcoming";
+  return "open";
+}
+
+export function isVoteOpen(
+  poll: VotePhaseInput,
+  now: number = Date.now()
+): boolean {
+  if (poll.status !== "open") return false;
+  const start = toTimestamp(poll.startTime);
+  const end = toTimestamp(poll.endTime);
+  return Number.isFinite(start) && Number.isFinite(end) && now >= start && now < end;
+}
+
+export function formatVoteRemaining(
+  endTime: Date | string | number,
+  now: number = Date.now()
+): string {
+  const end = toTimestamp(endTime);
+  if (!Number.isFinite(end)) return "已截止";
+  const diff = end - now;
+  if (diff <= 0) return "已截止";
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  if (diff >= day) return `剩 ${Math.ceil(diff / day)} 天`;
+  if (diff >= hour) return `剩 ${Math.ceil(diff / hour)} 小时`;
+  if (diff >= minute) return `剩 ${Math.ceil(diff / minute)} 分钟`;
+  return "不足 1 分钟";
+}
+
+export function shouldShowVoteOnHome(
+  poll: {
+    phase: VotePhase;
+    showOnHome: boolean;
+    startTime: Date | string | number;
+  },
+  now: number = Date.now()
+): boolean {
+  if (!poll.showOnHome) return false;
+  if (poll.phase === "open") return true;
+  if (poll.phase !== "upcoming") return false;
+  const start = toTimestamp(poll.startTime);
+  if (!Number.isFinite(start)) return false;
+  const windowMs = VOTE_HOME_UPCOMING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  return start - now <= windowMs && start - now >= 0;
+}
+
+export interface VoteGuideLink {
+  title: string;
+  url: string;
+}
+
+export interface VotePoll {
+  id: number;
+  title: string;
+  seasonYear: number;
+  seasonMonth: number;
+  description: string;
+  guideLinks: VoteGuideLink[];
+  maxVotes: number;
+  plannedCount: number | null;
+  startTime: string;
+  endTime: string;
+  status: VotePollStatus;
+  showOnHome: boolean;
+  showOnIndex: boolean;
+  createdBy?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface VotePollWithPhase extends VotePoll {
+  phase: VotePhase;
+}
+
+export interface VoteActivePoll {
+  id: number;
+  title: string;
+  seasonYear: number;
+  seasonMonth: number;
+  phase: VotePhase;
+  startTime: string;
+  endTime: string;
+  maxVotes: number;
+  plannedCount: number | null;
+  totalVoters: number;
+  optionCount: number;
+  userVotedCount: number;
+  showOnHome: boolean;
+  showOnIndex: boolean;
+  posters: string[];
+}
+
+export interface VotePollListItem {
+  id: number;
+  title: string;
+  seasonYear: number;
+  seasonMonth: number;
+  phase: VotePhase;
+  status: VotePollStatus;
+  startTime: string;
+  endTime: string;
+  maxVotes: number;
+  plannedCount: number | null;
+  optionCount: number;
+  totalVoters: number;
+}
+
+export interface VoteOption {
+  id: number;
+  bgmid: number;
+  title: string;
+  originalTitle: string | null;
+  poster: string | null;
+  airDate: string | null;
+  tags: string[];
+  summary: string;
+  platform: string | null;
+  sortOrder: number;
+  voteCount: number;
+}
+
+export interface VotePollDetailData {
+  poll: VotePollWithPhase;
+  options: VoteOption[];
+  totalVoters: number;
+  myOptionIds: number[];
+  myRemark: string;
+}
+
+export interface VoteSubmitResult {
+  myOptionIds: number[];
+  myRemark: string;
+  totalVoters: number;
+  voteCounts: Record<number, number>;
+}
+
+export interface AdminVotePollSummary extends VotePollWithPhase {
+  optionCount: number;
+  visibleOptionCount: number;
+  totalVoters: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminVoteOption extends VoteOption {
+  hidden: boolean;
+}
+
+export interface AdminVoteBallot {
+  userId: number;
+  userName: string;
+  avatarUrl: string | null;
+  optionIds: number[];
+  optionCount: number;
+  remark: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminVotePollDetailData {
+  poll: VotePollWithPhase;
+  options: AdminVoteOption[];
+  totalVoters: number;
+  ballots: AdminVoteBallot[];
+}
+
+export interface AdminVoteImportResult {
+  imported: number;
+  updated: number;
+  total: number;
+}
+
+export interface VoteOptionLike {
+  id: number;
+  bgmid?: number;
+  airDate?: string | null;
+  voteCount?: number;
+  sortOrder?: number;
+}
+
+export interface VoteFilterableOption extends VoteOptionLike {
+  title: string;
+  originalTitle?: string | null;
+  tags?: string[];
+}
+
+export function compareVoteOptions<T extends VoteOptionLike>(
+  a: T,
+  b: T,
+  mode: VoteSortMode
+): number {
+  if (mode === "votes") {
+    const votes = (b.voteCount ?? 0) - (a.voteCount ?? 0);
+    if (votes !== 0) return votes;
+  }
+  const aDate = a.airDate && a.airDate.trim() ? a.airDate : "9999-99-99";
+  const bDate = b.airDate && b.airDate.trim() ? b.airDate : "9999-99-99";
+  if (aDate !== bDate) return aDate < bDate ? -1 : 1;
+  if (mode !== "votes") {
+    const votes = (b.voteCount ?? 0) - (a.voteCount ?? 0);
+    if (votes !== 0) return votes;
+  }
+  const order = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+  if (order !== 0) return order;
+  return a.id - b.id;
+}
+
+export function sortVoteOptions<T extends VoteOptionLike>(
+  options: readonly T[],
+  mode: VoteSortMode
+): T[] {
+  return [...options].sort((a, b) => compareVoteOptions(a, b, mode));
+}
+
+export function rankVoteOptions<T extends VoteOptionLike>(
+  options: readonly T[]
+): T[] {
+  return sortVoteOptions(options, "votes");
+}
+
+export interface VoteFilterInput {
+  query?: string;
+  onlySelected?: boolean;
+  tag?: string | null;
+  selectedIds?: readonly number[];
+}
+
+export function filterVoteOptions<T extends VoteFilterableOption>(
+  options: readonly T[],
+  input: VoteFilterInput = {}
+): T[] {
+  const query = (input.query ?? "").trim().toLowerCase();
+  const selected = new Set(input.selectedIds ?? []);
+  return options.filter((option) => {
+    if (input.onlySelected && !selected.has(option.id)) return false;
+    if (input.tag && !(option.tags ?? []).includes(input.tag)) return false;
+    if (query) {
+      const haystack = `${option.title} ${option.originalTitle ?? ""} ${option.bgmid ?? ""} ${(option.tags ?? []).join(" ")}`.toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+}
+
+export interface VoteSelectionState {
+  ids: number[];
+  added: boolean;
+  removed: boolean;
+  limitReached: boolean;
+}
+
+export function toggleVoteSelection(
+  selectedIds: readonly number[],
+  optionId: number,
+  maxVotes: number
+): VoteSelectionState {
+  const ids = [...new Set(selectedIds)];
+  const index = ids.indexOf(optionId);
+  if (index !== -1) {
+    ids.splice(index, 1);
+    return { ids, added: false, removed: true, limitReached: false };
+  }
+  if (ids.length >= maxVotes) {
+    return { ids, added: false, removed: false, limitReached: true };
+  }
+  ids.push(optionId);
+  return { ids, added: true, removed: false, limitReached: false };
+}
+
+export function extractVoteTags(
+  options: ReadonlyArray<{ tags?: string[] }>,
+  limit = 10
+): string[] {
+  const counts = new Map<string, number>();
+  for (const option of options) {
+    for (const rawTag of option.tags ?? []) {
+      const tag = rawTag.trim();
+      if (!tag) continue;
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => {
+      if (b[1] !== a[1]) return b[1] - a[1];
+      return a[0].localeCompare(b[0], "zh-CN");
+    })
+    .slice(0, Math.max(0, limit))
+    .map(([tag]) => tag);
+}
+
+export function pickBannerPosters(
+  posters: ReadonlyArray<string | null | undefined>,
+  limit: number = VOTE_BANNER_POSTER_LIMIT
+): string[] {
+  if (limit <= 0) return [];
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const poster of posters) {
+    if (!poster) continue;
+    const value = poster.trim();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    unique.push(value);
+  }
+  if (unique.length <= limit) return unique;
+  if (limit === 1) return [unique[0]];
+  const picked: string[] = [];
+  for (let index = 0; index < limit; index += 1) {
+    const sourceIndex = Math.round((index * (unique.length - 1)) / (limit - 1));
+    const value = unique[sourceIndex];
+    if (!picked.includes(value)) picked.push(value);
+  }
+  return picked.slice(0, limit);
+}

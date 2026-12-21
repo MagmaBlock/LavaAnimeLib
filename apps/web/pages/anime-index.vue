@@ -85,6 +85,7 @@ export default {
 
 <template>
   <ContainerPage>
+    <VoteBannerCard variant="hero" placement="index" class="mb-6" />
     <ContainerPageLeftMenuRightContent>
       <!-- 选项本体部分，将粘连屏幕 -->
       <template #left>

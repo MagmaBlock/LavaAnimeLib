@@ -10,7 +10,15 @@ export const api = axios.create({
 
 const goToLogin = useThrottleFn(() => {
   window.$message.warning("尚未登录...");
-  useRouter().push({ path: "/auth/login" });
+  const current =
+    window.location.pathname + window.location.search + window.location.hash;
+  useRouter().push({
+    path: "/auth/login",
+    query:
+      current.startsWith("/") && !current.startsWith("/auth/")
+        ? { redirect: current }
+        : undefined,
+  });
 }, 5000);
 
 // 请求前置 - 增加验证头

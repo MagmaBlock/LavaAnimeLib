@@ -36,6 +36,40 @@ export async function getBangumiCalendar(): Promise<unknown> {
   return data;
 }
 
+export interface BangumiSubjectSearchFilter {
+  type?: number[];
+  air_date?: string[];
+  nsfw?: boolean;
+}
+
+export interface BangumiSubjectSearchOptions {
+  filter: BangumiSubjectSearchFilter;
+  limit: number;
+  offset: number;
+  sort?: string;
+  keyword?: string;
+}
+
+export async function searchBangumiSubjects(
+  options: BangumiSubjectSearchOptions
+): Promise<unknown> {
+  const { data } = await bangumiAPI.post<unknown>(
+    "/v0/search/subjects",
+    {
+      keyword: options.keyword ?? "",
+      sort: options.sort ?? "rank",
+      filter: options.filter,
+    },
+    {
+      params: {
+        limit: options.limit,
+        offset: options.offset,
+      },
+    }
+  );
+  return data;
+}
+
 export async function getBangumiEpisodes(
   bgmID: number,
   offset = 0,

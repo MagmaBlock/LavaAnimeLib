@@ -149,9 +149,23 @@ function onCodeInput(value: string) {
   code.value = value.replace(/\D/g, "").slice(0, 6);
 }
 
+function resolveRedirectTarget() {
+  const raw = route.query.redirect;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.startsWith("/auth/")
+  ) {
+    return value;
+  }
+  return "/user";
+}
+
 function saveSession(token: { value: string; expirationTime: string }) {
   localStorage.setItem("token", JSON.stringify(token));
-  router.push({ path: "/user" });
+  router.push({ path: resolveRedirectTarget() });
 }
 
 function showRequestError(error: unknown) {
