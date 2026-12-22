@@ -22,6 +22,11 @@ import {
   getBangumiSubjects,
   searchBangumiSubjects,
 } from "../../services/v2/bangumi/api.js";
+import {
+  isR18OrHentaiSubject,
+  shouldAutoHideBangumiSubject,
+} from "../../services/v2/vote/subject-filter.js";
+import { getVoteEarlyPremiereRange } from "@lavaanime/shared";
 
 vi.mock("../../services/v2/bangumi/api.js", async (importOriginal) => {
   const actual =
@@ -35,6 +40,13 @@ vi.mock("../../services/v2/bangumi/api.js", async (importOriginal) => {
 
 const mockSearch = vi.mocked(searchBangumiSubjects);
 const mockGetSubject = vi.mocked(getBangumiSubjects);
+
+const EMPTY_SEARCH = { total: 0, data: [] } as const;
+
+function mockImportSearch(main: unknown, early: unknown = EMPTY_SEARCH) {
+  mockSearch.mockResolvedValueOnce(main as never);
+  mockSearch.mockResolvedValueOnce(early as never);
+}
 
 const TS = Date.now();
 const PASSWORD = "VotePass123";
@@ -253,6 +265,72 @@ describe("权限与访客访问", () => {
     expect(adminDetail.poll.status).toBe("draft");
     expect(adminDetail.options).toHaveLength(1);
   });
+
+  it("草稿预览仅管理员 preview=1 放行，普通用户与游客始终 404", async () => {
+    const pollId = await createPoll({ status: "draft" });
+    const visibleOption = await addOptionByApi(pollId, 800011);
+    const hiddenOption = await addOptionByApi(pollId, 800012);
+    await request
+      .post("/v2/admin/vote/option/visibility")
+      .set(auth(admin.token))
+      .send({ pollId, optionIds: [hiddenOption], hidden: true });
+
+    const adminPreview = await request
+      .get(`/v2/vote/detail?id=${pollId}&preview=1`)
+      .set(auth(admin.token));
+    expect(adminPreview.status).toBe(200);
+    expect(adminPreview.body.data.isPreview).toBe(true);
+    expect(adminPreview.body.data.poll.status).toBe("draft");
+    expect(adminPreview.body.data.options.map((o: { id: number }) => o.id)).toEqual([
+      visibleOption,
+    ]);
+    expect(adminPreview.body.data.totalVoters).toBeNull();
+
+    const adminPreviewTrue = await request
+      .get(`/v2/vote/detail?id=${pollId}&preview=true`)
+      .set(auth(admin.token));
+    expect(adminPreviewTrue.status).toBe(200);
+
+    const adminNoPreview = await request
+      .get(`/v2/vote/detail?id=${pollId}`)
+      .set(auth(admin.token));
+    expect(adminNoPreview.status).toBe(404);
+
+    const userPreview = await request
+      .get(`/v2/vote/detail?id=${pollId}&preview=1`)
+      .set(auth(user1.token));
+    expect(userPreview.status).toBe(404);
+    expect(userPreview.body.code).toBe(404);
+
+    const guestPreview = await request.get(
+      `/v2/vote/detail?id=${pollId}&preview=true`
+    );
+    expect(guestPreview.status).toBe(404);
+
+    const submitDraft = await submitVoteApi(user1.token, {
+      pollId,
+      optionIds: [visibleOption],
+    });
+    expect(submitDraft.status).toBe(400);
+
+    await request
+      .post("/v2/admin/vote/save")
+      .set(auth(admin.token))
+      .send({
+        id: pollId,
+        title: "2027年1月冬季新番收录投票",
+        seasonYear: 2027,
+        seasonMonth: 1,
+        startTime: dateIso(-3600_000),
+        endTime: dateIso(DAY),
+        status: "open",
+      });
+    const openWithPreview = await request
+      .get(`/v2/vote/detail?id=${pollId}&preview=1`)
+      .set(auth(user1.token));
+    expect(openWithPreview.status).toBe(200);
+    expect(openWithPreview.body.data.isPreview).toBeUndefined();
+  });
 });
 
 describe("后台投票配置管理", () => {
@@ -435,7 +513,7 @@ describe("后台投票配置管理", () => {
 describe("Bangumi 导入与候选管理", () => {
   it("按季度分页导入，过滤异常条目、去重并排序", async () => {
     const pollId = await createPoll();
-    mockSearch.mockResolvedValueOnce({
+    mockImportSearch({
       total: 6,
       data: [
         rawSubject(900103, {
@@ -461,20 +539,38 @@ describe("Bangumi 导入与候选管理", () => {
         }),
         rawSubject(900101, { name_cn: "重复的一月番", air_date: "2027-01-01" }),
       ],
-    } as never);
+    });
 
     const res = await request
       .post("/v2/admin/vote/import-bangumi")
       .set(auth(admin.token))
       .send({ pollId, year: 2027, month: 1 });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body.data).toEqual({ imported: 3, updated: 0, total: 3 });
+    expect(res.body.data).toEqual({
+      imported: 3,
+      updated: 0,
+      total: 3,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
 
-    expect(mockSearch).toHaveBeenCalledTimes(1);
-    expect(mockSearch).toHaveBeenCalledWith({
+    expect(mockSearch).toHaveBeenCalledTimes(2);
+    expect(mockSearch).toHaveBeenNthCalledWith(1, {
       filter: {
         type: [2],
         air_date: [">=2027-01-01", "<2027-04-01"],
+        nsfw: false,
+      },
+      limit: 20,
+      offset: 0,
+      sort: "rank",
+    });
+    expect(mockSearch).toHaveBeenNthCalledWith(2, {
+      filter: {
+        type: [2],
+        air_date: [">=2026-12-18", "<2027-01-01"],
+        tag: ["2027年1月"],
         nsfw: false,
       },
       limit: 20,
@@ -500,6 +596,294 @@ describe("Bangumi 导入与候选管理", () => {
     expect(third.poster).toBe("https://lain.bgm.tv/pic/cover/c/900103.jpg");
   });
 
+  it("提前 14 天补查本季先行番，合并去重、过滤里番并自动预隐藏", async () => {
+    const pollId = await createPoll();
+    mockImportSearch(
+      {
+        total: 1,
+        data: [rawSubject(720001, { name_cn: "一月正番", air_date: "2027-01-10" })],
+      },
+      {
+        total: 4,
+        data: [
+          rawSubject(718694, {
+            name_cn: "魂环",
+            name: "スピリットサークル",
+            air_date: "2026-12-27",
+            tags: [
+              { name: "2027年1月", count: 92 },
+              { name: "日本", count: 47 },
+              { name: "漫画改", count: 135 },
+            ],
+            meta_tags: ["科幻", "悬疑", "TV", "日本", "漫画改"],
+          }),
+          rawSubject(562144, {
+            name_cn: "三体短篇集：平行之境",
+            name: "三体短篇集：平行之境",
+            air_date: "2026-12-23",
+            platform: "WEB",
+            tags: [
+              { name: "中国", count: 5 },
+              { name: "国产", count: 3 },
+              { name: "2027年1月", count: 1 },
+            ],
+            meta_tags: ["科幻", "中国", "WEB"],
+          }),
+          rawSubject(699329, {
+            name_cn: "カラダにイイ男",
+            name: "カラダにイイ男",
+            air_date: "2026-12-28",
+            tags: [
+              { name: "里番", count: 4 },
+              { name: "漫画改", count: 2 },
+              { name: "2027年1月", count: 1 },
+              { name: "日本", count: 1 },
+            ],
+            meta_tags: ["TV", "日本", "漫画改"],
+          }),
+          rawSubject(720001, { name_cn: "重复的一月正番", air_date: "2027-01-10" }),
+        ],
+      }
+    );
+
+    const res = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.data).toEqual({
+      imported: 3,
+      updated: 0,
+      total: 3,
+      autoHidden: 1,
+      earlyPremiereCount: 2,
+      skippedR18: 1,
+    });
+
+    expect(mockSearch).toHaveBeenNthCalledWith(2, {
+      filter: {
+        type: [2],
+        air_date: [">=2026-12-18", "<2027-01-01"],
+        tag: ["2027年1月"],
+        nsfw: false,
+      },
+      limit: 20,
+      offset: 0,
+      sort: "rank",
+    });
+
+    const detail = await getAdminDetail(pollId);
+    expect(detail.options.map((o: { bgmid: number }) => o.bgmid)).toEqual([
+      562144, 718694, 720001,
+    ]);
+    expect(detail.options.map((o: { airDate: string }) => o.airDate)).toEqual([
+      "2026-12-23",
+      "2026-12-27",
+      "2027-01-10",
+    ]);
+    const hiddenByBgm = new Map(
+      detail.options.map((o: { bgmid: number; hidden: boolean }) => [o.bgmid, o.hidden])
+    );
+    expect(hiddenByBgm.get(562144)).toBe(true);
+    expect(hiddenByBgm.get(718694)).toBe(false);
+    expect(hiddenByBgm.get(720001)).toBe(false);
+    expect(hiddenByBgm.has(699329)).toBe(false);
+
+    const publicDetail = await request.get(`/v2/vote/detail?id=${pollId}`);
+    expect(publicDetail.body.data.options.map((o: { bgmid: number }) => o.bgmid)).toEqual([
+      718694, 720001,
+    ]);
+  });
+
+  it("库里已有的里番条目不会被导入删除或改写，skippedR18 明确计数", async () => {
+    const pollId = await createPoll();
+    const [inserted] = await db.insert(seasonVoteOption).values({
+      pollId,
+      bgmid: 699329,
+      title: "库里已有的条目",
+      originalTitle: null,
+      poster: null,
+      airDate: "2027-01-03",
+      tags: ["里番"],
+      summary: "旧简介",
+      platform: "TV",
+      hidden: false,
+      sortOrder: 1,
+    });
+    mockImportSearch({
+      total: 2,
+      data: [
+        rawSubject(699329, {
+          name_cn: "カラダにイイ男",
+          air_date: "2027-01-03",
+          tags: [
+            { name: "里番", count: 4 },
+            { name: "漫画改", count: 2 },
+            { name: "日本", count: 1 },
+          ],
+        }),
+        rawSubject(740001, { name_cn: "正常番", air_date: "2027-01-04" }),
+      ],
+    });
+    const res = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.data).toEqual({
+      imported: 1,
+      updated: 0,
+      total: 1,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 1,
+    });
+    const detail = await getAdminDetail(pollId);
+    const existing = detail.options.find(
+      (o: { id: number }) => o.id === Number(inserted.insertId)
+    );
+    expect(existing.title).toBe("库里已有的条目");
+    expect(existing.summary).toBe("旧简介");
+    expect(detail.options.map((o: { bgmid: number }) => o.bgmid).sort()).toEqual([
+      699329, 740001,
+    ]);
+    expect(detail.options.some((o: { bgmid: number }) => o.bgmid === 699329)).toBe(true);
+  });
+
+  it("自动预隐藏只在新建条目生效，重复导入保留人工 hidden 状态", async () => {
+    const pollId = await createPoll();
+    const main = {
+      total: 6,
+      data: [
+        rawSubject(730001, {
+          name_cn: "日本 TV 正番",
+          air_date: "2027-01-05",
+          meta_tags: ["TV", "日本"],
+        }),
+        rawSubject(730002, {
+          name_cn: "美国 TV",
+          air_date: "2027-01-06",
+          meta_tags: ["TV", "美国"],
+          tags: [{ name: "美国", count: 10 }],
+        }),
+        rawSubject(730003, {
+          name_cn: "日本剧场版",
+          air_date: "2027-01-07",
+          platform: "剧场版",
+          meta_tags: ["剧场版", "日本"],
+        }),
+        rawSubject(730004, {
+          name: "Twisted Wonderland",
+          name_cn: "扭曲仙境",
+          air_date: "2027-01-08",
+          platform: "WEB",
+          meta_tags: ["WEB", "游戏改"],
+          tags: [
+            { name: "日本动画", count: 1 },
+            { name: "WEB", count: 3 },
+          ],
+        }),
+        rawSubject(730005, {
+          name: "Invincible Season 5",
+          name_cn: "无敌少侠 第五季",
+          air_date: "2027-01-09",
+          platform: "WEB",
+          meta_tags: ["WEB"],
+          tags: [{ name: "WEB", count: 2 }],
+        }),
+        rawSubject(730006, {
+          name_cn: "国产 WEB",
+          air_date: "2027-01-10",
+          platform: "WEB",
+          meta_tags: ["WEB", "中国"],
+          tags: [{ name: "中国", count: 5 }],
+        }),
+      ],
+    };
+    mockImportSearch(main);
+
+    const first = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body.data).toEqual({
+      imported: 6,
+      updated: 0,
+      total: 6,
+      autoHidden: 4,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
+
+    let detail = await getAdminDetail(pollId);
+    const hiddenBgmids = detail.options
+      .filter((o: { hidden: boolean }) => o.hidden)
+      .map((o: { bgmid: number }) => o.bgmid)
+      .sort();
+    expect(hiddenBgmids).toEqual([730002, 730003, 730005, 730006]);
+
+    // 管理员手动把美国 TV 取消隐藏、把日本 TV 隐藏。
+    const optionA = detail.options.find((o: { bgmid: number }) => o.bgmid === 730001);
+    const optionB = detail.options.find((o: { bgmid: number }) => o.bgmid === 730002);
+    await request
+      .post("/v2/admin/vote/option/visibility")
+      .set(auth(admin.token))
+      .send({ pollId, optionIds: [optionA.id], hidden: true });
+    await request
+      .post("/v2/admin/vote/option/visibility")
+      .set(auth(admin.token))
+      .send({ pollId, optionIds: [optionB.id], hidden: false });
+
+    mockImportSearch(main);
+    const second = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(second.status).toBe(200);
+    expect(second.body.data).toEqual({
+      imported: 0,
+      updated: 6,
+      total: 6,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
+    detail = await getAdminDetail(pollId);
+    expect(
+      detail.options.find((o: { bgmid: number }) => o.bgmid === 730001).hidden
+    ).toBe(true);
+    expect(
+      detail.options.find((o: { bgmid: number }) => o.bgmid === 730002).hidden
+    ).toBe(false);
+
+    // 关闭开关后，新期次全部保持可见。
+    const freshPollId = await createPoll({ title: "未预隐藏测试" });
+    mockImportSearch(main);
+    const unchecked = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({
+        pollId: freshPollId,
+        year: 2027,
+        month: 1,
+        autoHideNonJapanTvWeb: false,
+      });
+    expect(unchecked.status, JSON.stringify(unchecked.body)).toBe(200);
+    expect(unchecked.body.data).toEqual({
+      imported: 6,
+      updated: 0,
+      total: 6,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
+    const freshDetail = await getAdminDetail(freshPollId);
+    expect(
+      freshDetail.options.filter((o: { hidden: boolean }) => o.hidden)
+    ).toHaveLength(0);
+  });
+
   it("Bangumi 每页固定返回 20 条时仍按实际条数翻页并拉齐 65 部", async () => {
     const pollId = await createPoll();
     const buildPage = (start: number, count: number) =>
@@ -513,19 +897,30 @@ describe("Bangumi 导入与候选管理", () => {
       .mockResolvedValueOnce({ total: 65, data: buildPage(1, 20) } as never)
       .mockResolvedValueOnce({ total: 65, data: buildPage(21, 20) } as never)
       .mockResolvedValueOnce({ total: 65, data: buildPage(41, 20) } as never)
-      .mockResolvedValueOnce({ total: 65, data: buildPage(61, 5) } as never);
+      .mockResolvedValueOnce({ total: 65, data: buildPage(61, 5) } as never)
+      .mockResolvedValueOnce(EMPTY_SEARCH as never);
 
     const res = await request
       .post("/v2/admin/vote/import-bangumi")
       .set(auth(admin.token))
       .send({ pollId, year: 2027, month: 1 });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body.data).toEqual({ imported: 65, updated: 0, total: 65 });
-    expect(mockSearch).toHaveBeenCalledTimes(4);
-    expect(mockSearch.mock.calls.map(([options]) => options.offset)).toEqual([
+    expect(res.body.data).toEqual({
+      imported: 65,
+      updated: 0,
+      total: 65,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
+    expect(mockSearch).toHaveBeenCalledTimes(5);
+    const mainCalls = mockSearch.mock.calls.filter(
+      ([options]) => options.filter.air_date?.[0] === ">=2027-01-01"
+    );
+    expect(mainCalls.map(([options]) => options.offset)).toEqual([
       0, 20, 40, 60,
     ]);
-    expect(mockSearch.mock.calls.map(([options]) => options.limit)).toEqual([
+    expect(mainCalls.map(([options]) => options.limit)).toEqual([
       20, 20, 20, 20,
     ]);
 
@@ -537,13 +932,13 @@ describe("Bangumi 导入与候选管理", () => {
 
   it("重复导入会重排 sortOrder，手工候选不会与本季条目冲突", async () => {
     const pollId = await createPoll();
-    mockSearch.mockResolvedValueOnce({
+    mockImportSearch({
       total: 2,
       data: [
         rawSubject(710101, { air_date: "2027-01-05" }),
         rawSubject(710102, { air_date: "2027-01-06" }),
       ],
-    } as never);
+    });
     const first = await request
       .post("/v2/admin/vote/import-bangumi")
       .set(auth(admin.token))
@@ -552,7 +947,7 @@ describe("Bangumi 导入与候选管理", () => {
 
     await addOptionByApi(pollId, 710103, { air_date: "2027-02-01" });
 
-    mockSearch.mockResolvedValueOnce({
+    mockImportSearch({
       total: 4,
       data: [
         rawSubject(710104, { air_date: "2027-01-07" }),
@@ -560,13 +955,20 @@ describe("Bangumi 导入与候选管理", () => {
         rawSubject(710101, { air_date: "2027-01-05" }),
         rawSubject(710105, { air_date: "2027-01-08" }),
       ],
-    } as never);
+    });
     const reImport = await request
       .post("/v2/admin/vote/import-bangumi")
       .set(auth(admin.token))
       .send({ pollId, year: 2027, month: 1 });
     expect(reImport.status).toBe(200);
-    expect(reImport.body.data).toEqual({ imported: 2, updated: 2, total: 4 });
+    expect(reImport.body.data).toEqual({
+      imported: 2,
+      updated: 2,
+      total: 4,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
 
     const detail = await getAdminDetail(pollId);
     expect(detail.options.map((option: { bgmid: number }) => option.bgmid)).toEqual([
@@ -579,18 +981,25 @@ describe("Bangumi 导入与候选管理", () => {
 
   it("重复导入刷新元数据但保留管理员隐藏状态，单部添加可刷新并取消隐藏", async () => {
     const pollId = await createPoll();
-    mockSearch.mockResolvedValueOnce({
+    mockImportSearch({
       total: 2,
       data: [
         rawSubject(900201, { name_cn: "旧标题甲", air_date: "2027-01-10" }),
         rawSubject(900202, { name_cn: "旧标题乙", air_date: "2027-02-10" }),
       ],
-    } as never);
+    });
     const firstImport = await request
       .post("/v2/admin/vote/import-bangumi")
       .set(auth(admin.token))
       .send({ pollId, year: 2027, month: 1 });
-    expect(firstImport.body.data).toEqual({ imported: 2, updated: 0, total: 2 });
+    expect(firstImport.body.data).toEqual({
+      imported: 2,
+      updated: 0,
+      total: 2,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
 
     const before = await getAdminDetail(pollId);
     const optionA = before.options.find((o: { bgmid: number }) => o.bgmid === 900201);
@@ -603,7 +1012,7 @@ describe("Bangumi 导入与候选管理", () => {
     expect(hideRes.status).toBe(200);
     expect(hideRes.body.data.updated).toBe(1);
 
-    mockSearch.mockResolvedValueOnce({
+    mockImportSearch({
       total: 2,
       data: [
         rawSubject(900201, {
@@ -618,13 +1027,20 @@ describe("Bangumi 导入与候选管理", () => {
           air_date: "2027-02-11",
         }),
       ],
-    } as never);
+    });
     const reImport = await request
       .post("/v2/admin/vote/import-bangumi")
       .set(auth(admin.token))
       .send({ pollId, year: 2027, month: 1 });
     expect(reImport.status).toBe(200);
-    expect(reImport.body.data).toEqual({ imported: 0, updated: 2, total: 2 });
+    expect(reImport.body.data).toEqual({
+      imported: 0,
+      updated: 2,
+      total: 2,
+      autoHidden: 0,
+      earlyPremiereCount: 0,
+      skippedR18: 0,
+    });
 
     const after = await getAdminDetail(pollId);
     const refreshedA = after.options.find((o: { bgmid: number }) => o.bgmid === 900201);
@@ -672,6 +1088,122 @@ describe("Bangumi 导入与候选管理", () => {
     expect(optionB.id).toBe(optionB.id);
   });
 
+  it("自定义作品可创建编辑，前台透传外部封面并展示管理员备注", async () => {
+    const pollId = await createPoll();
+    const createRes = await request
+      .post("/v2/admin/vote/option/create-custom")
+      .set(auth(admin.token))
+      .send({
+        pollId,
+        title: "自定义作品",
+        originalTitle: "Custom Work",
+        poster: "https://example.com/custom.jpg",
+        airDate: "2027-01",
+        platform: "WEB",
+        tags: ["原创", "奇幻"],
+        summary: "自定义简介",
+        adminNote: "网飞 1 月先行",
+      });
+    expect(createRes.status, JSON.stringify(createRes.body)).toBe(200);
+    const customId = createRes.body.data.id as number;
+
+    let detail = await getAdminDetail(pollId);
+    const custom = detail.options.find((o: { id: number }) => o.id === customId);
+    expect(custom.bgmid).toBeNull();
+    expect(custom.title).toBe("自定义作品");
+    expect(custom.airDate).toBe("2027-01-01");
+    expect(custom.poster).toBe("https://example.com/custom.jpg");
+    expect(custom.adminNote).toBe("网飞 1 月先行");
+    expect(custom.tags).toEqual(["原创", "奇幻"]);
+
+    const updateRes = await request
+      .post("/v2/admin/vote/option/update")
+      .set(auth(admin.token))
+      .send({
+        pollId,
+        optionId: customId,
+        title: "自定义作品（修订）",
+        poster: "",
+        adminNote: "分割两季度",
+        summary: "新简介",
+      });
+    expect(updateRes.status, JSON.stringify(updateRes.body)).toBe(200);
+    detail = await getAdminDetail(pollId);
+    const updated = detail.options.find((o: { id: number }) => o.id === customId);
+    expect(updated.title).toBe("自定义作品（修订）");
+    expect(updated.poster).toBeNull();
+    expect(updated.adminNote).toBe("分割两季度");
+    expect(updated.summary).toBe("新简介");
+
+    // 导入 Bangumi 时不得删除自定义作品，也不覆盖管理员备注。
+    mockImportSearch({
+      total: 1,
+      data: [rawSubject(750001, { name_cn: "导入番", air_date: "2027-01-05" })],
+    });
+    const firstImport = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(firstImport.status, JSON.stringify(firstImport.body)).toBe(200);
+
+    await request
+      .post("/v2/admin/vote/option/update")
+      .set(auth(admin.token))
+      .send({
+        pollId,
+        optionId: customId,
+        adminNote: "保留备注",
+      });
+    const importedOption = (await getAdminDetail(pollId)).options.find(
+      (o: { bgmid: number | null }) => o.bgmid === 750001
+    );
+    await request
+      .post("/v2/admin/vote/option/update")
+      .set(auth(admin.token))
+      .send({
+        pollId,
+        optionId: importedOption!.id,
+        adminNote: "导入番的管理员说明",
+      });
+    await request
+      .post("/v2/admin/vote/option/visibility")
+      .set(auth(admin.token))
+      .send({ pollId, optionIds: [importedOption!.id], hidden: true });
+
+    mockImportSearch({
+      total: 1,
+      data: [
+        rawSubject(750001, {
+          name_cn: "导入番（新标题）",
+          air_date: "2027-01-06",
+        }),
+      ],
+    });
+    const secondImport = await request
+      .post("/v2/admin/vote/import-bangumi")
+      .set(auth(admin.token))
+      .send({ pollId, year: 2027, month: 1 });
+    expect(secondImport.status).toBe(200);
+    detail = await getAdminDetail(pollId);
+    const stillCustom = detail.options.find((o: { id: number }) => o.id === customId);
+    expect(stillCustom).toBeTruthy();
+    expect(stillCustom.adminNote).toBe("保留备注");
+    const refreshed = detail.options.find(
+      (o: { bgmid: number | null }) => o.bgmid === 750001
+    );
+    expect(refreshed.title).toBe("导入番（新标题）");
+    expect(refreshed.adminNote).toBe("导入番的管理员说明");
+    expect(refreshed.hidden).toBe(true);
+
+    const publicDetail = await request.get(`/v2/vote/detail?id=${pollId}`);
+    expect(publicDetail.status).toBe(200);
+    const publicCustom = publicDetail.body.data.options.find(
+      (o: { bgmid: number | null }) => o.bgmid === null
+    );
+    expect(publicCustom.adminNote).toBe("保留备注");
+    expect(publicCustom.poster).toBeNull();
+  });
+
   it("导入与添加失败时返回 503，非法 Bangumi 数据返回 400", async () => {
     const pollId = await createPoll();
     mockSearch.mockRejectedValueOnce(new Error("network"));
@@ -694,6 +1226,23 @@ describe("Bangumi 导入与候选管理", () => {
       .set(auth(admin.token))
       .send({ pollId, bgmid: 900302 });
     expect(invalidAdd.status).toBe(400);
+
+    mockGetSubject.mockResolvedValueOnce(
+      rawSubject(699329, {
+        name_cn: "カラダにイイ男",
+        tags: [
+          { name: "里番", count: 4 },
+          { name: "漫画改", count: 2 },
+          { name: "日本", count: 1 },
+        ],
+      }) as never
+    );
+    const r18Add = await request
+      .post("/v2/admin/vote/add-option")
+      .set(auth(admin.token))
+      .send({ pollId, bgmid: 699329 });
+    expect(r18Add.status).toBe(400);
+    expect(r18Add.body.message).toContain("里番");
   });
 
   it("批量显示/隐藏、跨期校验与候选移除确认", async () => {
@@ -816,7 +1365,7 @@ describe("公开读取、投票、改票与实时统计", () => {
       phase: "open",
       maxVotes: 2,
       plannedCount: 2,
-      totalVoters: 0,
+      totalVoters: null,
       optionCount: 3,
       userVotedCount: 0,
       showOnHome: true,
@@ -848,7 +1397,7 @@ describe("公开读取、投票、改票与实时统计", () => {
     expect(submitted.status).toBe(200);
 
     const guestAfter = await request.get(`/v2/vote/detail?id=${pollId}`);
-    expect(guestAfter.body.data.totalVoters).toBe(1);
+    expect(guestAfter.body.data.totalVoters).toBeNull();
     expect(
       guestAfter.body.data.options.find((o: { id: number }) => o.id === optA).voteCount,
     ).toBe(1);
@@ -866,7 +1415,7 @@ describe("公开读取、投票、改票与实时统计", () => {
       status: "open",
       phase: "open",
       optionCount: 3,
-      totalVoters: 1,
+      totalVoters: null,
     });
 
     const badId = await request.get("/v2/vote/detail?id=abc");
@@ -910,7 +1459,7 @@ describe("公开读取、投票、改票与实时统计", () => {
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(first.body.data.myOptionIds).toEqual([optA, optB]);
     expect(first.body.data.myRemark).toBe("第一版备注");
-    expect(first.body.data.totalVoters).toBe(1);
+    expect(first.body.data.totalVoters).toBeNull();
     expect(first.body.data.voteCounts[optA]).toBe(1);
     expect(first.body.data.voteCounts[optB]).toBe(1);
     expect(first.body.data.voteCounts[optC]).toBeUndefined();
@@ -920,7 +1469,7 @@ describe("公开读取、投票、改票与实时统计", () => {
       .set(auth(user1.token));
     expect(detail1.body.data.myOptionIds.sort()).toEqual([optA, optB].sort());
     expect(detail1.body.data.myRemark).toBe("第一版备注");
-    expect(detail1.body.data.totalVoters).toBe(1);
+    expect(detail1.body.data.totalVoters).toBeNull();
 
     const modifyKeepRemark = await submitVoteApi(user1.token, {
       pollId,
@@ -931,7 +1480,7 @@ describe("公开读取、投票、改票与实时统计", () => {
     expect(modifyKeepRemark.body.data.myRemark).toBe("第一版备注");
     expect(modifyKeepRemark.body.data.voteCounts[optA]).toBeUndefined();
     expect(modifyKeepRemark.body.data.voteCounts[optB]).toBe(1);
-    expect(modifyKeepRemark.body.data.totalVoters).toBe(1);
+    expect(modifyKeepRemark.body.data.totalVoters).toBeNull();
 
     const clearRemark = await submitVoteApi(user1.token, {
       pollId,
@@ -948,12 +1497,12 @@ describe("公开读取、投票、改票与实时统计", () => {
       remark: "  用户2的备注  ",
     });
     expect(secondUser.status).toBe(200);
-    expect(secondUser.body.data.totalVoters).toBe(2);
+    expect(secondUser.body.data.totalVoters).toBeNull();
     expect(secondUser.body.data.voteCounts[optB]).toBe(2);
     expect(secondUser.body.data.voteCounts[optC]).toBe(1);
 
     const publicDetail = await request.get(`/v2/vote/detail?id=${pollId}`);
-    expect(publicDetail.body.data.totalVoters).toBe(2);
+    expect(publicDetail.body.data.totalVoters).toBeNull();
     expect(
       publicDetail.body.data.options.find((o: { id: number }) => o.id === optB).voteCount,
     ).toBe(2);
@@ -984,6 +1533,49 @@ describe("公开读取、投票、改票与实时统计", () => {
       .set(auth(admin.token));
     expect(adminList.body.data[0].totalVoters).toBe(2);
     expect(adminList.body.data[0].visibleOptionCount).toBe(3);
+  });
+
+  it("公开接口只返回自己的备注，完整备注列表仅管理员可见", async () => {
+    const { pollId, optA, optB } = await prepareOpenPoll();
+    const first = await submitVoteApi(user1.token, {
+      pollId,
+      optionIds: [optA],
+      remark: "甲的私密备注",
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.data.myRemark).toBe("甲的私密备注");
+    expect(JSON.stringify(first.body.data)).not.toContain("乙的私密备注");
+
+    const second = await submitVoteApi(user2.token, {
+      pollId,
+      optionIds: [optB],
+      remark: "乙的私密备注",
+    });
+    expect(second.status).toBe(200);
+    expect(JSON.stringify(second.body.data)).not.toContain("甲的私密备注");
+
+    const guestDetail = await request.get(`/v2/vote/detail?id=${pollId}`);
+    expect(guestDetail.status).toBe(200);
+    expect(guestDetail.body.data.myRemark).toBe("");
+    expect(JSON.stringify(guestDetail.body.data)).not.toContain("甲的私密备注");
+    expect(JSON.stringify(guestDetail.body.data)).not.toContain("乙的私密备注");
+
+    const userDetail = await request
+      .get(`/v2/vote/detail?id=${pollId}`)
+      .set(auth(user1.token));
+    expect(userDetail.body.data.myRemark).toBe("甲的私密备注");
+    expect(JSON.stringify(userDetail.body.data)).not.toContain("乙的私密备注");
+
+    const active = await request.get("/v2/vote/active");
+    const list = await request.get("/v2/vote/list");
+    expect(JSON.stringify(active.body.data)).not.toContain("私密备注");
+    expect(JSON.stringify(list.body.data)).not.toContain("私密备注");
+
+    const adminDetail = await getAdminDetail(pollId);
+    const remarks = adminDetail.ballots
+      .map((b: { remark: string }) => b.remark)
+      .sort();
+    expect(remarks).toEqual(["乙的私密备注", "甲的私密备注"].sort());
   });
 
   it("隐藏候选不可被投票且不出现在公开详情", async () => {
@@ -1155,7 +1747,7 @@ describe("公开读取、投票、改票与实时统计", () => {
       expect(result.status, JSON.stringify(result.body)).toBe(200);
     }
     const detail = await request.get(`/v2/vote/detail?id=${pollId}`);
-    expect(detail.body.data.totalVoters).toBe(1);
+    expect(detail.body.data.totalVoters).toBeNull();
     expect(
       detail.body.data.options.find((o: { id: number }) => o.id === optA).voteCount,
     ).toBe(1);
@@ -1185,7 +1777,7 @@ describe("公开读取、投票、改票与实时统计", () => {
       expect(result.status, JSON.stringify(result.body)).toBe(200);
     }
     const detail = await request.get(`/v2/vote/detail?id=${pollId}`);
-    expect(detail.body.data.totalVoters).toBe(4);
+    expect(detail.body.data.totalVoters).toBeNull();
     const counts = Object.fromEntries(
       detail.body.data.options.map((o: { id: number; voteCount: number }) => [
         o.id,
@@ -1287,7 +1879,7 @@ describe("实时公开投票量开关", () => {
 
     const visible = await request.get(`/v2/vote/detail?id=${pollId}`);
     expect(visible.body.data.showLiveVotes).toBe(true);
-    expect(visible.body.data.totalVoters).toBe(1);
+    expect(visible.body.data.totalVoters).toBeNull();
     expect(
       visible.body.data.options.find((o: { id: number }) => o.id === optA).voteCount,
     ).toBe(1);
@@ -1313,7 +1905,7 @@ describe("实时公开投票量开关", () => {
 
     const closed = await request.get(`/v2/vote/detail?id=${pollId}`);
     expect(closed.body.data.poll.phase).toBe("closed");
-    expect(closed.body.data.totalVoters).toBe(1);
+    expect(closed.body.data.totalVoters).toBeNull();
     expect(
       closed.body.data.options.find((o: { id: number }) => o.id === optA).voteCount,
     ).toBe(1);
@@ -1323,7 +1915,7 @@ describe("实时公开投票量开关", () => {
 
     const closedActive = await request.get("/v2/vote/active");
     expect(closedActive.body.data.phase).toBe("closed");
-    expect(closedActive.body.data.totalVoters).toBe(1);
+    expect(closedActive.body.data.totalVoters).toBeNull();
 
     const closedSubmit = await submitVoteApi(user1.token, {
       pollId,

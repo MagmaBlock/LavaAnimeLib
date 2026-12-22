@@ -32,8 +32,37 @@
             导入本季新番
           </NButton>
         </div>
+        <label class="mt-3 flex cursor-pointer items-start gap-2 text-xs text-gray-600 dark:text-gray-300">
+          <input
+            v-model="autoHideNonJapanTvWeb"
+            type="checkbox"
+            class="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+          />
+          <span class="leading-relaxed">
+            导入后自动预隐藏非日本或非 TV/WEB 条目
+            <span class="text-gray-400 dark:text-gray-500">
+              （全量入库，仅对本次新建条目生效；重复导入不会覆盖你手动设置过的隐藏状态，自动预隐藏的条目可在「仅隐藏」中随时恢复）
+            </span>
+          </span>
+        </label>
+        <NAlert
+          v-if="lastImportResult"
+          class="mt-3"
+          type="success"
+          :bordered="false"
+        >
+          <div class="text-xs leading-relaxed">
+            最近一次导入：新增 {{ lastImportResult.imported }} 部，刷新
+            {{ lastImportResult.updated }} 部，共 {{ lastImportResult.total }} 部；自动预隐藏
+            {{ lastImportResult.autoHidden }} 部，提前开播
+            {{ lastImportResult.earlyPremiereCount }} 部<template
+              v-if="lastImportResult.skippedR18 > 0"
+            >，已自动过滤 {{ lastImportResult.skippedR18 }} 部里番</template
+            >。自动预隐藏的条目可在「仅隐藏」中随时恢复。
+          </div>
+        </NAlert>
         <p class="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-          Bangumi 搜索每页最多返回 20 条，导入会自动翻页（安全上限 500 部）并按开播日期升序排列。已存在的番剧会刷新标题、海报、标签等元数据，同时保留你之前设置的隐藏状态。
+          Bangumi 搜索每页最多返回 20 条，导入会自动翻页（安全上限 500 部）并按开播日期升序排列；同时自动补查开季前 14 天先行开播、且已打上本季标签的番剧。已存在的番剧会刷新标题、海报、标签等元数据，同时保留你之前设置的隐藏状态与管理员备注。
         </p>
       </NCard>
 
@@ -70,7 +99,12 @@
         </div>
       </template>
       <template #header-extra>
-        <span v-if="refreshing" class="text-xs text-gray-400">刷新中…</span>
+        <div class="flex items-center gap-2">
+          <span v-if="refreshing" class="text-xs text-gray-400">刷新中…</span>
+          <NButton size="small" secondary @click="openCustomModal">
+            添加自定义作品
+          </NButton>
+        </div>
       </template>
 
       <!-- 搜索与筛选 -->
@@ -244,34 +278,54 @@
                 <span class="line-clamp-1 text-sm font-medium text-gray-900 dark:text-zinc-100">
                   {{ option.title }}
                 </span>
-                <span
-                  v-if="option.hidden"
-                  class="shrink-0 rounded-pill bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-400/15 dark:text-amber-300"
-                >
-                  已隐藏
-                </span>
-                <span
-                  v-else
-                  class="shrink-0 rounded-pill bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
-                >
-                  展示中
-                </span>
-              </div>
-              <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
-                BGM #{{ option.bgmid }}
-                <span v-if="option.originalTitle"> · {{ option.originalTitle }}</span>
-                <span v-if="option.airDate"> · {{ option.airDate }}</span>
-                <span v-if="option.platform"> · {{ option.platform }}</span>
-              </div>
-              <div v-if="option.tags.length > 0" class="mt-1.5 flex flex-wrap gap-1">
-                <span
-                  v-for="tag in option.tags.slice(0, 3)"
-                  :key="tag"
-                  class="rounded-xs bg-black/5 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-white/10 dark:text-zinc-300"
-                >
-                  {{ tag }}
-                </span>
-              </div>
+                 <span
+                   v-if="option.hidden"
+                   class="shrink-0 rounded-pill bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-400/15 dark:text-amber-300"
+                 >
+                   已隐藏
+                 </span>
+                 <span
+                   v-else
+                   class="shrink-0 rounded-pill bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
+                 >
+                   展示中
+                 </span>
+                 <span
+                   v-if="option.bgmid === null"
+                   class="shrink-0 rounded-pill bg-violet-500/10 px-2 py-0.5 text-[11px] font-medium text-violet-700 dark:bg-violet-400/15 dark:text-violet-300"
+                 >
+                   自定义
+                 </span>
+                 <span
+                   v-if="option.adminNote"
+                   class="shrink-0 rounded-pill bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
+                 >
+                   管理员备注
+                 </span>
+               </div>
+               <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
+                 <template v-if="option.bgmid !== null">BGM #{{ option.bgmid }} · </template>
+                 <span v-if="option.originalTitle">{{ option.originalTitle }}</span>
+                 <span v-if="option.originalTitle && (option.airDate || option.platform)"> · </span>
+                 <span v-if="option.airDate">{{ option.airDate }}</span>
+                 <span v-if="option.airDate && option.platform"> · </span>
+                 <span v-if="option.platform">{{ option.platform }}</span>
+               </div>
+               <div
+                 v-if="option.adminNote"
+                 class="mt-1 line-clamp-1 text-xs text-blue-700 dark:text-blue-300"
+               >
+                 {{ option.adminNote }}
+               </div>
+               <div v-if="option.tags.length > 0" class="mt-1.5 flex flex-wrap gap-1">
+                 <span
+                   v-for="tag in option.tags.slice(0, 3)"
+                   :key="tag"
+                   class="rounded-xs bg-black/5 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-white/10 dark:text-zinc-300"
+                 >
+                   {{ tag }}
+                 </span>
+               </div>
             </div>
           </div>
 
@@ -282,6 +336,9 @@
               </div>
               <div class="text-[11px] leading-none text-gray-500 dark:text-gray-400">票</div>
             </div>
+            <NButton size="small" secondary :disabled="busy" @click="openEditModal(option)">
+              编辑 / 备注
+            </NButton>
             <NButton
               size="small"
               secondary
@@ -299,6 +356,109 @@
       </div>
     </NCard>
 
+    <!-- 自定义作品 / 编辑候选 -->
+    <UniModal
+      v-model:show="optionEditorOpen"
+      :title="optionEditorMode === 'create' ? '添加自定义作品' : '编辑候选 / 管理员备注'"
+      :subtitle="
+        optionEditorMode === 'create'
+          ? '无 Bangumi 数据也可加入候选；自定义作品会标记「自定义」角标'
+          : optionEditorTarget?.title || ''
+      "
+      size="xl"
+      :max-width="720"
+      :mask-closable="!optionEditorSubmitting"
+      :close-on-esc="!optionEditorSubmitting"
+    >
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="sm:col-span-2">
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">标题 *</div>
+          <NInput
+            v-model:value="optionForm.title"
+            :maxlength="255"
+            placeholder="必填，例如：某部自定义作品"
+          />
+        </label>
+        <label>
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">原名</div>
+          <NInput
+            v-model:value="optionForm.originalTitle"
+            :maxlength="255"
+            placeholder="选填"
+          />
+        </label>
+        <label>
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">平台</div>
+          <NInput
+            v-model:value="optionForm.platform"
+            :maxlength="32"
+            placeholder="TV / WEB / 剧场版"
+          />
+        </label>
+        <label class="sm:col-span-2">
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">封面图链接</div>
+          <NInput
+            v-model:value="optionForm.poster"
+            :maxlength="500"
+            placeholder="https://…，非 Bangumi 域名会原样展示，留空则显示占位图"
+          />
+        </label>
+        <label>
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">开播日期</div>
+          <NInput
+            v-model:value="optionForm.airDate"
+            :maxlength="10"
+            placeholder="YYYY-MM-DD 或 YYYY-MM"
+          />
+        </label>
+        <label>
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">标签</div>
+          <NInput
+            v-model:value="optionForm.tagsText"
+            placeholder="用逗号或换行分隔，例如：原创, 奇幻"
+          />
+        </label>
+        <label class="sm:col-span-2">
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">简介</div>
+          <NInput
+            v-model:value="optionForm.summary"
+            type="textarea"
+            :autosize="{ minRows: 2, maxRows: 5 }"
+            :maxlength="5000"
+            placeholder="选填"
+          />
+        </label>
+        <label class="sm:col-span-2">
+          <div class="mb-1 text-xs text-gray-500 dark:text-gray-400">
+            管理员备注（前台简介弹窗可见）
+          </div>
+          <NInput
+            v-model:value="optionForm.adminNote"
+            type="textarea"
+            :autosize="{ minRows: 2, maxRows: 4 }"
+            :maxlength="500"
+            placeholder="例如：网飞 1 月先行 / 分割两季度 / 官宣延期风险"
+          />
+        </label>
+      </div>
+      <template #footer>
+        <NButton
+          secondary
+          :disabled="optionEditorSubmitting"
+          @click="optionEditorOpen = false"
+        >
+          取消
+        </NButton>
+        <NButton
+          type="primary"
+          :loading="optionEditorSubmitting"
+          @click="submitOptionEditor"
+        >
+          {{ optionEditorMode === "create" ? "添加作品" : "保存修改" }}
+        </NButton>
+      </template>
+    </UniModal>
+
     <!-- 移除确认弹窗 -->
     <UniModal
       v-model:show="removeModalOpen"
@@ -309,8 +469,9 @@
     >
       <template v-if="removeTarget">
         <div class="text-sm leading-relaxed text-gray-700 dark:text-zinc-200">
-          确定要移除「<span class="font-medium">{{ removeTarget.title }}</span>」（BGM
-          #{{ removeTarget.bgmid }}）吗？
+          确定要移除「<span class="font-medium">{{ removeTarget.title }}</span>」（{{
+            removeTarget.bgmid === null ? "自定义作品" : `BGM #${removeTarget.bgmid}`
+          }}）吗？
         </div>
         <div
           v-if="removeTarget.voteCount > 0"
@@ -346,6 +507,7 @@ import type {
   AdminVotePollDetailData,
 } from "@lavaanime/shared";
 import { seasonNameOfMonth } from "@lavaanime/shared";
+import { parseVoteTagInput } from "~/utils/vote-admin";
 
 const props = withDefaults(
   defineProps<{
@@ -360,7 +522,9 @@ const message = useMessage();
 
 const importYear = ref<number | null>(props.detail.poll.seasonYear);
 const importMonth = ref<number>(props.detail.poll.seasonMonth);
+const autoHideNonJapanTvWeb = ref(true);
 const importing = ref(false);
+const lastImportResult = ref<AdminVoteImportResult | null>(null);
 
 const addBgmid = ref("");
 const adding = ref(false);
@@ -383,6 +547,21 @@ const batchAction = ref<
 const removeModalOpen = ref(false);
 const removeTarget = ref<AdminVoteOption | null>(null);
 const removeSubmitting = ref(false);
+
+const optionEditorOpen = ref(false);
+const optionEditorMode = ref<"create" | "edit">("create");
+const optionEditorTarget = ref<AdminVoteOption | null>(null);
+const optionEditorSubmitting = ref(false);
+const optionForm = reactive({
+  title: "",
+  originalTitle: "",
+  poster: "",
+  airDate: "",
+  platform: "",
+  tagsText: "",
+  summary: "",
+  adminNote: "",
+});
 
 const monthOptions = [1, 4, 7, 10].map((month) => ({
   label: `${month} 月（${seasonNameOfMonth(month)}）`,
@@ -477,7 +656,7 @@ const filteredOptions = computed(() => {
     if (tagFilter.value && !option.tags.includes(tagFilter.value)) return false;
     if (query) {
       const haystack = `${option.title} ${option.originalTitle ?? ""} ${
-        option.bgmid
+        option.bgmid ?? ""
       } ${option.tags.join(" ")}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
@@ -504,6 +683,7 @@ watch(
     if (!pollId) return;
     importYear.value = props.detail.poll.seasonYear;
     importMonth.value = props.detail.poll.seasonMonth;
+    lastImportResult.value = null;
     searchQuery.value = "";
     visibilityFilter.value = "all";
     platformFilter.value = "all";
@@ -568,6 +748,7 @@ async function handleImport() {
         pollId: props.detail.poll.id,
         year: Math.floor(importYear.value),
         month: importMonth.value,
+        autoHideNonJapanTvWeb: autoHideNonJapanTvWeb.value,
       },
       { noCatch: true, timeout: IMPORT_REQUEST_TIMEOUT_MS } as any
     );
@@ -575,14 +756,102 @@ async function handleImport() {
       throw new Error(response.data?.message || "导入失败");
     }
     const result = response.data.data as AdminVoteImportResult;
+    lastImportResult.value = result;
+    const parts = [
+      `新增 ${result.imported} 部`,
+      `刷新 ${result.updated} 部`,
+      `自动预隐藏 ${result.autoHidden} 部`,
+      `提前开播 ${result.earlyPremiereCount} 部`,
+    ];
+    if (result.skippedR18 > 0) {
+      parts.push(`已自动过滤 ${result.skippedR18} 部里番`);
+    }
     message.success(
-      `导入完成：新增 ${result.imported} 部，刷新 ${result.updated} 部，共 ${result.total} 部`
+      `导入完成：${parts.join("，")}。${
+        result.autoHidden > 0
+          ? "自动预隐藏的条目可在「仅隐藏」中随时恢复。"
+          : ""
+      }`,
+      { duration: 8000 }
     );
     emit("refresh");
   } catch (error: any) {
     message.error(errorMessage(error, "导入失败，请稍后重试"));
   } finally {
     importing.value = false;
+  }
+}
+
+function resetOptionForm() {
+  optionForm.title = "";
+  optionForm.originalTitle = "";
+  optionForm.poster = "";
+  optionForm.airDate = "";
+  optionForm.platform = "";
+  optionForm.tagsText = "";
+  optionForm.summary = "";
+  optionForm.adminNote = "";
+}
+
+function openCustomModal() {
+  optionEditorMode.value = "create";
+  optionEditorTarget.value = null;
+  resetOptionForm();
+  optionEditorOpen.value = true;
+}
+
+function openEditModal(option: AdminVoteOption) {
+  optionEditorMode.value = "edit";
+  optionEditorTarget.value = option;
+  optionForm.title = option.title;
+  optionForm.originalTitle = option.originalTitle ?? "";
+  optionForm.poster = option.poster ?? "";
+  optionForm.airDate = option.airDate ?? "";
+  optionForm.platform = option.platform ?? "";
+  optionForm.tagsText = option.tags.join(", ");
+  optionForm.summary = option.summary;
+  optionForm.adminNote = option.adminNote;
+  optionEditorOpen.value = true;
+}
+
+async function submitOptionEditor() {
+  const title = optionForm.title.trim();
+  if (!title) {
+    message.warning("请填写作品标题");
+    return;
+  }
+  const payload = {
+    pollId: props.detail.poll.id,
+    title,
+    originalTitle: optionForm.originalTitle.trim() || null,
+    poster: optionForm.poster.trim() || null,
+    airDate: optionForm.airDate.trim() || null,
+    platform: optionForm.platform.trim() || null,
+    tags: parseVoteTagInput(optionForm.tagsText),
+    summary: optionForm.summary,
+    adminNote: optionForm.adminNote.trim(),
+  };
+  optionEditorSubmitting.value = true;
+  try {
+    const isCreate = optionEditorMode.value === "create";
+    const response = await api.post(
+      isCreate ? "/v2/admin/vote/option/create-custom" : "/v2/admin/vote/option/update",
+      isCreate
+        ? payload
+        : { ...payload, optionId: optionEditorTarget.value?.id },
+      { noCatch: true } as any
+    );
+    if (response.data?.code !== 200) {
+      throw new Error(response.data?.message || "保存失败");
+    }
+    message.success(isCreate ? "已添加自定义作品" : "候选信息已更新");
+    optionEditorOpen.value = false;
+    optionEditorTarget.value = null;
+    emit("refresh");
+  } catch (error: any) {
+    message.error(errorMessage(error, "保存失败，请稍后重试"));
+  } finally {
+    optionEditorSubmitting.value = false;
   }
 }
 

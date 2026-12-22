@@ -9,7 +9,12 @@ export async function importBangumiController(req: Request, res: Response): Prom
   const body = parseBody(importBangumiBodySchema, req, res);
   if (!body) return;
   try {
-    const data = await importBangumiSeasonOptions(body.pollId, body.year, body.month);
+    const data = await importBangumiSeasonOptions(
+      body.pollId,
+      body.year,
+      body.month,
+      body.autoHideNonJapanTvWeb
+    );
     success(res, data, "导入完成");
   } catch (error) {
     handleVoteError(res, error);

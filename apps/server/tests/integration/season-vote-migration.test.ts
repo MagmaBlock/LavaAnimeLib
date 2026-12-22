@@ -147,7 +147,7 @@ afterAll(async () => {
 
 describe("投票系统数据库迁移", () => {
   it(
-    "空库 0000→0019 全量迁移创建 4 张表与唯一索引",
+    "空库 0000→0020 全量迁移创建 4 张表与唯一索引",
     async () => {
       await createDatabase(freshDb);
       const conn = createRootConnection(freshDb);
@@ -202,15 +202,26 @@ describe("投票系统数据库迁移", () => {
   );
 
   it(
-    "已有 0018 库升级 0018→0019 后新增投票表且迁移计数 +1",
+    "已有 0019 库升级 0019→0020 后新增管理员备注并允许 bgmid 为空",
     async () => {
       await createDatabase(upgradeDb);
       const conn = createRootConnection(upgradeDb);
       try {
-        await runMigrations(conn, copyMigrations(18));
+        await runMigrations(conn, copyMigrations(19));
         const before = await getVoteMigrationState(conn, upgradeDb);
         expect(before.migrationCount).toBe(TOTAL_MIGRATIONS - 1);
-        expect(before.tables).toEqual([]);
+        expect(before.tables).toEqual(EXPECTED_TABLES);
+
+        await conn
+          .promise()
+          .query(
+            "INSERT INTO season_vote_poll (title, season_year, season_month, description, guide_links, start_time, end_time, created_by) VALUES ('0019 存量投票', 2027, 1, '', '[]', NOW(), DATE_ADD(NOW(), INTERVAL 1 DAY), 1)",
+          );
+        await conn
+          .promise()
+          .query(
+            "INSERT INTO season_vote_option (poll_id, bgmid, title, tags, summary, hidden, sort_order) VALUES (1, 888001, '0019 存量候选', '[]', '', 1, 1)",
+          );
 
         await runMigrations(conn, copyMigrations());
         const after = await getVoteMigrationState(conn, upgradeDb);
@@ -219,6 +230,57 @@ describe("投票系统数据库迁移", () => {
 
         const indexes = await getUniqueIndexes(conn, upgradeDb);
         expect(Object.fromEntries(indexes)).toEqual(EXPECTED_UNIQUE_INDEXES);
+
+        const optionColumns = await query<{
+          columnName: string;
+          columnDefault: string | null;
+          isNullable: string;
+        }>(
+          conn,
+          `SELECT COLUMN_NAME AS columnName, COLUMN_DEFAULT AS columnDefault,
+                  IS_NULLABLE AS isNullable
+           FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'season_vote_option'
+             AND COLUMN_NAME IN ('bgmid', 'admin_note')
+           ORDER BY COLUMN_NAME`,
+          [upgradeDb],
+        );
+        const optionColumnMap = new Map(
+          optionColumns.map((column) => [column.columnName, column]),
+        );
+        expect(optionColumnMap.get("bgmid")).toMatchObject({
+          isNullable: "YES",
+        });
+        expect(optionColumnMap.get("admin_note")).toMatchObject({
+          columnDefault: "''",
+          isNullable: "NO",
+        });
+
+        const existingOptions = await query<{
+          bgmid: number | null;
+          title: string;
+          hidden: number;
+          adminNote: string;
+        }>(
+          conn,
+          "SELECT bgmid, title, hidden, admin_note AS adminNote FROM season_vote_option ORDER BY id",
+        );
+        expect(existingOptions).toEqual([
+          { bgmid: 888001, title: "0019 存量候选", hidden: 1, adminNote: "" },
+        ]);
+
+        // 0020 允许同一期次插入多条 bgmid = NULL 的自定义作品。
+        await conn
+          .promise()
+          .query(
+            "INSERT INTO season_vote_option (poll_id, bgmid, title, tags, summary) VALUES (1, NULL, '自定义甲', '[]', ''), (1, NULL, '自定义乙', '[]', '')",
+          );
+        const customRows = await query<{ title: string; bgmid: number | null }>(
+          conn,
+          "SELECT title, bgmid FROM season_vote_option WHERE bgmid IS NULL ORDER BY id",
+        );
+        expect(customRows.map((row) => row.title)).toEqual(["自定义甲", "自定义乙"]);
+        expect(customRows.every((row) => row.bgmid === null)).toBe(true);
 
         await conn
           .promise()
@@ -229,8 +291,11 @@ describe("投票系统数据库迁移", () => {
           conn,
           "SELECT title, show_live_votes AS showLiveVotes FROM season_vote_poll",
         );
-        expect(rows.map((r) => r.title)).toEqual(["升级后写入"]);
-        expect(rows[0]?.showLiveVotes).toBe(1);
+        expect(rows.map((r) => r.title)).toEqual([
+          "0019 存量投票",
+          "升级后写入",
+        ]);
+        expect(rows[1]?.showLiveVotes).toBe(1);
 
         await conn
           .promise()

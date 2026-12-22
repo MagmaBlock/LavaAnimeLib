@@ -9,6 +9,7 @@ export const voteDetailQuerySchema = z.object({
     .transform((value) => Number(value))
     .pipe(z.number().int().positive())
     .optional(),
+  preview: z.enum(["1", "true"]).optional(),
 });
 
 export const voteSubmitBodySchema = z.object({

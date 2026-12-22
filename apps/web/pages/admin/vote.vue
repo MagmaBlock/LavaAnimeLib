@@ -199,11 +199,11 @@
             刷新数据
           </NButton>
           <NuxtLink
-            :to="`/vote/${currentPollId}`"
+            :to="detail ? buildAdminVoteFrontPath(detail.poll) : `/vote/${currentPollId}`"
             target="_blank"
             class="inline-flex items-center gap-1.5 rounded-control bg-[#ECEEF1] px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-[#E2E5E9] active:scale-95 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
           >
-            查看前台页面
+            {{ detail?.poll.status === "draft" ? "预览前台页面" : "查看前台页面" }}
             <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5 opacity-70">
               <path
                 fill-rule="evenodd"
@@ -353,7 +353,8 @@ import {
   VOTE_DEFAULT_MAX_VOTES,
   VOTE_DEFAULT_PLANNED_COUNT,
 } from "@lavaanime/shared";
-import {
+ import {
+  buildAdminVoteFrontPath,
   buildDefaultVoteTimes,
   formatVoteDateTime,
   suggestNextSeasonVote,

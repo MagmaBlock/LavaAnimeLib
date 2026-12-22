@@ -79,6 +79,7 @@
         <NuxtLink
           :to="`/vote/${poll.id}`"
           class="group inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-control bg-blue-600 px-3 text-[11px] font-medium text-white shadow-sm transition-colors hover:bg-blue-700 active:scale-95 sm:h-8 sm:px-3.5 sm:text-xs"
+          @click="handleCtaClick"
         >
           <span>{{ ctaLabel }}</span>
           <svg
@@ -106,18 +107,27 @@ import {
   shouldShowVoteOnHome,
 } from "@lavaanime/shared";
 import { dismissHomeVote, isHomeVoteDismissed } from "~/utils/vote-home";
+import { buildVoteBannerMetaLabel } from "~/utils/vote-page";
 
 const props = withDefaults(
   defineProps<{
     variant?: "hero" | "compact";
     placement?: "home" | "index";
     dismissible?: boolean;
+    pollOverride?: VoteActivePoll | null;
+    preview?: boolean;
   }>(),
-  { variant: "hero", placement: "index", dismissible: false }
+  {
+    variant: "hero",
+    placement: "index",
+    dismissible: false,
+    pollOverride: null,
+    preview: false,
+  }
 );
 
-const poll = ref<VoteActivePoll | null>(null);
-const loaded = ref(false);
+const poll = ref<VoteActivePoll | null>(props.pollOverride);
+const loaded = ref(Boolean(props.pollOverride));
 const dismissed = ref(false);
 const now = ref(Date.now());
 const loadedPosterUrls = ref<Set<string>>(new Set());
@@ -138,6 +148,7 @@ const phase = computed(() => {
 });
 
 const visible = computed(() => {
+  if (props.pollOverride) return true;
   if (!loaded.value || !poll.value || dismissed.value) return false;
   if (props.placement === "home") {
     return shouldShowVoteOnHome(poll.value, now.value);
@@ -176,17 +187,12 @@ const hasVoted = computed(
 const metaLabel = computed(() => {
   const current = poll.value;
   if (!current) return "";
-  if (hasVoted.value) {
-    return `已投 ${current.userVotedCount} 部 · 截止前可修改`;
-  }
-  if (
-    current.showLiveVotes === false ||
-    current.totalVoters === null ||
-    current.totalVoters === 0
-  ) {
-    return `${current.optionCount} 部候选 · 最多选 ${current.maxVotes} 部`;
-  }
-  return `${current.totalVoters} 人已参与 · ${current.optionCount} 部候选`;
+  return buildVoteBannerMetaLabel({
+    phase: phase.value,
+    userVotedCount: current.userVotedCount,
+    optionCount: current.optionCount,
+    maxVotes: current.maxVotes,
+  });
 });
 
 const metaClass = computed(() =>
@@ -244,6 +250,10 @@ function markPosterLoaded(url: string) {
   loadedPosterUrls.value = next;
 }
 
+function handleCtaClick(event: MouseEvent) {
+  if (props.preview) event.preventDefault();
+}
+
 function dismiss() {
   const current = poll.value;
   if (!current || typeof window === "undefined") return;
@@ -256,6 +266,16 @@ function dismiss() {
 }
 
 watch(
+  () => props.pollOverride,
+  (value) => {
+    if (!value) return;
+    poll.value = value;
+    loaded.value = true;
+  },
+  { immediate: true }
+);
+
+watch(
   () => poll.value?.id,
   () => {
     loadedPosterUrls.value = new Set();
@@ -266,6 +286,11 @@ onMounted(async () => {
   clockTimer = setInterval(() => {
     now.value = Date.now();
   }, 30_000);
+  if (props.pollOverride) {
+    poll.value = props.pollOverride;
+    loaded.value = true;
+    return;
+  }
   try {
     const result = await api.get("/v2/vote/active", { noCatch: true } as any);
     if (result.data?.code === 200) {

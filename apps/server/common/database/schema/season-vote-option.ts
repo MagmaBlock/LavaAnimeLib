@@ -15,7 +15,8 @@ export const seasonVoteOption = mysqlTable(
   {
     id: int().notNull().autoincrement().primaryKey(),
     pollId: int("poll_id").notNull(),
-    bgmid: int().notNull(),
+    // 自定义作品没有 Bangumi ID；MySQL/MariaDB 的唯一索引允许多行 NULL。
+    bgmid: int(),
     title: varchar({ length: 255 }).notNull(),
     originalTitle: varchar("original_title", { length: 255 }),
     poster: text(),
@@ -23,6 +24,7 @@ export const seasonVoteOption = mysqlTable(
     tags: json().$type<string[]>().notNull(),
     summary: text().notNull(),
     platform: varchar({ length: 32 }),
+    adminNote: varchar("admin_note", { length: 500 }).notNull().default(""),
     hidden: boolean().notNull().default(false),
     sortOrder: int("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),

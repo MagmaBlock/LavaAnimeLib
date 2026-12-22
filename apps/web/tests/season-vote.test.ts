@@ -14,12 +14,14 @@ import {
   toggleVoteSelection,
 } from "@lavaanime/shared";
 import {
+  buildAdminVoteFrontPath,
   buildDefaultVoteTitle,
   buildDefaultVoteTimes,
   buildTopNVoteList,
   formatVoteDateTime,
   fromDateTimeLocalValue,
   nextSeasonAfter,
+  parseVoteTagInput,
   seasonMonthLabel,
   suggestNextSeasonVote,
   toDateTimeLocalValue,
@@ -41,6 +43,7 @@ function makeAdminOption(overrides: Partial<AdminVoteOption> = {}): AdminVoteOpt
     tags: ["科幻"],
     summary: "",
     platform: "TV",
+    adminNote: "",
     sortOrder: 1,
     voteCount: 0,
     hidden: false,
@@ -147,6 +150,25 @@ describe("后台投票辅助函数", () => {
       year: 2027,
       month: 1,
     });
+  });
+
+  it("草稿期次前台入口使用 preview=1，非草稿保持普通路径", () => {
+    expect(buildAdminVoteFrontPath({ id: 7, status: "draft" })).toBe(
+      "/vote/7?preview=1"
+    );
+    expect(buildAdminVoteFrontPath({ id: 7, status: "open" })).toBe("/vote/7");
+    expect(buildAdminVoteFrontPath({ id: 7, status: "closed" })).toBe("/vote/7");
+  });
+
+  it("parseVoteTagInput 兼容中英文逗号、顿号与换行并去重限量", () => {
+    expect(parseVoteTagInput("原创, 奇幻、奇幻\n悬疑，")).toEqual([
+      "原创",
+      "奇幻",
+      "悬疑",
+    ]);
+    expect(parseVoteTagInput("", 10)).toEqual([]);
+    expect(parseVoteTagInput("a,b,c", 2)).toEqual(["a", "b"]);
+    expect(parseVoteTagInput("a", 0)).toEqual([]);
   });
 
   it("标题、默认时间与赛季标签", () => {

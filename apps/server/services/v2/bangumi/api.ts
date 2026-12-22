@@ -39,6 +39,8 @@ export async function getBangumiCalendar(): Promise<unknown> {
 export interface BangumiSubjectSearchFilter {
   type?: number[];
   air_date?: string[];
+  tag?: string[];
+  meta_tags?: string[];
   nsfw?: boolean;
 }
 

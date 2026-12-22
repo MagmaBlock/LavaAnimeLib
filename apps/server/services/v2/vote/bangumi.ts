@@ -192,7 +192,8 @@ function compareParsedOptions(a: ParsedBangumiVoteOption, b: ParsedBangumiVoteOp
   return a.bgmid - b.bgmid;
 }
 
-function extractSearchData(raw: unknown): unknown[] {
+/** 提取搜索响应中的原始条目数组；供导入层在解析前做里番/地区判定。 */
+export function getBangumiSearchItems(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
   const object = asRecord(raw);
   if (object && Array.isArray(object.data)) return object.data;
@@ -200,7 +201,7 @@ function extractSearchData(raw: unknown): unknown[] {
 }
 
 export function getBangumiSearchRawLength(raw: unknown): number {
-  return extractSearchData(raw).length;
+  return getBangumiSearchItems(raw).length;
 }
 
 export function getBangumiSearchTotal(raw: unknown): number {
@@ -214,7 +215,7 @@ export function getBangumiSearchTotal(raw: unknown): number {
 
 /** 解析 Bangumi 搜索响应：去重、过滤异常条目，并按开播日期升序。 */
 export function parseBangumiSearchResults(raw: unknown): ParsedBangumiVoteOption[] {
-  const data = extractSearchData(raw);
+  const data = getBangumiSearchItems(raw);
   const map = new Map<number, ParsedBangumiVoteOption>();
   for (const item of data) {
     const parsed = parseBangumiSubjectForVote(item);
