@@ -143,6 +143,7 @@
 
 <script setup lang="ts">
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 import type { SubtitleControllerState } from "~/composables/subtitle-types";
 
 const props = defineProps<{
@@ -163,6 +164,14 @@ const breakpoints = useBreakpoints(breakpointsTailwind);
 const isMobile = breakpoints.smaller("sm");
 const open = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
+
+useCloseWatcher(
+  () => open.value,
+  () => {
+    open.value = false;
+  },
+  () => isMobile.value,
+);
 
 const activeTrack = computed(
   () =>

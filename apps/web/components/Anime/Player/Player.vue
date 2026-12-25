@@ -773,6 +773,36 @@ onBeforeUnmount(() => {
 }
 
 /*
+ * 手机端非全屏：Artplayer 顶部提示挪到左上角 40px 返回圆钮右侧同一行，
+ * 垂直居中对齐、单行省略，避免与返回钮碰撞，也不挡画面中心与底部字幕。
+ * 全屏（原生 / 网页全屏）与桌面端（lg+ 隐藏返回钮）保持 Artplayer 原位。
+ */
+@media (max-width: 1023.98px) {
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-notice {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: 62px;
+    right: auto;
+    width: auto;
+    max-width: calc(100% - 76px);
+    height: 40px;
+    padding: 0;
+    align-items: center;
+  }
+
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web)
+    .art-notice
+    .art-notice-inner {
+    display: block;
+    max-width: 100%;
+    padding: 6px 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/*
  * 播放器内字幕按钮只在全屏/网页全屏出现：非全屏时页面已有字幕栏，
  * 窄屏（360px）工具栏必须把宽度留给播放、下一话、时间与全屏按钮。
  */

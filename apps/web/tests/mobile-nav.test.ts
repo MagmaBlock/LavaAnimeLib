@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_ROUTE_TITLES,
@@ -11,7 +14,9 @@ import {
   isAdminRoute,
   isNavItemActive,
   isPrimaryMobileRoute,
+  isUserInfoRoute,
   resolveBackAction,
+  resolveNavigationMode,
   resolvePlayerBackVisible,
   sanitizeInternalPath,
   shouldShowMobileTabBar,
@@ -278,5 +283,109 @@ describe("认证流程页返回兜底", () => {
     expect(getAuthRouteFallback({ path: "/auth/register?from=user" })).toBe("/auth/login");
     expect(getAuthRouteFallback({ path: "/auth/forgot-password" })).toBe("/auth/login");
     expect(getAuthRouteFallback({ path: "/auth/login" })).toBe("/");
+  });
+});
+
+
+const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+function readSource(relativePath: string): string {
+  return fs.readFileSync(path.join(webRoot, relativePath), "utf8");
+}
+
+describe("App 式系统返回键历史整理规则 replace vs push", () => {
+  const primaryRoutes = [
+    { name: "index", path: "/" },
+    { name: "search-value", path: "/search" },
+    { name: "anime-index", path: "/anime-index" },
+    { name: "user", path: "/user" },
+  ];
+
+  it("一级底栏互切统一 replace，连续切换不增加 history.length", () => {
+    for (const from of primaryRoutes) {
+      for (const to of primaryRoutes) {
+        if (from.name === to.name) continue;
+        expect(resolveNavigationMode(from, to)).toBe("replace");
+      }
+    }
+    // 仅按 path 判定（name 缺失）同样生效
+    expect(resolveNavigationMode({ path: "/" }, { path: "/search/xx" })).toBe("replace");
+    expect(resolveNavigationMode({ path: "/user" }, { path: "/anime-index" })).toBe("replace");
+  });
+
+  it("从一级页点管理员「后台」属于进入二级页，必须 push", () => {
+    for (const from of primaryRoutes) {
+      expect(resolveNavigationMode(from, { name: "admin", path: "/admin" })).toBe("push");
+      expect(resolveNavigationMode(from, { name: "admin" })).toBe("push");
+      expect(resolveNavigationMode(from, { path: "/admin" })).toBe("push");
+    }
+  });
+
+  it("后台侧栏 / 抽屉内互切统一 replace，按一次返回键回到进入后台前的主站页", () => {
+    expect(resolveNavigationMode({ name: "admin", path: "/admin" }, { name: "admin-vote", path: "/admin/vote" })).toBe("replace");
+    expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, { name: "admin-anime", path: "/admin/anime" })).toBe("replace");
+    expect(resolveNavigationMode({ path: "/admin/vote" }, { path: "/admin/drive" })).toBe("replace");
+    expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, { name: "admin" })).toBe("replace");
+  });
+
+  it("个人资料子页互切 replace，从 /user 进入子页仍为 push", () => {
+    const info = [
+      { name: "user-info-avatar", path: "/user/info/avatar" },
+      { name: "user-info-name", path: "/user/info/name" },
+      { name: "user-info-email", path: "/user/info/email" },
+      { name: "user-info-password", path: "/user/info/password" },
+    ];
+    for (const from of info) {
+      expect(isUserInfoRoute(from)).toBe(true);
+      for (const to of info) {
+        if (from.path === to.path) continue;
+        expect(resolveNavigationMode(from, to)).toBe("replace");
+      }
+      expect(resolveNavigationMode({ name: "user", path: "/user" }, from)).toBe("push");
+      expect(resolveNavigationMode(from, { name: "user", path: "/user" })).toBe("push");
+    }
+    expect(isUserInfoRoute({ path: "/user/info/name" })).toBe(true);
+    expect(isUserInfoRoute({ path: "/user/invite" })).toBe(false);
+    expect(isUserInfoRoute({ path: "/user" })).toBe(false);
+  });
+
+  it("其余跨层级导航保持 push", () => {
+    expect(resolveNavigationMode({ name: "index", path: "/" }, { name: "help", path: "/help" })).toBe("push");
+    expect(resolveNavigationMode({ name: "user", path: "/user" }, { name: "user-invite", path: "/user/invite" })).toBe("push");
+    expect(resolveNavigationMode({ name: "help", path: "/help" }, { name: "about-update", path: "/about/update" })).toBe("push");
+    expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, { name: "index", path: "/" })).toBe("push");
+  });
+
+  it("源码契约：底栏 / 后台侧栏与快捷入口 / 资料菜单落地统一规则，播放页切集坚持 replace", () => {
+    expect(readSource("components/NavBar/Icon.vue")).toContain('resolveNavigationMode(route, { name: props.name, path: "" })');
+    expect(readSource("components/NavBar/Icon.vue")).toContain(':replace="replaceHistory"');
+    expect(readSource("components/Admin/Sidebar.vue")).toContain("resolveNavigationMode(route, target)");
+    expect(readSource("components/Admin/Sidebar.vue")).toContain("router.replace(target)");
+    expect(readSource("pages/admin/index.vue")).toContain("resolveNavigationMode(route, target)");
+    expect(readSource("pages/admin/index.vue")).toContain("goAdminPage(");
+    expect(readSource("layouts/user-info.vue")).toContain("resolveNavigationMode(route, target)");
+    expect(readSource("layouts/user-info.vue")).toContain("router.replace(target)");
+
+    const animePage = readSource("pages/anime/[[la]].vue");
+    expect(animePage).toContain("router.replace({");
+    expect(animePage).toContain("episode: anime.fileData.activeEpisode");
+    expect(animePage).not.toContain("router.push");
+
+    // 后台顶栏返回与浏览器 back 一致：有站内上一页正常退回，直达链接兜底回 /admin
+    expect(
+      resolveBackAction({
+        historyBack: "/user",
+        fallback: "/admin",
+        currentPath: "/admin/vote",
+      }),
+    ).toEqual({ type: "back" });
+    expect(
+      resolveBackAction({
+        historyBack: null,
+        fallback: "/admin",
+        currentPath: "/admin/vote",
+      }),
+    ).toEqual({ type: "replace", to: "/admin" });
+    const adminLayout = readSource("layouts/admin.vue");
+    expect(adminLayout).not.toContain(':always-fallback="route.name !== \'admin\'"');
   });
 });

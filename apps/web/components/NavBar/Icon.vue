@@ -1,7 +1,8 @@
 <template>
   <div class="w-full self-center">
     <NuxtLink
-      :to="{ name }"
+      :to="target"
+      :replace="replaceHistory"
       :aria-current="isActive ? 'page' : undefined"
       class="block text-center duration-200"
     >
@@ -22,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { isNavItemActive } from "~/utils/mobile-nav";
+import { isNavItemActive, resolveNavigationMode } from "~/utils/mobile-nav";
 
 const route = useRoute();
 
@@ -38,6 +39,14 @@ const props = withDefaults(
 );
 
 const isActive = computed(() => isNavItemActive(props.name, route));
+
+const target = computed(() => ({ name: props.name }));
+
+// 一级底栏互切用 replace；一级页 → 后台属于进入二级页，仍用 push
+const replaceHistory = computed(
+  () =>
+    resolveNavigationMode(route, { name: props.name, path: "" }) === "replace",
+);
 
 const innerClass = computed(() => [
   "mobile-tab-item flex h-[52px] flex-col items-center justify-center rounded-pill lg:mx-2 lg:h-auto lg:rounded-control lg:py-2 lg:hover:bg-zinc-200 lg:dark:hover:bg-zinc-800",

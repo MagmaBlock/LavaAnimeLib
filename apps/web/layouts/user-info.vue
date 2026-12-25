@@ -58,7 +58,10 @@
 
 <script setup lang="ts">
 import type { MenuOption } from "naive-ui";
-import { getUserInfoRouteTitle } from "~/utils/mobile-nav";
+import {
+  getUserInfoRouteTitle,
+  resolveNavigationMode,
+} from "~/utils/mobile-nav";
 
 const router = useRouter();
 const route = useRoute();
@@ -85,6 +88,11 @@ const options: MenuOption[] = [
 ];
 
 const handlSelect = (key: string, item: MenuOption) => {
-  router.replace({ path: key });
+  const target = { path: key };
+  if (resolveNavigationMode(route, target) === "replace") {
+    router.replace(target);
+  } else {
+    router.push(target);
+  }
 };
 </script>

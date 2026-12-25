@@ -28,6 +28,7 @@
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
 import { h } from "vue";
+import { resolveNavigationMode } from "~/utils/mobile-nav";
 
 const route = useRoute();
 const router = useRouter();
@@ -158,7 +159,13 @@ const activeKey = computed(() => {
 });
 
 function handleMenuClick(key: string) {
-  router.replace({ name: key });
+  const target = { name: key, path: "" };
+  const mode = resolveNavigationMode(route, target);
+  if (mode === "replace") {
+    router.replace(target);
+  } else {
+    router.push(target);
+  }
   emit("navigate");
 }
 </script>

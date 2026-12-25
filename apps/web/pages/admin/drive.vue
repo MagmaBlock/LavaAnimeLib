@@ -207,6 +207,7 @@ import {
   type DataTableColumns,
 } from "naive-ui";
 import type { DriveRecord, EndpointRecord, AlistDriveConfig, DriveConfigOverride } from "@lavaanime/shared";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 
 definePageMeta({
   layout: "admin",
@@ -270,6 +271,19 @@ const endpoints = ref<EndpointRecord[]>([]);
 const endpointsLoading = ref(false);
 const endpointDrawerOpen = ref(false);
 const endpointEditModal = ref(false);
+
+useCloseWatcher(
+  () => drawerOpen.value,
+  () => {
+    drawerOpen.value = false;
+  },
+);
+useCloseWatcher(
+  () => endpointDrawerOpen.value,
+  () => {
+    endpointDrawerOpen.value = false;
+  },
+);
 const endpointSaving = ref(false);
 const editingEndpointId = ref<number | null>(null);
 const currentDriveId = ref("");

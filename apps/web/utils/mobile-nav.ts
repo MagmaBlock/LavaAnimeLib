@@ -4,7 +4,7 @@
 
 export interface RouteLike {
   name?: string | symbol | null;
-  path: string;
+  path?: string;
 }
 
 export const MOBILE_PRIMARY_TAB_NAMES = [
@@ -20,22 +20,32 @@ function routeNameOf(route: RouteLike): string {
   return typeof route.name === "string" ? route.name : "";
 }
 
-function pathnameOf(value: string): string {
-  return value.split(/[?#]/, 1)[0] || "/";
+function pathnameOf(value: string | undefined | null): string {
+  return (value ?? "").split(/[?#]/, 1)[0] || "/";
 }
 
 /** 是否后台路由（含 /admin 与所有 /admin/* 子页） */
 export function isAdminRoute(route: RouteLike): boolean {
   const name = routeNameOf(route);
   if (name) return name === "admin" || name.startsWith("admin-");
-  return route.path === "/admin" || route.path.startsWith("/admin/");
+  const path = pathnameOf(route.path);
+  return path === "/admin" || path.startsWith("/admin/");
+}
+
+/** 是否个人资料子页（/user/info/*） */
+export function isUserInfoRoute(route: RouteLike): boolean {
+  const name = routeNameOf(route);
+  if (name) return name.startsWith("user-info-");
+  const path = pathnameOf(route.path);
+  return path === "/user/info" || path.startsWith("/user/info/");
 }
 
 /** 是否认证流程路由（/auth/*） */
 export function isAuthRoute(route: RouteLike): boolean {
   const name = routeNameOf(route);
   if (name) return name.startsWith("auth-");
-  return route.path === "/auth" || route.path.startsWith("/auth/");
+  const path = pathnameOf(route.path);
+  return path === "/auth" || path.startsWith("/auth/");
 }
 
 /**
@@ -55,6 +65,37 @@ export function shouldShowMobileTabBar(route: RouteLike): boolean {
   return (
     isPrimaryMobileRoute(route) && !isAdminRoute(route) && !isAuthRoute(route)
   );
+}
+
+export type NavigationMode = "push" | "replace";
+
+/**
+ * App 式系统返回键历史整理规则：
+ * 1. 一级底栏互切：replace，避免返回键在底栏间横跳；
+ *    一级页 → 后台属于进入二级页，必须 push，返回键才能退回刚才的一级页。
+ * 2. 后台侧栏/抽屉子页互切：replace，按一次返回键直接回到进入后台前的主站页。
+ * 3. 个人资料子页（/user/info/*）互切：replace，返回键一步退回 /user。
+ * 4. 其余跨层级导航维持 push。
+ */
+export function resolveNavigationMode(
+  current: RouteLike,
+  target: RouteLike,
+): NavigationMode {
+  if (
+    isPrimaryMobileRoute(current) &&
+    isPrimaryMobileRoute(target) &&
+    !isAdminRoute(current) &&
+    !isAdminRoute(target)
+  ) {
+    return "replace";
+  }
+  if (isAdminRoute(current) && isAdminRoute(target)) {
+    return "replace";
+  }
+  if (isUserInfoRoute(current) && isUserInfoRoute(target)) {
+    return "replace";
+  }
+  return "push";
 }
 
 /** 导航 Tab 是否高亮（底栏与桌面左侧栏共用） */

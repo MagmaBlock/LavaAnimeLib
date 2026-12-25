@@ -40,6 +40,8 @@
 </template>
 
 <script setup>
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
+
 // 受控模式需要的 props 和 emits
 const props = defineProps(["show"]);
 const emits = defineEmits(["update:show"]);
@@ -55,6 +57,15 @@ const showMe = computed({
   },
 });
 const isWide = window.innerWidth >= 640 ? true : false;
+
+// 仅手机底部抽屉形态接入系统返回 / Esc 关闭，桌面 Popover 保持原逻辑
+useCloseWatcher(
+  () => showMe.value,
+  () => {
+    showMe.value = false;
+  },
+  () => !isWide,
+);
 
 const trigger = ref(null);
 const clickOutside = (event) => {

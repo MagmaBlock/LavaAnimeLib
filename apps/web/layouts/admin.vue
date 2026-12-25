@@ -37,7 +37,6 @@
               v-if="canAccessAdmin && !checkingAdminAccess"
               :title="adminPageTitle"
               :fallback="route.name === 'admin' ? '/' : '/admin'"
-              :always-fallback="route.name !== 'admin'"
               inner-class="px-4 md:px-6 lg:px-8"
               :sticky="false"
               class="shrink-0"
@@ -79,6 +78,7 @@
 
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 import { getAdminRouteTitle } from "~/utils/mobile-nav";
 
 const router = useRouter();
@@ -89,6 +89,13 @@ const isMobile = ref(typeof window !== "undefined" ? window.innerWidth < 1024 : 
 const drawerOpen = ref(false);
 const checkingAdminAccess = ref(true);
 const canAccessAdmin = ref(false);
+
+useCloseWatcher(
+  () => drawerOpen.value,
+  () => {
+    drawerOpen.value = false;
+  },
+);
 
 const adminPageTitle = computed(() => getAdminRouteTitle(route));
 

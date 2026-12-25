@@ -30,7 +30,8 @@ watch(
   { immediate: true }
 );
 
-// 集数监控更改路由查询参数
+// 集数监控更改路由查询参数：切集 / 切片源只改写当前播放页 query，统一用 replace，
+// 避免连看多集后在历史栈里一集一集往回倒（系统返回键一步回到上一级页面）。
 watch(
   () => anime.fileData.activeEpisode,
   () => {
@@ -163,6 +164,13 @@ onUnmounted(() => {
 });
 
 const isMobileOpenDetails = ref(false);
+
+useCloseWatcher(
+  () => isMobileOpenDetails.value,
+  () => {
+    isMobileOpenDetails.value = false;
+  },
+);
 
 const notice = computed(() => {
   const fileList = anime.fileData?.fileList;
