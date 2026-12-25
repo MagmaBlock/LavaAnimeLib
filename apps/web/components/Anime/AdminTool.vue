@@ -49,8 +49,16 @@
 <script setup lang="ts">
 import { useClipboard } from "@vueuse/core";
 import type { BangumiInfoboxItem } from "@lavaanime/shared";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 
 const show = defineModel<boolean>('show', { default: false })
+
+useCloseWatcher(
+  () => show.value,
+  () => {
+    show.value = false;
+  },
+);
 
 const props = defineProps<{
   animeData?: {

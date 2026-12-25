@@ -2,7 +2,6 @@
   <div>
     <div class="mb-6 px-3">
       <div class="text-sm text-gray-500 dark:text-gray-400">用户管理</div>
-      <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">用户列表</h1>
     </div>
 
     <NCard :bordered="false">

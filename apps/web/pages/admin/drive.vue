@@ -2,7 +2,6 @@
   <div>
     <div class="mb-6 px-3">
       <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
-      <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">存储节点</h1>
     </div>
 
     <NCard
@@ -208,6 +207,7 @@ import {
   type DataTableColumns,
 } from "naive-ui";
 import type { DriveRecord, EndpointRecord, AlistDriveConfig, DriveConfigOverride } from "@lavaanime/shared";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 
 definePageMeta({
   layout: "admin",
@@ -271,6 +271,19 @@ const endpoints = ref<EndpointRecord[]>([]);
 const endpointsLoading = ref(false);
 const endpointDrawerOpen = ref(false);
 const endpointEditModal = ref(false);
+
+useCloseWatcher(
+  () => drawerOpen.value,
+  () => {
+    drawerOpen.value = false;
+  },
+);
+useCloseWatcher(
+  () => endpointDrawerOpen.value,
+  () => {
+    endpointDrawerOpen.value = false;
+  },
+);
 const endpointSaving = ref(false);
 const editingEndpointId = ref<number | null>(null);
 const currentDriveId = ref("");

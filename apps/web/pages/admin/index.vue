@@ -2,7 +2,6 @@
   <div>
     <div class="mb-6 px-3">
       <div class="text-sm text-gray-500 dark:text-gray-400">概览</div>
-      <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">管理员仪表盘</h1>
     </div>
 
     <NCard :bordered="false" class="mb-4">
@@ -31,7 +30,7 @@
         </div>
         <div class="ml-auto flex flex-wrap items-center gap-3">
           <span class="text-xs text-gray-400">24h 峰值 {{ onlinePeakText }}</span>
-          <NButton secondary @click="router.push({ name: 'admin-online' })">
+          <NButton secondary @click="goAdminPage('admin-online')">
             查看实时在线
           </NButton>
         </div>
@@ -127,31 +126,31 @@
     <div class="grid grid-cols-1 2xl:grid-cols-2 gap-4 mt-4">
       <NCard title="快捷操作" :bordered="false">
         <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-          <NButton secondary @click="router.push({ name: 'admin-header' })" class="!justify-start" size="large">
+          <NButton secondary @click="goAdminPage('admin-header')" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:image-24-regular" width="18" height="18" />
             </template>
             管理主页头图
           </NButton>
-          <NButton secondary @click="router.push({ name: 'admin-index-activity' })" class="!justify-start" size="large">
+          <NButton secondary @click="goAdminPage('admin-index-activity')" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:megaphone-loud-24-regular" width="18" height="18" />
             </template>
             管理索引页活动
           </NButton>
-          <NButton secondary @click="router.push({ name: 'admin-invite' })" class="!justify-start" size="large">
+          <NButton secondary @click="goAdminPage('admin-invite')" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:key-24-regular" width="18" height="18" />
             </template>
             管理邀请码
           </NButton>
-          <NButton secondary @click="router.push({ name: 'admin-drive' })" class="!justify-start" size="large">
+          <NButton secondary @click="goAdminPage('admin-drive')" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:server-24-regular" width="18" height="18" />
             </template>
             管理存储节点
           </NButton>
-          <NButton secondary @click="router.push({ name: 'admin-file-index' })" class="!justify-start" size="large">
+          <NButton secondary @click="goAdminPage('admin-file-index')" class="!justify-start" size="large">
             <template #icon>
               <Icon icon="fluent:folder-search-24-regular" width="18" height="18" />
             </template>
@@ -205,6 +204,7 @@
 import { Icon } from "@iconify/vue";
 import dayjs from "dayjs";
 import { NButton } from "naive-ui";
+import { resolveNavigationMode } from "~/utils/mobile-nav";
 
 definePageMeta({
   layout: "admin",
@@ -213,7 +213,18 @@ definePageMeta({
 useHead({ title: "管理员仪表盘" });
 
 const router = useRouter();
+const route = useRoute();
 const userStore = useUser();
+
+/** 后台内快捷入口互切统一用 replace，离开后台仍保留进入前的主站历史 */
+function goAdminPage(name: string) {
+  const target = { name, path: "" };
+  if (resolveNavigationMode(route, target) === "replace") {
+    router.replace(target);
+  } else {
+    router.push(target);
+  }
+}
 
 const userInfo = computed(() => (userStore.userInfo as Record<string, any>) || {});
 

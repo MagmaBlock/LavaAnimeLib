@@ -1,5 +1,4 @@
 <script setup>
-import { watchOnce } from "@vueuse/core";
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { useMessage } from "naive-ui";
 
@@ -18,16 +17,6 @@ const breakpoints = useBreakpoints(breakpointsTailwind);
 
 const buildPage = () => {
   anime.buildPage(route.params.la, route.query.episode);
-  watchOnce(
-    () => anime.state.animeData.isLoading,
-    async () => {
-      window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: "smooth",
-      });
-    }
-  );
 };
 
 // 监听路由来重建界面
@@ -41,7 +30,8 @@ watch(
   { immediate: true }
 );
 
-// 集数监控更改路由查询参数
+// 集数监控更改路由查询参数：切集 / 切片源只改写当前播放页 query，统一用 replace，
+// 避免连看多集后在历史栈里一集一集往回倒（系统返回键一步回到上一级页面）。
 watch(
   () => anime.fileData.activeEpisode,
   () => {
@@ -175,6 +165,13 @@ onUnmounted(() => {
 
 const isMobileOpenDetails = ref(false);
 
+useCloseWatcher(
+  () => isMobileOpenDetails.value,
+  () => {
+    isMobileOpenDetails.value = false;
+  },
+);
+
 const notice = computed(() => {
   const fileList = anime.fileData?.fileList;
   if (Array.isArray(fileList) && fileList.length > 0) {
@@ -238,7 +235,7 @@ const notice = computed(() => {
       </NDrawerContent>
     </NDrawer>
 
-    <!-- 404 -->
+    <!-- 404 / 加载失败：保留手机端返回圆钮兜底 -->
     <div
       v-if="anime.state.animeData.errorCode == 404"
       class="w-full grid place-content-center mt-16"
@@ -250,5 +247,11 @@ const notice = computed(() => {
         class="w-fit p-10 rounded-xs"
       />
     </div>
+    <AnimePlayerMobileBack
+      v-if="anime.state.animeData.errorCode != null"
+      floating
+      force-visible
+      fallback="/"
+    />
   </ContainerPageMobileFull>
 </template>

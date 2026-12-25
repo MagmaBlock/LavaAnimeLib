@@ -1,38 +1,74 @@
 <template>
-  <div
-    class="flex flex-nowrap h-12 z-10 select-none overflow-hidden bg-zinc-50 dark:bg-zinc-900 backdrop-blur-2xl bg-opacity-75 dark:bg-opacity-75 backdrop-brightness-125"
+  <header
+    class="nav-page-header pointer-events-none w-full select-none"
+    :class="sticky ? 'sticky top-0 z-20' : 'relative z-20'"
   >
+    <!-- 仅顶部向下平滑淡出的纯渐变层：容器本身全透明，不裁切、不铺整条背景模糊 -->
+    <div aria-hidden="true" class="nav-page-header-fade"></div>
     <div
-      class="grid place-items-center w-12 hover:bg-zinc-200 active:scale-90 dark:hover:bg-zinc-800 transition"
-      @click="backHandler"
+      class="nav-page-header-row relative z-10 flex items-center gap-3"
+      :class="innerClass"
     >
-      <Icon name="material-symbols:chevron-left" size="24"></Icon>
+      <NavBarBackButton
+        :fallback="fallback"
+        :back="back"
+        :always-fallback="alwaysFallback"
+        variant="surface"
+        @back="emits('back')"
+      />
+      <h1
+        v-if="title"
+        class="nav-page-title min-w-0 flex-1 truncate text-[18px] font-semibold leading-7 tracking-tight text-zinc-900 sm:text-[19px] lg:text-[20px] dark:text-zinc-50"
+      >
+        {{ title }}
+      </h1>
+      <div
+        v-if="$slots.trailing"
+        class="pointer-events-auto flex shrink-0 items-center gap-2"
+      >
+        <slot name="trailing"></slot>
+      </div>
     </div>
-    <div class="grid place-items-center px-2 text-base">
-      {{ title }}
-    </div>
-  </div>
+  </header>
 </template>
 
-<script setup>
-const emits = defineEmits(["back"]);
-const props = defineProps({
-  title: {
-    type: String,
-    default: "返回",
+<script setup lang="ts">
+withDefaults(
+  defineProps<{
+    title?: string;
+    fallback?: string;
+    back?: string;
+    alwaysFallback?: boolean;
+    innerClass?: string;
+    sticky?: boolean;
+  }>(),
+  {
+    title: "",
+    fallback: "/",
+    back: undefined,
+    alwaysFallback: false,
+    innerClass: "px-4 sm:px-6 md:px-8",
+    sticky: true,
   },
-  back: {
-    type: [Object, String],
-  },
-});
+);
 
-const router = useRouter();
-
-const backHandler = () => {
-  if (props.back) {
-    router.push(props.back);
-  } else {
-    router.back(-1);
-  }
-};
+const emits = defineEmits<{ back: [] }>();
 </script>
+
+<style scoped>
+.nav-page-header {
+  border-radius: inherit;
+}
+
+.nav-page-header-row {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  padding-bottom: 0.75rem;
+}
+
+@media (min-width: 1024px) {
+  .nav-page-header-row {
+    padding-top: 1rem;
+    padding-bottom: 0.75rem;
+  }
+}
+</style>

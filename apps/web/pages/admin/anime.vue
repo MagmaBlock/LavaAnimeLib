@@ -2,9 +2,6 @@
   <div>
     <div class="mb-6 px-3">
       <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
-      <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">
-        番剧编辑
-      </h1>
     </div>
 
     <NCard :bordered="false" class="mb-4">
@@ -563,6 +560,7 @@ import { h, type VNode } from "vue";
 import { Icon } from "@iconify/vue";
 import type { DataTableColumns } from "naive-ui";
 import { NButton, NPopconfirm } from "naive-ui";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 
 definePageMeta({ layout: "admin" });
 useHead({ title: "番剧编辑" });
@@ -909,6 +907,13 @@ async function batchRestore() {
 const auditDrawer = ref(false);
 const auditLoading = ref(false);
 const auditList = ref<AdminAuditItem[]>([]);
+
+useCloseWatcher(
+  () => auditDrawer.value,
+  () => {
+    auditDrawer.value = false;
+  },
+);
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   create: "新建番剧",
@@ -1287,6 +1292,13 @@ const record = ref<AnimeListItem | null>(null);
 const saving = ref(false);
 const deriving = ref(false);
 const formDirectoryPath = ref("");
+
+useCloseWatcher(
+  () => animeDrawer.value,
+  () => {
+    animeDrawer.value = false;
+  },
+);
 
 const form = reactive({
   name: "",

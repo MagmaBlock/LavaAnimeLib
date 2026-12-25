@@ -16,6 +16,10 @@ export default defineNuxtConfig({
     head: {
       meta: [
         {
+          name: "viewport",
+          content: "width=device-width, initial-scale=1, viewport-fit=cover",
+        },
+        {
           name: "description",
           content: "熔岩番剧库 LavaAnimeLib",
         },

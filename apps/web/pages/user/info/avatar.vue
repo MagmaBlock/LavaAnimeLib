@@ -1,6 +1,5 @@
 <template>
   <div>
-    <NH2>头像预览</NH2>
     <NSpace class="mb-4">
       <NAvatar
         class="ring-1 ring-gray-200 dark:ring-zinc-700"

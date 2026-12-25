@@ -149,6 +149,7 @@
 
 <script setup lang="ts">
 import type { StructuredCharacter, StructuredEpisode, StructuredInfoboxItem } from "@lavaanime/shared";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 
 const props = defineProps<{
   collection?: { wish: number; collect: number; doing: number; on_hold: number; dropped: number } | null
@@ -162,6 +163,13 @@ const props = defineProps<{
 
 const activeTab = ref("overview");
 const showAllCharacters = ref(false);
+
+useCloseWatcher(
+  () => showAllCharacters.value,
+  () => {
+    showAllCharacters.value = false;
+  },
+);
 
 const hasAnyData = computed(() => {
   return statItems.value.length > 0

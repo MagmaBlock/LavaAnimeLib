@@ -2,7 +2,6 @@
   <div class="min-w-0">
     <div class="mb-6 px-3">
       <div class="text-sm text-gray-500 dark:text-gray-400">用户管理</div>
-      <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">邀请码管理</h1>
     </div>
 
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">

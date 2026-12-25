@@ -1,6 +1,5 @@
 <template>
   <div>
-    <NH2>修改用户名</NH2>
     当前用户名： {{ userStore.userInfo.name ?? "(尚未登陆或获取失败)" }}
     <NH3>新用户名</NH3>
     <NInputGroup>

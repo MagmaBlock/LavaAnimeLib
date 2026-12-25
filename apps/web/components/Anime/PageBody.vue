@@ -153,7 +153,15 @@ async function handleUploadLocalSubtitle(file: File) {
 
   <!-- 移动端层叠布局 -->
   <div v-show="!isDesktop">
-    <div id="player-target-mobile" class="overflow-clip sm:rounded-xs"></div>
+    <div class="relative">
+      <div id="player-target-mobile" class="overflow-clip sm:rounded-xs"></div>
+      <AnimePlayerMobileBack
+        :art-instance="props.anime.artInstance"
+        :active-file-url="props.anime.activeFile?.url"
+        :no-browser="props.anime.isNoBrowser || props.anime.activeFile?.parseResult?.noBrowser === true"
+        fallback="/"
+      />
+    </div>
     <AnimeNotice :notice="props.notice" />
     <AnimeMetaCardMini
       :la-i-d="props.anime.laID"

@@ -92,9 +92,9 @@ tasks → services / common
 - 所有圆角档位定义在 `apps/web/assets/css/surface.css` 的 `:root`（浅/深共用，**不要**在 `html.dark` 重复定义）：
   - `--radius-xs: 6px`：小徽标/Tag、进度条、骨架小条、紧贴小元素；
   - `--radius-control: 10px`：按钮、输入框、下拉框、分页项、分段条内块、内嵌小块、**番剧封面/海报**；
-  - `--radius-card: 12px`：常规卡片 `NCard`、`.surface-card` 容器、功能瓷砖、提示条 `NAlert`、Popover/Dropdown 浮层、移动端底部悬浮导航；
+  - `--radius-card: 12px`：常规卡片 `NCard`、`.surface-card` 容器、功能瓷砖、提示条 `NAlert`、Popover/Dropdown 浮层；
   - `--radius-modal: 16px`：弹窗 `UniModal`/`NModal`/`NDialog`、抽屉 `NDrawer`；
-  - `--radius-pill: 9999px`：头像、开关、圆形图标按钮、胶囊筛选标签。
+  - `--radius-pill: 9999px`：头像、开关、圆形图标按钮（含悬浮返回圆钮）、胶囊筛选标签、移动端底部悬浮胶囊导航与选中内胶囊。
 - Tailwind 语义类统一使用 `rounded-xs` / `rounded-control` / `rounded-card` / `rounded-modal` / `rounded-pill`；旧类仅作兼容别名（`sm/DEFAULT/md -> xs`、`lg -> control`、`xl -> card`、`2xl/3xl -> modal`、`full -> pill`），新代码禁止再写旧类或任意值 `rounded-[...]`。
 - Naive UI 组件圆角统一由 `apps/web/components/ThemeProvider.vue` 的 `sharedRadiusThemeOverrides` 控制，浅/深主题共用，并引用上述 CSS 变量；**禁止**在 `NCard` / `NAlert` / `NModal` 等组件上写 `!rounded-*` 或内联 `border-radius`。
 - 嵌套法则：外层圆角 ≥ 内层圆角，相邻层通常差 1 档；紧贴嵌套尽量满足 `外层 ≈ 内层 + 间距`，禁止外方内圆。播放器视频画面（`#player-target-pc` / `#player-target-mobile`）保持 `rounded-xs` 6px 克制处理；全屏/全宽浮层与移动端全宽抽屉（加 `full-bleed-drawer`）保持贴边直角。

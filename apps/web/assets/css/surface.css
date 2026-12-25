@@ -20,9 +20,9 @@
  * 修改档位只需改这里：
  *   xs      6px   小徽标 / 进度条 / 紧贴小元素 / 骨架小条
  *   control 10px  按钮 / 输入框 / 下拉 / 分页项 / 分段内块 / 内嵌小块 / 番剧封面海报
- *   card    12px  常规卡片 / .surface-card / 功能瓷砖 / 提示条 / 浮层 / 移动端底部导航
+ *   card    12px  常规卡片 / .surface-card / 功能瓷砖 / 提示条 / 浮层
  *   modal   16px  模态弹窗 / 抽屉
- *   pill    9999px 头像 / 开关 / 圆形图标按钮 / 胶囊标签
+ *   pill    9999px 头像 / 开关 / 圆形图标按钮 / 胶囊标签 / 移动端底部胶囊导航与选中内胶囊
  */
 :root {
   --radius-xs: 6px;
@@ -134,4 +134,255 @@ html .n-modal {
 html .n-drawer.full-bleed-drawer {
   --n-border-radius: 0px !important;
   border-radius: 0 !important;
+}
+
+/*
+ * 移动端原生 App 化悬浮导航与统一顶栏轻质感表面（仅使用 5 档语义圆角，色散/折射零特效）。
+ */
+
+/* 悬浮顶栏：容器本身完全透明，仅由顶部向下多段平滑淡出的纯渐变层承托，无硬底边/无整条模糊 */
+.nav-page-header-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(100% + 32px);
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.985) 12%,
+    rgba(255, 255, 255, 0.92) 26%,
+    rgba(255, 255, 255, 0.74) 44%,
+    rgba(255, 255, 255, 0.46) 62%,
+    rgba(255, 255, 255, 0.2) 80%,
+    rgba(255, 255, 255, 0.06) 92%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+html.dark .nav-page-header-fade {
+  background: linear-gradient(
+    to bottom,
+    #101014 0%,
+    rgba(16, 16, 20, 0.985) 12%,
+    rgba(16, 16, 20, 0.92) 26%,
+    rgba(16, 16, 20, 0.74) 44%,
+    rgba(16, 16, 20, 0.46) 62%,
+    rgba(16, 16, 20, 0.2) 80%,
+    rgba(16, 16, 20, 0.06) 92%,
+    rgba(16, 16, 20, 0) 100%
+  );
+}
+
+/* 顶栏标题：18–20px / 600 字重，加极克制的微阴影保障滑过亮/暗内容时可读 */
+.nav-page-title {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.62);
+}
+
+html.dark .nav-page-title {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.46);
+}
+
+/* 顶栏/菜单通用 40px 磨砂圆形按钮 */
+.glass-circle-btn {
+  background-color: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 2px 10px -2px rgba(15, 23, 42, 0.09),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+  color: #27272a;
+  transition:
+    transform 0.15s ease-out,
+    background-color 0.18s ease;
+}
+
+.glass-circle-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(32, 128, 240, 0.45),
+    0 0 0 3px rgba(32, 128, 240, 0.2);
+}
+
+.glass-circle-btn:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) {
+  .glass-circle-btn:hover {
+    background-color: rgba(255, 255, 255, 0.97);
+  }
+}
+
+html.dark .glass-circle-btn {
+  background-color: rgba(63, 63, 70, 0.68);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 4px 16px rgba(0, 0, 0, 0.32);
+  color: #f4f4f5;
+}
+
+html.dark .glass-circle-btn:active {
+  background-color: rgba(82, 82, 91, 0.78);
+}
+
+@media (hover: hover) {
+  html.dark .glass-circle-btn:hover {
+    background-color: rgba(82, 82, 91, 0.78);
+  }
+}
+
+/* 底部悬浮大胶囊底座（64px 高，内缩 6px 放 52px 内胶囊，半径 26 + 间距 6 = 外半径 32 严格同心） */
+.mobile-tabbar-pill {
+  background-color: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 8px 28px rgba(15, 23, 42, 0.09),
+    0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.mobile-tabbar-pill.is-dragging {
+  cursor: grabbing;
+}
+
+.mobile-tabbar-pill a {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.dark .mobile-tabbar-pill {
+  background-color: rgba(39, 39, 42, 0.8);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 30px rgba(0, 0, 0, 0.44);
+}
+
+/* 纯灰中性半透内激活胶囊 */
+.mobile-tabbar-indicator {
+  background-color: rgba(0, 0, 0, 0.08);
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+  will-change: transform;
+}
+
+/* 按住拖动中取消过渡延迟，内胶囊 1:1 实时跟手（JS 写入 translate3d + 轻微浮起 scale） */
+.mobile-tabbar-indicator.is-dragging {
+  transition: none !important;
+}
+
+html.dark .mobile-tabbar-indicator {
+  background-color: rgba(255, 255, 255, 0.13);
+}
+
+.mobile-tab-item {
+  transition:
+    transform 0.15s ease-out,
+    background-color 0.15s ease-out,
+    color 0.2s ease;
+}
+
+.mobile-tab-item:active {
+  transform: scale(0.95);
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+html.dark .mobile-tab-item:active {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+/* 拖动期间不保留起手项的按压缩放/底块，只做实时高亮预览 */
+.mobile-tabbar-pill.is-dragging .mobile-tab-item:active {
+  transform: none;
+  background-color: transparent;
+}
+
+/* 播放器画面内叠放的深色磨砂返回钮 */
+.glass-player-back-btn {
+  background-color: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 2px 10px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  transition:
+    opacity 0.2s ease,
+    transform 0.15s ease-out,
+    background-color 0.15s ease;
+}
+
+.glass-player-back-btn:active {
+  transform: scale(0.95);
+  background-color: rgba(0, 0, 0, 0.68);
+}
+
+.glass-player-back-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 0 3px rgba(32, 128, 240, 0.45);
+}
+
+.player-back-fade {
+  transition: opacity 0.2s ease;
+}
+
+/* 底部悬浮大胶囊停靠位：左右 16px、底部 12px + 安全区 */
+.mobile-tabbar-dock {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+/* /vote 手机吸底投票条：二级页底栏隐藏后直接贴底（桌面保持右下留白） */
+.vote-action-dock {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .vote-action-dock {
+    bottom: 1.5rem;
+  }
+}
+
+/* 手机端（< lg）底部留白两档：与 lg:pb-* / lg:p-* 媒体查询互斥，避免 Tailwind p/pb 顺序冲突 */
+@media (max-width: 1023.98px) {
+  .mobile-pad-bottom-float {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-pad-bottom-none {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 尊重系统「减弱动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  .mobile-tabbar-indicator,
+  .mobile-tab-item,
+  .glass-circle-btn,
+  .glass-player-back-btn,
+  .player-back-fade {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+
+  .mobile-tab-item:active,
+  .glass-circle-btn:active,
+  .glass-player-back-btn:active {
+    transform: none !important;
+  }
 }

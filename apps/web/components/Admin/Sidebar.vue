@@ -4,17 +4,14 @@
       <div class="flex-1 min-w-0 text-base font-semibold text-gray-800 dark:text-gray-200">
         管理员后台
       </div>
-      <NButton
-        quaternary
-        circle
-        class="shrink-0 lg:hidden"
+      <button
+        type="button"
+        class="glass-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-pill lg:hidden"
         aria-label="关闭菜单"
         @click="emit('close')"
       >
-        <template #icon>
-          <Icon icon="fluent:dismiss-24-regular" />
-        </template>
-      </NButton>
+        <Icon icon="fluent:dismiss-24-regular" width="20" height="20" />
+      </button>
     </div>
     <NDivider class="!my-0" />
     <div class="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-4">
@@ -31,6 +28,7 @@
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
 import { h } from "vue";
+import { resolveNavigationMode } from "~/utils/mobile-nav";
 
 const route = useRoute();
 const router = useRouter();
@@ -161,7 +159,13 @@ const activeKey = computed(() => {
 });
 
 function handleMenuClick(key: string) {
-  router.push({ name: key });
+  const target = { name: key, path: "" };
+  const mode = resolveNavigationMode(route, target);
+  if (mode === "replace") {
+    router.replace(target);
+  } else {
+    router.push(target);
+  }
   emit("navigate");
 }
 </script>

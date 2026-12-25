@@ -74,7 +74,8 @@
 
 <script lang="ts" setup>
 import { Icon as IconifyIcon } from "@iconify/vue";
-import { useSlots } from "vue";
+import { useSlots, watch } from "vue";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
 
 defineOptions({
   inheritAttrs: false,
@@ -139,12 +140,43 @@ const hasHeader = computed(
     Boolean(slots.header || slots.icon || slots["header-extra"]),
 );
 
+const DISMISS_DEDUPE_MS = 120;
+let lastDismissAt = 0;
+
+watch(
+  () => props.show,
+  (visible) => {
+    if (visible) lastDismissAt = 0;
+  },
+  { flush: "sync" },
+);
+
 function handleUpdateShow(value: boolean) {
+  if (!value) {
+    // 同一次 Esc / 系统返回可能同时触发 NModal 与 CloseWatcher，只响应一次
+    if (Date.now() - lastDismissAt < DISMISS_DEDUPE_MS) return;
+    lastDismissAt = Date.now();
+    emit("update:show", false);
+    return;
+  }
   emit("update:show", value);
 }
 
-function handleClose() {
+function requestClose() {
+  if (Date.now() - lastDismissAt < DISMISS_DEDUPE_MS) return;
+  lastDismissAt = Date.now();
   emit("close");
   emit("update:show", false);
 }
+
+function handleClose() {
+  requestClose();
+}
+
+// 原生 CloseWatcher 接管系统返回 / Esc；提交中等关闭禁用态跟随 closeOnEsc，不绕过受控开关
+useCloseWatcher(
+  () => props.show,
+  () => requestClose(),
+  () => props.closeOnEsc,
+);
 </script>

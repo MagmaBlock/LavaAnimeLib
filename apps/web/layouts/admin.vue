@@ -32,29 +32,44 @@
         </NDrawer>
 
         <NLayoutContent>
-          <NScrollbar>
-            <div class="px-4 pt-4 pb-44 md:px-6 md:pt-6 lg:p-8">
-              <div v-if="checkingAdminAccess" class="grid h-[60vh] place-items-center">
-                <NSpin size="large" />
+          <div class="flex h-full flex-col overflow-hidden">
+            <NavBarTopNav
+              v-if="canAccessAdmin && !checkingAdminAccess"
+              :title="adminPageTitle"
+              :fallback="route.name === 'admin' ? '/' : '/admin'"
+              inner-class="px-4 md:px-6 lg:px-8"
+              :sticky="false"
+              class="shrink-0"
+            >
+              <template #trailing>
+                <button
+                  type="button"
+                  class="glass-circle-btn grid h-10 w-10 place-items-center rounded-pill lg:hidden"
+                  aria-label="打开后台菜单"
+                  @click="drawerOpen = !drawerOpen"
+                >
+                  <Icon
+                    icon="fluent:navigation-24-regular"
+                    width="22"
+                    height="22"
+                  />
+                </button>
+              </template>
+            </NavBarTopNav>
+            <NScrollbar class="min-h-0 flex-1">
+              <div class="mobile-pad-bottom-none px-4 pt-2 md:px-6 lg:p-8 lg:pt-3">
+                <div
+                  v-if="checkingAdminAccess"
+                  class="grid h-[60vh] place-items-center"
+                >
+                  <NSpin size="large" />
+                </div>
+                <NuxtPage v-else-if="canAccessAdmin" />
               </div>
-              <NuxtPage v-else-if="canAccessAdmin" />
-            </div>
-          </NScrollbar>
+            </NScrollbar>
+          </div>
         </NLayoutContent>
       </NLayout>
-
-      <!-- 移动端悬浮菜单按钮 -->
-      <NFloatButton
-        v-if="isMobile && canAccessAdmin && !drawerOpen"
-        :bottom="104"
-        :right="16"
-        shape="square"
-        type="default"
-        class="mobile-admin-menu-button"
-        @click="drawerOpen = !drawerOpen"
-      >
-        <Icon icon="fluent:navigation-24-regular" width="22" height="22" />
-      </NFloatButton>
     </div>
 
     <BackgroundProvider />
@@ -63,14 +78,33 @@
 
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
+import { useCloseWatcher } from "~/composables/useCloseWatcher";
+import { getAdminRouteTitle } from "~/utils/mobile-nav";
 
 const router = useRouter();
+const route = useRoute();
 const userStore = useUser();
 
 const isMobile = ref(typeof window !== "undefined" ? window.innerWidth < 1024 : false);
 const drawerOpen = ref(false);
 const checkingAdminAccess = ref(true);
 const canAccessAdmin = ref(false);
+
+useCloseWatcher(
+  () => drawerOpen.value,
+  () => {
+    drawerOpen.value = false;
+  },
+);
+
+const adminPageTitle = computed(() => getAdminRouteTitle(route));
+
+watch(
+  () => route.path,
+  () => {
+    drawerOpen.value = false;
+  },
+);
 
 type UserInfoLike = {
   id?: number | string;
@@ -92,7 +126,10 @@ async function checkAdminAccess() {
   if (!userInfo?.id) {
     canAccessAdmin.value = false;
     drawerOpen.value = false;
-    await router.replace({ path: "/auth/login" });
+    await router.replace({
+      path: "/auth/login",
+      query: { redirect: route.fullPath },
+    });
     checkingAdminAccess.value = false;
     return;
   }
@@ -119,17 +156,3 @@ onUnmounted(() => {
   window.removeEventListener("resize", updateLayout);
 });
 </script>
-
-<style scoped>
-.mobile-admin-menu-button {
-  z-index: 60;
-}
-
-.mobile-admin-menu-button :deep(.n-float-button__body) {
-  color: rgb(75 85 99);
-}
-
-:global(.dark) .mobile-admin-menu-button :deep(.n-float-button__body) {
-  color: rgb(209 213 219);
-}
-</style>
