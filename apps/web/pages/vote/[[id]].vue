@@ -448,7 +448,7 @@
               <!-- 左侧整块详情热区：排名 + 封面 + 标题/元信息/进度条（全高） -->
               <button
                 type="button"
-                class="group/detail flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch py-2.5 pl-2.5 pr-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/50 sm:gap-3 sm:pr-3"
+                class="group/detail flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch py-2.5 pl-2.5 pr-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/50 sm:gap-3 sm:pr-6"
                 :aria-label="`查看《${option.title}》简介`"
                 @click="openOption(option)"
               >
@@ -551,7 +551,7 @@
               <button
                 v-if="effectivePhase !== 'closed'"
                 type="button"
-                class="flex w-[84px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 self-stretch border-l text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-not-allowed sm:w-[104px]"
+                class="flex w-[84px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 self-stretch border-l text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-not-allowed sm:w-[104px]"
                 :class="voteZoneClass(option.id)"
                 :disabled="!canInteract"
                 :aria-pressed="isSelected(option.id)"
@@ -1334,12 +1334,12 @@ function voteZoneText(optionId: number) {
 
 function voteZoneClass(optionId: number) {
   if (!canInteract.value) {
-    return "border-black/[0.06] bg-black/[0.015] text-gray-400 dark:border-white/[0.06] dark:bg-white/[0.02] dark:text-zinc-500 focus-visible:ring-blue-500/40";
+    return "border-black/[0.06] bg-black/[0.015] text-gray-400 dark:border-white/[0.06] dark:bg-white/[0.02] dark:text-zinc-500 focus-visible:ring-blue-500/40 font-medium";
   }
   if (isSelected(optionId)) {
-    return "border-transparent bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-700 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500 dark:active:bg-blue-500 focus-visible:ring-white/90";
+    return "border-black/[0.06] bg-blue-50 text-blue-600 hover:bg-blue-100/80 active:bg-blue-100/80 dark:border-white/[0.07] dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25 dark:active:bg-blue-500/25 focus-visible:ring-blue-500/50 font-semibold";
   }
-  return "border-black/[0.06] bg-black/[0.025] text-gray-600 hover:bg-blue-50 hover:text-blue-600 active:bg-blue-100/80 dark:border-white/[0.07] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-blue-500/15 dark:hover:text-blue-300 dark:active:bg-blue-500/25 focus-visible:ring-blue-500/50";
+  return "border-black/[0.06] bg-black/[0.025] text-gray-600 hover:bg-blue-50 hover:text-blue-600 active:bg-blue-100/80 dark:border-white/[0.07] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-blue-500/15 dark:hover:text-blue-300 dark:active:bg-blue-500/25 focus-visible:ring-blue-500/50 font-medium";
 }
 
 function voteZoneAriaLabel(option: VoteOption) {
