@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto max-w-[1400px] px-4 pb-28 pt-3 text-gray-900 dark:text-zinc-100 sm:px-6 lg:px-8 lg:pt-3">
+  <div class="mx-auto max-w-[1400px] px-4 pb-28 pt-4 text-gray-900 dark:text-zinc-100 sm:px-6 sm:pt-6 md:px-8 md:pt-8">
     <!-- 加载骨架 -->
     <template v-if="loading">
       <div class="animate-pulse space-y-5">
@@ -207,10 +207,11 @@
             class="surface-card h-fit rounded-card bg-[#F4F5F7] p-4 dark:bg-zinc-800/60 lg:mt-1"
           >
             <div class="flex items-center gap-2">
-              <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 text-gray-400">
-                <path d="M10.75 16.82A7.46 7.46 0 0 1 10 15.5a7.46 7.46 0 0 1-.75 1.32 7.5 7.5 0 0 1-3.25-.75V9.25a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5H7.5v5.53c.9.23 1.86.1 2.5-.44V9.25a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-.75v5.84c.64.54 1.6.67 2.5.44V10a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-.75v6.82c-.83.2-1.67.1-2.25-.32Z" />
-                <path d="M5 3.25a2.25 2.25 0 0 0-2.25 2.25v9.5A2.25 2.25 0 0 0 5 17.25h10a2.25 2.25 0 0 0 2.25-2.25V5.5A2.25 2.25 0 0 0 15 3.25H5Zm0 1.5h10a.75.75 0 0 1 .75.75v9.5a.75.75 0 0 1-.75.75H5a.75.75 0 0 1-.75-.75V5.5A.75.75 0 0 1 5 4.75Z" />
-              </svg>
+              <Icon
+                name="fluent:link-24-regular"
+                :size="18"
+                class="shrink-0 text-gray-500 dark:text-zinc-400"
+              />
               <h2 class="text-sm font-semibold text-gray-900 dark:text-zinc-100">新番相关资料</h2>
             </div>
             <div class="mt-2.5 space-y-0.5">
@@ -441,129 +442,141 @@
             </div>
 
             <article
-              class="surface-card group relative flex cursor-pointer items-center gap-2 rounded-card p-2.5 transition sm:gap-3 sm:p-2.5"
+              class="surface-card relative flex items-stretch overflow-hidden rounded-card transition"
               :class="optionCardClass(option, index)"
-              @click="openOption(option)"
             >
-              <!-- 排名列：仅公开实时票数且按票数排序时展示 -->
-              <div v-if="rankVisible" class="flex w-6 shrink-0 justify-center sm:w-8">
-                <span
-                  v-if="index < 3"
-                  class="inline-flex h-6 min-w-[26px] items-center justify-center rounded-xs px-1 text-[11px] font-bold tabular-nums sm:h-7 sm:min-w-[30px] sm:text-xs"
-                  :class="rankMedalClass(index)"
-                >
-                  #{{ index + 1 }}
-                </span>
-                <span
-                  v-else
-                  class="text-xs font-medium tabular-nums text-gray-400 dark:text-zinc-500 sm:text-sm"
-                >
-                  #{{ index + 1 }}
-                </span>
-              </div>
-
-              <!-- 紧凑 2:3 小封面 -->
+              <!-- 左侧整块详情热区：排名 + 封面 + 标题/元信息/进度条（全高） -->
               <button
                 type="button"
-                class="relative h-[78px] w-[52px] shrink-0 overflow-hidden rounded-control bg-gray-100 text-left dark:bg-zinc-700 sm:h-[87px] sm:w-[58px]"
+                class="group/detail flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch py-2.5 pl-2.5 pr-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/50 sm:gap-3 sm:pr-6"
                 :aria-label="`查看《${option.title}》简介`"
-                @click.stop="openOption(option)"
+                @click="openOption(option)"
               >
-                <UniLazyImage
-                  :src="option.poster"
-                  :alt="option.title"
-                  img-class="transition-transform duration-300 group-hover:scale-105"
-                />
-                <span
-                  class="pointer-events-none absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/45 via-transparent to-transparent pb-1 opacity-0 transition group-hover:opacity-100"
-                >
-                  <span class="rounded-xs bg-white/95 px-1.5 py-0.5 text-[10px] font-medium text-gray-800">简介</span>
-                </span>
-                <span
-                  v-if="isSelected(option.id)"
-                  class="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-pill bg-blue-600 text-white shadow"
-                >
-                  <svg viewBox="0 0 20 20" fill="currentColor" class="h-2.5 w-2.5">
-                    <path
-                      fill-rule="evenodd"
-                      d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-                      clip-rule="evenodd"
-                    />
-                  </svg>
-                </span>
-              </button>
-
-              <!-- 标题 / 元信息 / 票数分布 -->
-              <div class="flex min-w-0 flex-1 flex-col justify-center">
-                <div class="flex min-w-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    class="min-w-0 overflow-hidden text-left"
-                    @click.stop="openOption(option)"
+                <!-- 排名列：仅公开实时票数且按票数排序时展示 -->
+                <span v-if="rankVisible" class="flex w-6 shrink-0 justify-center sm:w-8">
+                  <span
+                    v-if="index < 3"
+                    class="inline-flex h-6 min-w-[26px] items-center justify-center rounded-xs px-1 text-[11px] font-bold tabular-nums sm:h-7 sm:min-w-[30px] sm:text-xs"
+                    :class="rankMedalClass(index)"
                   >
+                    #{{ index + 1 }}
+                  </span>
+                  <span
+                    v-else
+                    class="text-xs font-medium tabular-nums text-gray-400 dark:text-zinc-500 sm:text-sm"
+                  >
+                    #{{ index + 1 }}
+                  </span>
+                </span>
+
+                <!-- 紧凑 2:3 小封面 -->
+                <span
+                  class="relative block h-[78px] w-[52px] shrink-0 overflow-hidden rounded-control bg-gray-100 dark:bg-zinc-700 sm:h-[87px] sm:w-[58px]"
+                >
+                  <UniLazyImage
+                    :src="option.poster"
+                    :alt="option.title"
+                    img-class="transition-transform duration-300 group-hover/detail:scale-105"
+                  />
+                  <span
+                    class="pointer-events-none absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/45 via-transparent to-transparent pb-1 opacity-0 transition group-hover/detail:opacity-100"
+                  >
+                    <span class="rounded-xs bg-white/95 px-1.5 py-0.5 text-[10px] font-medium text-gray-800">简介</span>
+                  </span>
+                  <span
+                    v-if="isSelected(option.id)"
+                    class="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-pill bg-blue-600 text-white shadow"
+                  >
+                    <svg viewBox="0 0 20 20" fill="currentColor" class="h-2.5 w-2.5">
+                      <path
+                        fill-rule="evenodd"
+                        d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
+                        clip-rule="evenodd"
+                      />
+                    </svg>
+                  </span>
+                </span>
+
+                <!-- 标题 / 元信息 / 票数分布 -->
+                <span class="flex min-w-0 flex-1 flex-col justify-center">
+                  <span class="flex min-w-0 items-center gap-1.5">
                     <h3
-                      class="line-clamp-1 text-sm font-semibold leading-snug text-gray-900 transition hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400 sm:text-[15px]"
+                      class="line-clamp-1 min-w-0 text-left text-sm font-semibold leading-snug text-gray-900 transition group-hover/detail:text-blue-600 dark:text-zinc-100 dark:group-hover/detail:text-blue-400 sm:text-[15px]"
                     >
                       {{ option.title }}
                     </h3>
-                  </button>
-                  <span
-                    v-if="effectivePhase === 'closed' && isSelected(option.id)"
-                    class="shrink-0 rounded-pill bg-blue-600/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
-                  >
-                    我投过
+                    <span
+                      v-if="effectivePhase === 'closed' && isSelected(option.id)"
+                      class="shrink-0 rounded-pill bg-blue-600/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
+                    >
+                      我投过
+                    </span>
+                    <span
+                      v-if="option.adminNote"
+                      class="shrink-0 rounded-xs bg-blue-600/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
+                      :title="option.adminNote"
+                    >
+                      说明
+                    </span>
                   </span>
-                  <span
-                    v-if="option.adminNote"
-                    class="shrink-0 rounded-xs bg-blue-600/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
-                    :title="option.adminNote"
-                  >
-                    说明
+
+                  <span class="mt-1 block truncate text-xs text-gray-500 dark:text-gray-400">
+                    {{ buildVoteOptionMetaLine(option) }}
                   </span>
-                </div>
 
-                <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
-                  {{ buildVoteOptionMetaLine(option) }}
-                </div>
-
-                <div v-if="voteCountsVisible" class="mt-2 flex items-center gap-2">
-                  <div class="h-2 min-w-0 flex-1 overflow-hidden rounded-xs bg-black/[0.06] dark:bg-white/[0.08]">
-                    <div
-                      class="h-full rounded-xs transition-all duration-500"
-                      :class="voteBarFillClass(index, isSelected(option.id))"
-                      :style="{
-                        width: resolveVoteBarWidth(
-                          option.voteCount ?? 0,
-                          maxVoteCountInPoll
-                        ),
-                      }"
-                    ></div>
-                  </div>
-                  <span
-                    class="min-w-[42px] shrink-0 whitespace-nowrap text-right text-xs font-semibold tabular-nums leading-none sm:text-[13px]"
-                    :class="voteCountToneClass(index, isSelected(option.id))"
-                  >
-                    {{ option.voteCount ?? 0 }} 票
+                  <span v-if="voteCountsVisible" class="mt-2 flex items-center gap-2">
+                    <span class="block h-2 min-w-0 flex-1 overflow-hidden rounded-xs bg-black/[0.06] dark:bg-white/[0.08]">
+                      <span
+                        class="block h-full rounded-xs transition-all duration-500"
+                        :class="voteBarFillClass(index, isSelected(option.id))"
+                        :style="{
+                          width: resolveVoteBarWidth(
+                            option.voteCount ?? 0,
+                            maxVoteCountInPoll
+                          ),
+                        }"
+                      ></span>
+                    </span>
+                    <span
+                      class="min-w-[42px] shrink-0 whitespace-nowrap text-right text-xs font-semibold tabular-nums leading-none sm:text-[13px]"
+                      :class="voteCountToneClass(index, isSelected(option.id))"
+                    >
+                      {{ option.voteCount ?? 0 }} 票
+                    </span>
                   </span>
-                </div>
-              </div>
+                </span>
+              </button>
 
-              <!-- 右侧操作按钮（仅未截止） -->
+              <!-- 右侧整块动作块（仅未截止）：整块即操作区，图标 + 文字纵向居中，不再内嵌小按钮盒 -->
               <button
                 v-if="effectivePhase !== 'closed'"
                 type="button"
-                class="h-[34px] w-[76px] shrink-0 rounded-control text-xs font-medium transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:h-[36px] sm:w-[82px] sm:text-[13px]"
-                :class="voteActionClass(option.id)"
+                class="flex w-[84px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 self-stretch border-l text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-not-allowed sm:w-[104px]"
+                :class="voteZoneClass(option.id)"
                 :disabled="!canInteract"
-                @click.stop="toggleOption(option.id)"
+                :aria-pressed="isSelected(option.id)"
+                :aria-label="voteZoneAriaLabel(option)"
+                @click="toggleOption(option.id)"
               >
-                {{
-                  !canInteract
-                    ? "未开始"
-                    : isSelected(option.id)
-                      ? "✓ 已选"
-                      : "想看"
-                }}
+                <Icon
+                  v-if="!canInteract"
+                  name="fluent:clock-24-regular"
+                  :size="18"
+                  class="shrink-0"
+                />
+                <Icon
+                  v-else-if="isSelected(option.id)"
+                  name="fluent:checkmark-24-regular"
+                  :size="18"
+                  class="shrink-0"
+                />
+                <Icon
+                  v-else
+                  name="fluent:add-24-regular"
+                  :size="18"
+                  class="shrink-0"
+                />
+                <span>{{ voteZoneText(option.id) }}</span>
               </button>
             </article>
           </template>
@@ -1315,11 +1328,26 @@ function voteCountToneClass(index: number, selected: boolean) {
   return "text-gray-700 dark:text-zinc-200";
 }
 
-function voteActionClass(optionId: number) {
-  if (isSelected(optionId)) {
-    return "bg-blue-600 text-white shadow-sm hover:bg-blue-700";
+function voteZoneText(optionId: number) {
+  if (!canInteract.value) return "未开始";
+  return isSelected(optionId) ? "已选" : "想看";
+}
+
+function voteZoneClass(optionId: number) {
+  if (!canInteract.value) {
+    return "border-black/[0.06] bg-black/[0.015] text-gray-400 dark:border-white/[0.06] dark:bg-white/[0.02] dark:text-zinc-500 focus-visible:ring-blue-500/40 font-medium";
   }
-  return "bg-white text-gray-800 shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-blue-50 hover:text-blue-600 dark:bg-zinc-700/80 dark:text-zinc-100 dark:shadow-none dark:hover:bg-zinc-700";
+  if (isSelected(optionId)) {
+    return "border-black/[0.06] bg-blue-50 text-blue-600 hover:bg-blue-100/80 active:bg-blue-100/80 dark:border-white/[0.07] dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25 dark:active:bg-blue-500/25 focus-visible:ring-blue-500/50 font-semibold";
+  }
+  return "border-black/[0.06] bg-black/[0.025] text-gray-600 hover:bg-blue-50 hover:text-blue-600 active:bg-blue-100/80 dark:border-white/[0.07] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-blue-500/15 dark:hover:text-blue-300 dark:active:bg-blue-500/25 focus-visible:ring-blue-500/50 font-medium";
+}
+
+function voteZoneAriaLabel(option: VoteOption) {
+  if (!canInteract.value) return `《${option.title}》投票未开始`;
+  return isSelected(option.id)
+    ? `取消选择《${option.title}》`
+    : `想看《${option.title}》`;
 }
 
 function setFilterAll() {
