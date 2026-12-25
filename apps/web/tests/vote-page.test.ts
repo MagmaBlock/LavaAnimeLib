@@ -4,6 +4,9 @@ import {
   buildVoteOptionMetaLine,
   formatVoteAirDateShort,
   isVotePreviewQuery,
+  maxVoteCount,
+  resolveVoteBarWidth,
+  shouldShowVotePlannedCutoff,
 } from "../utils/vote-page";
 
 describe("投票名片入口文案与预览参数", () => {
@@ -69,7 +72,7 @@ describe("投票卡片单行元信息", () => {
     expect(line).not.toContain("日本");
   });
 
-  it("元信息不包含票数，票数只由封面角标展示", () => {
+  it("元信息不包含票数，票数只由票数分布行展示", () => {
     const line = buildVoteOptionMetaLine({
       airDate: "2027-04-01",
       platform: "WEB",
@@ -89,5 +92,77 @@ describe("投票卡片单行元信息", () => {
     expect(
       buildVoteOptionMetaLine({ tags: ["2027年1月", "日本"] })
     ).toBe("开播待定");
+  });
+});
+
+describe("票数分布进度条与参考线", () => {
+  it("进度条按票数 / 全次期最高票数线性缩放，最高票为 100%", () => {
+    expect(resolveVoteBarWidth(68, 68)).toBe("100%");
+    expect(resolveVoteBarWidth(34, 68)).toBe("50%");
+    expect(resolveVoteBarWidth(2, 68)).toBe("2.9%");
+    // 非 0 票保底 2% 可见宽度，避免极小票数完全看不见
+    expect(resolveVoteBarWidth(1, 68)).toBe("2%");
+    // 超出最高值或异常值时安全夹紧
+    expect(resolveVoteBarWidth(80, 68)).toBe("100%");
+  });
+
+  it("全为 0 票或票数缺失时轨道干净置空且不产生 NaN", () => {
+    expect(resolveVoteBarWidth(0, 0)).toBe("0%");
+    expect(resolveVoteBarWidth(0, 68)).toBe("0%");
+    expect(resolveVoteBarWidth(null, 68)).toBe("0%");
+    expect(resolveVoteBarWidth(undefined, undefined)).toBe("0%");
+    expect(resolveVoteBarWidth(Number.NaN, 68)).toBe("0%");
+    expect(resolveVoteBarWidth(10, Number.NaN)).toBe("0%");
+    expect(resolveVoteBarWidth(10, -5)).toBe("0%");
+    for (const width of [
+      resolveVoteBarWidth(0, 0),
+      resolveVoteBarWidth(Number.NaN, Number.NaN),
+    ]) {
+      expect(width).not.toContain("NaN");
+    }
+  });
+
+  it("maxVoteCount 取全部候选最高票，忽略 null / 0 / 异常值", () => {
+    expect(
+      maxVoteCount([
+        { voteCount: 5 },
+        { voteCount: 68 },
+        { voteCount: null },
+        { voteCount: 12 },
+      ])
+    ).toBe(68);
+    expect(maxVoteCount([{ voteCount: 0 }, { voteCount: null }])).toBe(0);
+    expect(maxVoteCount([])).toBe(0);
+    expect(maxVoteCount([{ voteCount: Number.NaN }, { voteCount: 3 }])).toBe(3);
+  });
+
+  it("前 N 名参考线仅在无筛选、按票数排序、plannedCount 有效且下方仍有候选时插入", () => {
+    const base = {
+      plannedCount: 30,
+      optionCount: 36,
+      filterActive: false,
+      rankedByVotes: true,
+    };
+    expect(shouldShowVotePlannedCutoff(base)).toBe(true);
+    // 按开播日期排序时不插入
+    expect(shouldShowVotePlannedCutoff({ ...base, rankedByVotes: false })).toBe(
+      false
+    );
+    // 搜索 / 标签 / 只看已选任一筛选生效时不插入
+    expect(shouldShowVotePlannedCutoff({ ...base, filterActive: true })).toBe(
+      false
+    );
+    // 候选数刚好等于或少于 plannedCount 时无需参考线
+    expect(shouldShowVotePlannedCutoff({ ...base, optionCount: 30 })).toBe(false);
+    expect(shouldShowVotePlannedCutoff({ ...base, optionCount: 12 })).toBe(false);
+    // plannedCount 缺失或非法
+    expect(shouldShowVotePlannedCutoff({ ...base, plannedCount: null })).toBe(
+      false
+    );
+    expect(shouldShowVotePlannedCutoff({ ...base, plannedCount: 0 })).toBe(false);
+    expect(shouldShowVotePlannedCutoff({ ...base, plannedCount: -1 })).toBe(false);
+    expect(shouldShowVotePlannedCutoff({ ...base, plannedCount: 30.5 })).toBe(
+      false
+    );
   });
 });

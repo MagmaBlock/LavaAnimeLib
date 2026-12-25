@@ -146,6 +146,7 @@ export type {
   VoteFilterInput,
   VoteSelectionState,
   VotePhaseInput,
+  VoteDefaultSortInput,
 } from "./vote.js";
 export {
   VOTE_SEASON_MONTHS,
@@ -163,6 +164,7 @@ export {
   getVoteEarlyPremiereRange,
   resolveVotePhase,
   canExposeVoteCounts,
+  resolveDefaultVoteSortMode,
   isVoteOpen,
   formatVoteRemaining,
   shouldShowVoteOnHome,
