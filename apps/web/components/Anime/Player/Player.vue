@@ -761,11 +761,33 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-/* 播放器控制器调整更浅的背景，同时增大底边距, */
-.art-video-player > .art-bottom {
+/* 播放器控制器调整更浅的背景，同时增大底边距（仅未锁定态，避免压过 Artplayer 原生 .art-lock 规则） */
+.art-video-player:not(.art-lock) > .art-bottom {
   padding-bottom: 10px !important;
   background-image: linear-gradient(#0000, #0006, #0008) !important;
 }
+
+/*
+ * 锁定态（.art-lock）：整条底栏彻底隐藏，不显示控制栏、进度条、迷你进度条或渐变阴影，
+ * 也不能拦截点击。Artplayer 原生依靠 .art-lock .art-bottom 的 padding:0、
+ * background-image:none 与子元素 translateY + overflow:hidden 把底栏移出画面；
+ * 自定义的 !important padding-bottom / 渐变会把它顶回底边造成残留，因此这里整块隐藏。
+ */
+.art-video-player.art-lock > .art-bottom {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  padding: 0 !important;
+  background-image: none !important;
+}
+
+.art-video-player.art-lock > .art-bottom * {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 /* 为移动端播放器增加左右间距  */
 .art-mobile > .art-bottom > .art-controls {
   padding-right: 10px !important;

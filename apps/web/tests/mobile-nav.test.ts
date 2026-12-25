@@ -298,6 +298,74 @@ describe("播放器左上角返回钮显隐联动规则", () => {
     expect(resolvePlayerBackVisible({ ...hiddenState, noBrowser: true })).toBe(true);
     expect(resolvePlayerBackVisible({ ...hiddenState, playerError: true })).toBe(true);
   });
+
+  it("锁定态最高优先级：轻点画面呼出控制栏、加载或报错兜底时返回钮都不出现，解锁后立即恢复", () => {
+    for (const overrides of [
+      { locked: true, controlsShown: true, playing: true },
+      { locked: true, controlsShown: false, playing: true },
+      { locked: true, controlsShown: true, playing: false },
+      { locked: true, loading: true },
+      { locked: true, hasActiveSource: false },
+      { locked: true, noBrowser: true },
+      { locked: true, playerError: true },
+      { locked: true, fullscreen: true },
+      { locked: true, fullscreenWeb: true },
+    ]) {
+      expect(
+        resolvePlayerBackVisible({ ...base, ...overrides }),
+        JSON.stringify(overrides),
+      ).toBe(false);
+    }
+    // 解锁后立刻恢复原有联动：控制栏收起时隐藏，呼出时显示
+    expect(
+      resolvePlayerBackVisible({ ...base, locked: false, controlsShown: false }),
+    ).toBe(false);
+    expect(
+      resolvePlayerBackVisible({ ...base, locked: false, controlsShown: true }),
+    ).toBe(true);
+  });
+});
+
+describe("播放器锁定态底栏彻底隐藏样式契约", () => {
+  const playerSource = readSource("components/Anime/Player/Player.vue");
+  const styleSource = playerSource.slice(playerSource.indexOf("<style>"));
+
+  it("自定义底栏 padding / 渐变只在未锁定态生效，不覆盖 Artplayer 原生 .art-lock 隐藏规则", () => {
+    expect(styleSource).toMatch(
+      /\.art-video-player:not\(\.art-lock\)\s*>\s*\.art-bottom\s*\{[^}]*padding-bottom:\s*10px\s*!important;[^}]*background-image:\s*linear-gradient\(#0000,\s*#0006,\s*#0008\)\s*!important;/s,
+    );
+    // 不允许存在无条件给 .art-bottom 加 padding-bottom / background-image !important 的规则
+    expect(styleSource).not.toMatch(
+      /\.art-video-player\s*>\s*\.art-bottom\s*\{[^}]*(?:padding-bottom|background-image)[^}]*\}/s,
+    );
+  });
+
+  it("锁定态整块隐藏 .art-bottom 与全部子元素（控制栏/进度条/迷你进度条/渐变）并禁用交互", () => {
+    expect(styleSource).toMatch(
+      /\.art-video-player\.art-lock\s*>\s*\.art-bottom\s*\{[^}]*display:\s*none\s*!important;[^}]*opacity:\s*0\s*!important;[^}]*visibility:\s*hidden\s*!important;[^}]*pointer-events:\s*none\s*!important;[^}]*padding:\s*0\s*!important;[^}]*background-image:\s*none\s*!important;/s,
+    );
+    expect(styleSource).toMatch(
+      /\.art-video-player\.art-lock\s*>\s*\.art-bottom\s+\*\s*\{[^}]*opacity:\s*0\s*!important;[^}]*visibility:\s*hidden\s*!important;[^}]*pointer-events:\s*none\s*!important;/s,
+    );
+  });
+
+  it("MobileBack 显隐绑定 lock 事件并读取 isLock 状态", () => {
+    const mobileBack = readSource("components/Anime/Player/MobileBack.vue");
+    expect(mobileBack).toContain('"lock"');
+    expect(mobileBack).toContain("!!currentArt.isLock");
+    expect(mobileBack).toContain("locked: locked.value");
+  });
+
+  it("MobileBack 隐藏态同时禁用内部返回按钮的指针事件（防止 NavBarBackButton 的 pointer-events-auto 穿透误触）", () => {
+    const mobileBack = readSource("components/Anime/Player/MobileBack.vue");
+    const backButton = readSource("components/NavBar/BackButton.vue");
+    // 返回按钮需保留 pointer-events-auto 供 TopNav 的 pointer-events-none 顶栏使用
+    expect(backButton).toContain("pointer-events-auto");
+    // 隐藏态容器必须用更高优先级的后代选择器把内部按钮的 pointer-events 压回 none
+    expect(mobileBack).toContain(
+      "'pointer-events-none opacity-0 [&_button]:pointer-events-none'",
+    );
+  });
 });
 
 describe("认证流程页返回兜底", () => {
