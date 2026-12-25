@@ -47,7 +47,7 @@ const isHighlighted = computed(() => props.highlighted ?? isActive.value);
 
 const target = computed(() => ({ name: props.name }));
 
-// 一级底栏互切用 replace；一级页 → 后台属于进入二级页，仍用 push
+// 5 个一级页（含管理后台）互切统一用 replace，不累积历史栈
 const replaceHistory = computed(
   () =>
     resolveNavigationMode(route, { name: props.name, path: "" }) === "replace",

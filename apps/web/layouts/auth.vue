@@ -1,8 +1,8 @@
 <template>
-  <div class="flex max-w-[2560px] mx-auto">
+  <div class="app-viewport mx-auto flex max-w-[2560px]">
     <!-- 当前路由的界面；直接复用统一悬浮顶栏（无标题模式，仅保留同规格返回圆钮） -->
-    <NScrollbar class="h-screen mx-auto w-full">
-      <div class="flex min-h-screen flex-col">
+    <NScrollbar class="app-scroll-viewport app-viewport mx-auto w-full">
+      <div class="app-viewport-min flex flex-col">
         <!-- 与 default layout + ContainerPage 同源的左侧栏偏移与容器约束，保证返回圆钮坐标全站一致，同时渐变层铺满视口宽度 -->
         <NavBarTopNav
           class="lg:pl-[84px]"

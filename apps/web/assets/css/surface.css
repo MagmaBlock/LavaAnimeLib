@@ -32,6 +32,44 @@
   --radius-pill: 9999px;
 }
 
+/*
+ * 全站单一滚动契约：
+ * 手机浏览器带地址栏/底栏时 100vh 高于真实可见视口，会让外层壳自身可被原生滚动，
+ * 触底滚动链再把整壳推上去、顶栏跟着被滑出屏幕，形成「内层 NScrollbar + 外层 window」双重滚动。
+ * 这里把 html/body/#__nuxt 严格锁定在真实可见视口（100dvh，旧浏览器回退 100vh），
+ * 并禁用根节点自身滚动与滚动链穿透；页面滚动统一交给各 layout 中唯一的 NScrollbar。
+ */
+html {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body,
+#__nuxt {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* 应用壳 / 固定导航 / 主滚动容器统一使用真实可见视口高度 */
+.app-viewport {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.app-viewport-min {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* 主滚动容器：触底/顶部都不把滚动链交给外层（根节点已锁死，双保险） */
+.app-scroll-viewport > .n-scrollbar-container {
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+
 :root {
   --surface-control: #f0f1f3;
   --surface-control-hover: #e6e8ec;

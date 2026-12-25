@@ -1,9 +1,9 @@
 <template>
-  <div class="flex max-w-[2560px] mx-auto">
+  <div class="app-viewport mx-auto flex max-w-[2560px]">
     <!-- 导航栏 -->
-    <NavBar class="fixed h-screen z-50" />
+    <NavBar class="app-viewport fixed z-50" />
     <!-- 当前路由的界面 -->
-    <NScrollbar class="h-screen mx-auto">
+    <NScrollbar class="app-scroll-viewport app-viewport mx-auto">
       <div class="mobile-pad-bottom-none lg:pb-0 lg:pl-[84px]">
         <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
           <template #head>
