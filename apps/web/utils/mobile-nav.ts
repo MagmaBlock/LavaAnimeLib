@@ -163,6 +163,125 @@ export function computePillSlotMetrics(
   };
 }
 
+export const TAB_DRAG_THRESHOLD_PX = 6;
+
+export interface TabDragTrack {
+  count: number;
+  insetPx: number;
+  innerWidth: number;
+  slotWidth: number;
+  maxOffsetPx: number;
+}
+
+/** 底栏拖动轨道几何：横向可用宽度 = 胶囊外宽 - 左右内缩，每槽等宽，位移原地起算（0 表示第一格左缘）。 */
+export function computeTabDragTrack(
+  containerWidthPx: number,
+  count: number,
+  insetPx = 6,
+): TabDragTrack {
+  const safeCount = Math.max(1, Math.floor(count) || 1);
+  const safeWidth =
+    Number.isFinite(containerWidthPx) && containerWidthPx > 0
+      ? containerWidthPx
+      : 0;
+  const safeInset =
+    Number.isFinite(insetPx) && insetPx >= 0 ? insetPx : 6;
+  const innerWidth = Math.max(0, safeWidth - safeInset * 2);
+  const slotWidth = innerWidth / safeCount;
+  return {
+    count: safeCount,
+    insetPx: safeInset,
+    innerWidth,
+    slotWidth,
+    maxOffsetPx: Math.max(0, (safeCount - 1) * slotWidth),
+  };
+}
+
+/** 指针按住后是否已进入横向拖动（超过 6px 且横向位移占主导，避免误触纵向滚动）。 */
+export function shouldBeginTabDrag(
+  deltaX: number,
+  deltaY: number,
+  thresholdPx = TAB_DRAG_THRESHOLD_PX,
+): boolean {
+  const dx = Number.isFinite(deltaX) ? Math.abs(deltaX) : 0;
+  const dy = Number.isFinite(deltaY) ? Math.abs(deltaY) : 0;
+  const threshold =
+    Number.isFinite(thresholdPx) && thresholdPx >= 0
+      ? thresholdPx
+      : TAB_DRAG_THRESHOLD_PX;
+  return dx > threshold && dx > dy;
+}
+
+/**
+ * 拖动时内胶囊的 1:1 像素位移：从起手槽位左缘加上手指位移，并严格夹紧在轨道 [0, maxOffset] 内。
+ */
+export function resolveTabDragOffset(
+  startIndex: number,
+  deltaX: number,
+  containerWidthPx: number,
+  count: number,
+  insetPx = 6,
+) {
+  const track = computeTabDragTrack(containerWidthPx, count, insetPx);
+  const safeIndex = Number.isFinite(startIndex)
+    ? Math.min(Math.max(Math.round(startIndex), 0), track.count - 1)
+    : 0;
+  const startOffsetPx = safeIndex * track.slotWidth;
+  const safeDeltaX = Number.isFinite(deltaX) ? deltaX : 0;
+  const offsetPx = Math.min(
+    Math.max(startOffsetPx + safeDeltaX, 0),
+    track.maxOffsetPx,
+  );
+  return {
+    track,
+    startIndex: safeIndex,
+    startOffsetPx,
+    offsetPx,
+  };
+}
+
+/** 根据内胶囊左缘像素位移求最近槽位（左缘 + 半槽宽 = 胶囊中心，对槽位中心四舍五入）。 */
+export function computeTabIndexFromOffset(
+  offsetPx: number,
+  containerWidthPx: number,
+  count: number,
+  insetPx = 6,
+): number {
+  const track = computeTabDragTrack(containerWidthPx, count, insetPx);
+  if (track.slotWidth <= 0) return 0;
+  const safeOffset = Number.isFinite(offsetPx) ? offsetPx : 0;
+  return Math.min(
+    track.count - 1,
+    Math.max(0, Math.round(safeOffset / track.slotWidth)),
+  );
+}
+
+/** 一次拖动指针位移对应的轨道像素位移与目标 Tab 下标。 */
+export function resolveTabDragTarget(
+  startIndex: number,
+  deltaX: number,
+  containerWidthPx: number,
+  count: number,
+  insetPx = 6,
+) {
+  const resolved = resolveTabDragOffset(
+    startIndex,
+    deltaX,
+    containerWidthPx,
+    count,
+    insetPx,
+  );
+  return {
+    ...resolved,
+    targetIndex: computeTabIndexFromOffset(
+      resolved.offsetPx,
+      containerWidthPx,
+      count,
+      insetPx,
+    ),
+  };
+}
+
 export interface SafeBackOptions {
   historyBack?: unknown;
   fallback?: unknown;

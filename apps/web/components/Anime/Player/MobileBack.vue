@@ -31,7 +31,6 @@ const props = withDefaults(
 
 const breakpoints = useBreakpoints(breakpointsTailwind);
 const isDesktop = breakpoints.greaterOrEqual("lg");
-const { back } = useSafeBack();
 
 const controlsShown = ref(true);
 const playing = ref(false);
@@ -155,10 +154,6 @@ const visible = computed(() => {
     playerError: playerError.value,
   });
 });
-
-const handleBack = () => {
-  back(props.fallback);
-};
 </script>
 
 <template>
@@ -169,23 +164,24 @@ const handleBack = () => {
       class="pointer-events-none absolute inset-x-0 top-0 z-30 h-20 bg-gradient-to-b from-black/40 via-black/10 to-transparent transition-opacity duration-200"
       :class="visible ? 'opacity-100' : 'opacity-0'"
     ></div>
-    <button
-      type="button"
-      aria-label="返回"
-      class="glass-player-back-btn grid h-10 w-10 place-items-center rounded-pill transition-opacity duration-200"
+    <div
+      class="transition-opacity duration-200"
       :class="[
         floating
           ? 'fixed left-3 top-[calc(12px+env(safe-area-inset-top,0px))] z-40'
           : 'absolute left-3 top-[calc(12px+env(safe-area-inset-top,0px))] z-40',
         visible ? 'opacity-100' : 'pointer-events-none opacity-0',
       ]"
-      :tabindex="visible ? 0 : -1"
-      :aria-hidden="!visible"
-      @click.stop="handleBack"
+      @click.stop
       @pointerdown.stop
       @touchstart.stop
     >
-      <Icon name="material-symbols:chevron-left" size="24" class="-ml-0.5" />
-    </button>
+      <NavBarBackButton
+        variant="overlay"
+        :fallback="fallback"
+        :tabindex="visible ? 0 : -1"
+        :aria-hidden="!visible"
+      />
+    </div>
   </template>
 </template>

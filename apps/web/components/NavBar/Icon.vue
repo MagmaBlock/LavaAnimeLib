@@ -4,6 +4,7 @@
       :to="target"
       :replace="replaceHistory"
       :aria-current="isActive ? 'page' : undefined"
+      draggable="false"
       class="block text-center duration-200"
     >
       <div :class="innerClass">
@@ -31,14 +32,18 @@ const props = withDefaults(
   defineProps<{
     title?: string;
     name?: string;
+    /** 拖动底栏时由父级传入实时悬停高亮；null 表示跟随当前路由激活态 */
+    highlighted?: boolean | null;
   }>(),
   {
     title: "图标",
     name: "index",
+    highlighted: null,
   },
 );
 
 const isActive = computed(() => isNavItemActive(props.name, route));
+const isHighlighted = computed(() => props.highlighted ?? isActive.value);
 
 const target = computed(() => ({ name: props.name }));
 
@@ -50,7 +55,7 @@ const replaceHistory = computed(
 
 const innerClass = computed(() => [
   "mobile-tab-item flex h-[52px] flex-col items-center justify-center rounded-pill lg:mx-2 lg:h-auto lg:rounded-control lg:py-2 lg:hover:bg-zinc-200 lg:dark:hover:bg-zinc-800",
-  isActive.value
+  isHighlighted.value
     ? "text-zinc-900 dark:text-white lg:text-blue-600 lg:dark:text-blue-500"
     : "text-zinc-500 dark:text-zinc-400",
 ]);

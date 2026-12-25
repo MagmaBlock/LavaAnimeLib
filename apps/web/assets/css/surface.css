@@ -140,6 +140,51 @@ html .n-drawer.full-bleed-drawer {
  * 移动端原生 App 化悬浮导航与统一顶栏轻质感表面（仅使用 5 档语义圆角，色散/折射零特效）。
  */
 
+/* 悬浮顶栏：容器本身完全透明，仅由顶部向下多段平滑淡出的纯渐变层承托，无硬底边/无整条模糊 */
+.nav-page-header-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(100% + 32px);
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.985) 12%,
+    rgba(255, 255, 255, 0.92) 26%,
+    rgba(255, 255, 255, 0.74) 44%,
+    rgba(255, 255, 255, 0.46) 62%,
+    rgba(255, 255, 255, 0.2) 80%,
+    rgba(255, 255, 255, 0.06) 92%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+html.dark .nav-page-header-fade {
+  background: linear-gradient(
+    to bottom,
+    #101014 0%,
+    rgba(16, 16, 20, 0.985) 12%,
+    rgba(16, 16, 20, 0.92) 26%,
+    rgba(16, 16, 20, 0.74) 44%,
+    rgba(16, 16, 20, 0.46) 62%,
+    rgba(16, 16, 20, 0.2) 80%,
+    rgba(16, 16, 20, 0.06) 92%,
+    rgba(16, 16, 20, 0) 100%
+  );
+}
+
+/* 顶栏标题：18–20px / 600 字重，加极克制的微阴影保障滑过亮/暗内容时可读 */
+.nav-page-title {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.62);
+}
+
+html.dark .nav-page-title {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.46);
+}
+
 /* 顶栏/菜单通用 40px 磨砂圆形按钮 */
 .glass-circle-btn {
   background-color: rgba(255, 255, 255, 0.88);
@@ -195,11 +240,26 @@ html.dark .glass-circle-btn:active {
   background-color: rgba(255, 255, 255, 0.88);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   backdrop-filter: blur(22px) saturate(160%);
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
   box-shadow:
     inset 0 0 0 1px rgba(15, 23, 42, 0.07),
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 8px 28px rgba(15, 23, 42, 0.09),
     0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.mobile-tabbar-pill.is-dragging {
+  cursor: grabbing;
+}
+
+.mobile-tabbar-pill a {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 html.dark .mobile-tabbar-pill {
@@ -214,10 +274,15 @@ html.dark .mobile-tabbar-pill {
 .mobile-tabbar-indicator {
   background-color: rgba(0, 0, 0, 0.08);
   transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.18s ease;
   will-change: transform;
+}
+
+/* 按住拖动中取消过渡延迟，内胶囊 1:1 实时跟手（JS 写入 translate3d + 轻微浮起 scale） */
+.mobile-tabbar-indicator.is-dragging {
+  transition: none !important;
 }
 
 html.dark .mobile-tabbar-indicator {
@@ -240,6 +305,12 @@ html.dark .mobile-tab-item:active {
   background-color: rgba(255, 255, 255, 0.09);
 }
 
+/* 拖动期间不保留起手项的按压缩放/底块，只做实时高亮预览 */
+.mobile-tabbar-pill.is-dragging .mobile-tab-item:active {
+  transform: none;
+  background-color: transparent;
+}
+
 /* 播放器画面内叠放的深色磨砂返回钮 */
 .glass-player-back-btn {
   background-color: rgba(0, 0, 0, 0.55);
@@ -258,6 +329,13 @@ html.dark .mobile-tab-item:active {
 .glass-player-back-btn:active {
   transform: scale(0.95);
   background-color: rgba(0, 0, 0, 0.68);
+}
+
+.glass-player-back-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 0 3px rgba(32, 128, 240, 0.45);
 }
 
 .player-back-fade {
