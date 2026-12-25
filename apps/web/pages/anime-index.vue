@@ -154,7 +154,7 @@ export default {
         <VoteBannerCard
           variant="hero"
           placement="index"
-          class="mt-4 w-full max-w-[400px]"
+          class="mt-4 w-full"
         />
       </template>
       <!-- 番剧栅格部分 -->

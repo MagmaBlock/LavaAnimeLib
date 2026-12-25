@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="visible && poll"
-    class="relative isolate h-[128px] w-full max-w-[380px] overflow-hidden rounded-card bg-[#F3F5F7] text-gray-900 dark:bg-zinc-900 dark:text-zinc-100 sm:h-[136px] sm:max-w-[400px]"
+    class="relative isolate h-[128px] w-full overflow-hidden rounded-card bg-[#F3F5F7] text-gray-900 dark:bg-zinc-900 dark:text-zinc-100 sm:h-[136px]"
   >
     <!-- 20° 旋转的三行动态海报墙，行方向交替、缓慢漂移 -->
     <div
@@ -45,7 +45,7 @@
       v-if="dismissible"
       type="button"
       aria-label="关闭投票提醒"
-      class="absolute right-2.5 top-2.5 z-20 hidden h-6 w-6 items-center justify-center rounded-pill bg-white/80 text-gray-500 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-gray-800 active:scale-95 dark:bg-zinc-800/90 dark:text-gray-300 dark:hover:bg-zinc-700 dark:hover:text-white md:inline-flex"
+      class="absolute right-2.5 top-2.5 z-20 hidden h-6 w-6 items-center justify-center rounded-pill bg-white/80 text-gray-500 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-gray-800 active:scale-95 dark:bg-zinc-800/90 dark:text-gray-300 dark:hover:bg-zinc-700 dark:hover:text-white lg:inline-flex"
       @click.stop.prevent="dismiss"
     >
       <svg viewBox="0 0 20 20" fill="currentColor" class="h-3 w-3" aria-hidden="true">
