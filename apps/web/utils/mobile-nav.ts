@@ -12,6 +12,7 @@ export const MOBILE_PRIMARY_TAB_NAMES = [
   "search-value",
   "anime-index",
   "user",
+  "admin",
 ] as const;
 
 const MOBILE_PRIMARY_SET: ReadonlySet<string> = new Set(MOBILE_PRIMARY_TAB_NAMES);
@@ -49,10 +50,12 @@ export function isAuthRoute(route: RouteLike): boolean {
 }
 
 /**
- * 是否一级 Tab 页（手机显示底部大胶囊栏的 4 个主 Tab 路由）。
+ * 是否一级 Tab 页（手机显示底部大胶囊栏的 5 个主 Tab 路由）。
+ * 管理后台（/admin 与全部 /admin/* 子页）无论手机还是桌面都是一级界面，必须保留底栏；
  * search 按段边界匹配，避免把 /search-bgm 误判为搜索一级页。
  */
 export function isPrimaryMobileRoute(route: RouteLike): boolean {
+  if (isAdminRoute(route)) return true;
   const name = routeNameOf(route);
   if (name) return MOBILE_PRIMARY_SET.has(name);
   const path = pathnameOf(route.path);
@@ -60,20 +63,18 @@ export function isPrimaryMobileRoute(route: RouteLike): boolean {
   return path === "/search" || path.startsWith("/search/");
 }
 
-/** 手机端是否显示底部大胶囊 TabBar（仅一级页） */
+/** 手机端是否显示底部大胶囊 TabBar（仅一级页，管理后台同样保留） */
 export function shouldShowMobileTabBar(route: RouteLike): boolean {
-  return (
-    isPrimaryMobileRoute(route) && !isAdminRoute(route) && !isAuthRoute(route)
-  );
+  return isPrimaryMobileRoute(route) && !isAuthRoute(route);
 }
 
 export type NavigationMode = "push" | "replace";
 
 /**
  * App 式系统返回键历史整理规则：
- * 1. 一级底栏互切：replace，避免返回键在底栏间横跳；
- *    一级页 → 后台属于进入二级页，必须 push，返回键才能退回刚才的一级页。
- * 2. 后台侧栏/抽屉子页互切：replace，按一次返回键直接回到进入后台前的主站页。
+ * 1. 一级底栏互切（主页 / 搜索 / 索引 / 我的 / 后台）：replace，避免返回键在底栏间横跳；
+ *    管理后台同样是一级界面，与另外 4 个一级页互切也用 replace。
+ * 2. 后台侧栏/抽屉子页互切（/admin 与 /admin/*）：replace，可随时切回任意一级页。
  * 3. 个人资料子页（/user/info/*）互切：replace，返回键一步退回 /user。
  * 4. 其余跨层级导航维持 push。
  */
@@ -81,12 +82,7 @@ export function resolveNavigationMode(
   current: RouteLike,
   target: RouteLike,
 ): NavigationMode {
-  if (
-    isPrimaryMobileRoute(current) &&
-    isPrimaryMobileRoute(target) &&
-    !isAdminRoute(current) &&
-    !isAdminRoute(target)
-  ) {
+  if (isPrimaryMobileRoute(current) && isPrimaryMobileRoute(target)) {
     return "replace";
   }
   if (isAdminRoute(current) && isAdminRoute(target)) {

@@ -36,7 +36,7 @@
     </div>
     <!-- 宽屏：左侧常驻导航栏 -->
     <div
-      class="hidden lg:flex flex-col w-[84px] h-full py-10 bg-zinc-50 dark:bg-zinc-900"
+      class="nav-desktop-sidebar hidden lg:flex flex-col w-[84px] h-full py-10 bg-zinc-50 dark:bg-zinc-900"
     >
       <!-- Logo -->
       <div class="grid place-items-center mb-8">
@@ -50,7 +50,7 @@
       </div>
       <!-- 按钮容器 -->
       <div
-        class="flex-1 flex flex-col z-50 select-none overflow-x-hidden overflow-y-auto"
+        class="flex-1 flex flex-col z-50 select-none overflow-hidden"
       >
         <NScrollbar>
           <div class="grid grid-cols-1 gap-y-2">

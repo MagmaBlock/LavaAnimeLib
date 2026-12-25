@@ -1,9 +1,9 @@
 <template>
-  <div class="flex max-w-[2560px] mx-auto">
-    <NavBar class="fixed h-screen z-50" />
-    <div class="lg:pl-[84px] w-full h-screen">
-      <NLayout has-sider class="h-full">
-        <!-- 桌面端侧边栏（保持原生滚动容器，让 AdminSidebar 的菜单区拿到确定高度） -->
+  <div class="app-viewport mx-auto flex max-w-[2560px]">
+    <NavBar class="app-viewport fixed z-50" />
+    <div class="app-viewport flex w-full lg:pl-[84px]">
+      <NLayout has-sider class="admin-layout-shell h-full w-full">
+        <!-- 桌面端侧边栏（NLayout 默认滚动壳已锁定，菜单滚动由 AdminSidebar 内部容器承接） -->
         <NLayoutSider
           v-if="!isMobile && canAccessAdmin"
           collapse-mode="transform"
@@ -32,32 +32,38 @@
         </NDrawer>
 
         <NLayoutContent>
-          <div class="flex h-full flex-col overflow-hidden">
-            <NavBarTopNav
-              v-if="canAccessAdmin && !checkingAdminAccess"
-              :title="adminPageTitle"
-              :fallback="route.name === 'admin' ? '/' : '/admin'"
-              inner-class="px-4 md:px-6 lg:px-8"
-              :sticky="false"
-              class="shrink-0"
-            >
-              <template #trailing>
-                <button
-                  type="button"
-                  class="glass-circle-btn grid h-10 w-10 place-items-center rounded-pill lg:hidden"
-                  aria-label="打开后台菜单"
-                  @click="drawerOpen = !drawerOpen"
+          <!-- 唯一主滚动容器：顶栏置于滚动内容内吸顶透明渐变，滚动内容真实从顶栏背后穿过 -->
+          <NScrollbar
+            ref="scrollbarRef"
+            class="app-scroll-viewport app-viewport w-full"
+          >
+            <div class="w-full">
+              <div class="sticky top-0 z-20">
+                <NavBarTopNav
+                  v-if="canAccessAdmin && !checkingAdminAccess"
+                  :title="adminPageTitle"
+                  :show-back="false"
+                  inner-class="px-4 md:px-6 lg:px-8"
                 >
-                  <Icon
-                    icon="fluent:navigation-24-regular"
-                    width="22"
-                    height="22"
-                  />
-                </button>
-              </template>
-            </NavBarTopNav>
-            <NScrollbar class="min-h-0 flex-1">
-              <div class="mobile-pad-bottom-none px-4 pt-2 md:px-6 lg:p-8 lg:pt-3">
+                  <template #trailing>
+                    <button
+                      type="button"
+                      class="glass-circle-btn grid h-10 w-10 place-items-center rounded-pill lg:hidden"
+                      aria-label="打开后台菜单"
+                      @click="drawerOpen = !drawerOpen"
+                    >
+                      <Icon
+                        icon="fluent:navigation-24-regular"
+                        width="22"
+                        height="22"
+                      />
+                    </button>
+                  </template>
+                </NavBarTopNav>
+              </div>
+              <div
+                class="mobile-pad-bottom-float w-full px-4 pt-2 md:px-6 lg:px-8 lg:pb-8 lg:pt-3"
+              >
                 <div
                   v-if="checkingAdminAccess"
                   class="grid h-[60vh] place-items-center"
@@ -66,8 +72,8 @@
                 </div>
                 <NuxtPage v-else-if="canAccessAdmin" />
               </div>
-            </NScrollbar>
-          </div>
+            </div>
+          </NScrollbar>
         </NLayoutContent>
       </NLayout>
     </div>
@@ -85,6 +91,7 @@ const router = useRouter();
 const route = useRoute();
 const userStore = useUser();
 
+const scrollbarRef = ref<{ scrollTo: (...args: any[]) => void } | null>(null);
 const isMobile = ref(typeof window !== "undefined" ? window.innerWidth < 1024 : false);
 const drawerOpen = ref(false);
 const checkingAdminAccess = ref(true);
@@ -99,11 +106,14 @@ useCloseWatcher(
 
 const adminPageTitle = computed(() => getAdminRouteTitle(route));
 
+// 页面主滚动容器为 NScrollbar 而非 window，后台子页互切（同 layout）时回顶
 watch(
   () => route.path,
   () => {
+    scrollbarRef.value?.scrollTo({ top: 0 });
     drawerOpen.value = false;
   },
+  { flush: "post" },
 );
 
 type UserInfoLike = {
@@ -156,3 +166,13 @@ onUnmounted(() => {
   window.removeEventListener("resize", updateLayout);
 });
 </script>
+
+<style scoped>
+/* NLayout / NLayoutContent / NLayoutSider 默认会生成自带 overflow-y:auto 的原生滚动壳；锁定为不可滚动，
+   让主内容区只保留唯一一套 NScrollbar 滚动，侧栏菜单的滚动由 AdminSidebar 内部自行承接。 */
+.admin-layout-shell :deep(.n-layout-scroll-container),
+.admin-layout-shell :deep(.n-layout-sider-scroll-container) {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+</style>

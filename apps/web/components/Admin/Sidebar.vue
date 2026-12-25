@@ -14,7 +14,7 @@
       </button>
     </div>
     <NDivider class="!my-0" />
-    <div class="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-4">
+    <div class="admin-sidebar-menu flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-4">
       <NMenu
         :value="activeKey"
         :options="menuOptions"

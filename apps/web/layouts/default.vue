@@ -1,10 +1,10 @@
 <template>
-  <div class="flex max-w-[2560px] mx-auto">
+  <div class="app-viewport mx-auto flex max-w-[2560px]">
     <!-- 导航栏 -->
-    <NavBar class="fixed h-screen z-50" />
+    <NavBar class="app-viewport fixed z-50" />
     <!-- 当前路由的界面 -->
     <!-- 手机端: 自动添加底部 padding; 宽屏: 自动添加导航栏宽度的左 padding -->
-    <NScrollbar ref="scrollbarRef" class="h-screen mx-auto">
+    <NScrollbar ref="scrollbarRef" class="app-scroll-viewport app-viewport mx-auto">
       <div
         class="lg:pb-0 lg:pl-[84px]"
         :class="isPrimaryMobileRoute(route) ? 'mobile-pad-bottom-float' : 'mobile-pad-bottom-none'"

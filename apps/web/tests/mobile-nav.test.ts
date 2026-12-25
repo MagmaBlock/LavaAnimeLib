@@ -29,17 +29,34 @@ import {
 } from "../utils/mobile-nav";
 
 describe("一级 / 二级路由分级与底栏显隐", () => {
-  it("仅四个一级 Tab 显示底部大胶囊栏", () => {
+  it("5 个一级 Tab（含管理后台）显示底部大胶囊栏", () => {
     const primaryCases = [
       { name: "index", path: "/" },
       { name: "search-value", path: "/search" },
       { name: "search-value", path: "/search/孤独摇滚" },
       { name: "anime-index", path: "/anime-index" },
       { name: "user", path: "/user" },
+      { name: "admin", path: "/admin" },
+      { name: "admin-vote", path: "/admin/vote" },
+      { name: "admin-user", path: "/admin/user" },
     ];
     for (const route of primaryCases) {
       expect(isPrimaryMobileRoute(route)).toBe(true);
       expect(shouldShowMobileTabBar(route)).toBe(true);
+    }
+    expect(MOBILE_PRIMARY_TAB_NAMES).toEqual([
+      "index",
+      "search-value",
+      "anime-index",
+      "user",
+      "admin",
+    ]);
+
+    // 管理后台全部 16 个板块（含 /admin 与所有 /admin/* 子页）都是一级页，手机端不隐藏底栏
+    for (const name of Object.keys(ADMIN_ROUTE_TITLES)) {
+      const path = name === "admin" ? "/admin" : `/admin/${name.replace(/^admin-/, "")}`;
+      expect(isPrimaryMobileRoute({ name, path })).toBe(true);
+      expect(shouldShowMobileTabBar({ name, path })).toBe(true);
     }
 
     const secondaryCases = [
@@ -60,9 +77,6 @@ describe("一级 / 二级路由分级与底栏显隐", () => {
       { name: "search-bgm-value", path: "/search-bgm/123" },
       { name: "bangumi-wiki-character-id", path: "/bangumi-wiki/character/1" },
       { name: "bangumi-wiki-person-id", path: "/bangumi-wiki/person/1" },
-      { name: "admin", path: "/admin" },
-      { name: "admin-vote", path: "/admin/vote" },
-      { name: "admin-user", path: "/admin/user" },
       { name: "auth-login", path: "/auth/login" },
       { name: "auth-register", path: "/auth/register" },
       { name: "auth-forgot-password", path: "/auth/forgot-password" },
@@ -81,6 +95,10 @@ describe("一级 / 二级路由分级与底栏显隐", () => {
     expect(isPrimaryMobileRoute({ path: "/user" })).toBe(true);
     expect(isPrimaryMobileRoute({ path: "/user/invite" })).toBe(false);
     expect(isPrimaryMobileRoute({ path: "/anime/123" })).toBe(false);
+    expect(isPrimaryMobileRoute({ path: "/admin" })).toBe(true);
+    expect(isPrimaryMobileRoute({ path: "/admin/vote?poll=3" })).toBe(true);
+    expect(shouldShowMobileTabBar({ path: "/admin/vote" })).toBe(true);
+    expect(isPrimaryMobileRoute({ path: "/adminfoo" })).toBe(false);
   });
 
   it("后台路由识别与高亮规则", () => {
@@ -95,9 +113,13 @@ describe("一级 / 二级路由分级与底栏显隐", () => {
     expect(isNavItemActive("anime-index", { name: "anime-la", path: "/anime/1" })).toBe(false);
     expect(isNavItemActive("admin", { name: "admin-user", path: "/admin/user" })).toBe(true);
 
-    const tabsWithAdmin = [...MOBILE_PRIMARY_TAB_NAMES, "admin"];
+    const tabsWithAdmin = [...MOBILE_PRIMARY_TAB_NAMES];
+    expect(tabsWithAdmin).toEqual(["index", "search-value", "anime-index", "user", "admin"]);
     expect(computeActiveTabIndex(tabsWithAdmin, { name: "index", path: "/" })).toBe(0);
     expect(computeActiveTabIndex(tabsWithAdmin, { name: "user", path: "/user" })).toBe(3);
+    expect(computeActiveTabIndex(tabsWithAdmin, { name: "admin", path: "/admin" })).toBe(4);
+    expect(computeActiveTabIndex(tabsWithAdmin, { name: "admin-vote", path: "/admin/vote" })).toBe(4);
+    expect(computeActiveTabIndex(tabsWithAdmin, { path: "/admin/vote" })).toBe(4);
   });
 
   it("后台 16 个子页与个人信息 4 个子页都有明确顶栏标题", () => {
@@ -304,9 +326,10 @@ describe("App 式系统返回键历史整理规则 replace vs push", () => {
     { name: "search-value", path: "/search" },
     { name: "anime-index", path: "/anime-index" },
     { name: "user", path: "/user" },
+    { name: "admin", path: "/admin" },
   ];
 
-  it("一级底栏互切统一 replace，连续切换不增加 history.length", () => {
+  it("5 个一级页（含管理后台）互切统一 replace，连续切换不增加 history.length", () => {
     for (const from of primaryRoutes) {
       for (const to of primaryRoutes) {
         if (from.name === to.name) continue;
@@ -316,17 +339,24 @@ describe("App 式系统返回键历史整理规则 replace vs push", () => {
     // 仅按 path 判定（name 缺失）同样生效
     expect(resolveNavigationMode({ path: "/" }, { path: "/search/xx" })).toBe("replace");
     expect(resolveNavigationMode({ path: "/user" }, { path: "/anime-index" })).toBe("replace");
+    expect(resolveNavigationMode({ path: "/" }, { path: "/admin" })).toBe("replace");
+    expect(resolveNavigationMode({ path: "/admin/vote" }, { path: "/user" })).toBe("replace");
   });
 
-  it("从一级页点管理员「后台」属于进入二级页，必须 push", () => {
+  it("管理后台是一级界面：从任一一级页进入后台以及后台切回其他一级页均为 replace", () => {
     for (const from of primaryRoutes) {
-      expect(resolveNavigationMode(from, { name: "admin", path: "/admin" })).toBe("push");
-      expect(resolveNavigationMode(from, { name: "admin" })).toBe("push");
-      expect(resolveNavigationMode(from, { path: "/admin" })).toBe("push");
+      expect(resolveNavigationMode(from, { name: "admin", path: "/admin" })).toBe("replace");
+      expect(resolveNavigationMode(from, { name: "admin", path: "" })).toBe("replace");
+      expect(resolveNavigationMode(from, { path: "/admin" })).toBe("replace");
+    }
+    for (const to of primaryRoutes) {
+      if (to.name === "admin") continue;
+      expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, to)).toBe("replace");
+      expect(resolveNavigationMode({ name: "admin", path: "/admin" }, to)).toBe("replace");
     }
   });
 
-  it("后台侧栏 / 抽屉内互切统一 replace，按一次返回键回到进入后台前的主站页", () => {
+  it("后台侧栏 / 抽屉内互切统一 replace，可随时切回任意一级页", () => {
     expect(resolveNavigationMode({ name: "admin", path: "/admin" }, { name: "admin-vote", path: "/admin/vote" })).toBe("replace");
     expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, { name: "admin-anime", path: "/admin/anime" })).toBe("replace");
     expect(resolveNavigationMode({ path: "/admin/vote" }, { path: "/admin/drive" })).toBe("replace");
@@ -358,7 +388,9 @@ describe("App 式系统返回键历史整理规则 replace vs push", () => {
     expect(resolveNavigationMode({ name: "index", path: "/" }, { name: "help", path: "/help" })).toBe("push");
     expect(resolveNavigationMode({ name: "user", path: "/user" }, { name: "user-invite", path: "/user/invite" })).toBe("push");
     expect(resolveNavigationMode({ name: "help", path: "/help" }, { name: "about-update", path: "/about/update" })).toBe("push");
-    expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, { name: "index", path: "/" })).toBe("push");
+    expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, { name: "help", path: "/help" })).toBe("push");
+    expect(resolveNavigationMode({ name: "admin-vote", path: "/admin/vote" }, { name: "user-info-name", path: "/user/info/name" })).toBe("push");
+    expect(resolveNavigationMode({ name: "help", path: "/help" }, { name: "admin", path: "/admin" })).toBe("push");
   });
 
   it("源码契约：底栏 / 后台侧栏与快捷入口 / 资料菜单落地统一规则，播放页切集坚持 replace", () => {
@@ -393,6 +425,8 @@ describe("App 式系统返回键历史整理规则 replace vs push", () => {
     ).toEqual({ type: "replace", to: "/admin" });
     const adminLayout = readSource("layouts/admin.vue");
     expect(adminLayout).not.toContain(':always-fallback="route.name !== \'admin\'"');
+    expect(adminLayout).toContain(':show-back="false"');
+    expect(adminLayout).not.toContain("fallback=");
   });
 });
 
@@ -555,8 +589,11 @@ describe("悬浮顶栏透明渐变、公共返回按钮与登录页复用源码�
     expect(topNav).toContain("font-semibold");
     expect(topNav).not.toContain("text-[22px]");
     expect(topNav).not.toContain("font-bold");
-    expect(topNav).toContain('v-if="$slots.trailing"');
+    expect(topNav).toContain("v-if=\"$slots.trailing\"");
     expect(topNav).toContain('class="pointer-events-auto flex shrink-0 items-center gap-2"');
+    expect(topNav).toContain('v-if="showBack"');
+    expect(topNav).toContain("showBack?: boolean");
+    expect(topNav).toContain("showBack: true");
   });
 
   it("surface.css 顶层渐变多段 alpha 平滑衰减且无整条模糊；底栏支持 touch-action 与拖动去延迟", () => {
@@ -664,5 +701,83 @@ describe("悬浮顶栏透明渐变、公共返回按钮与登录页复用源码�
       (file) => file !== "components/NavBar/BackButton.vue" && /aria-label="返回"/.test(readSource(file)),
     );
     expect(handWritten).toEqual([]);
+  });
+});
+
+describe("全站单一滚动架构与后台一级页透明顶栏源码契约", () => {
+  const layoutFiles = [
+    "layouts/default.vue",
+    "layouts/admin.vue",
+    "layouts/user-info.vue",
+    "layouts/auth.vue",
+  ];
+
+  it("根节点锁定 100dvh（回退 100vh）且禁用原生滚动与滚动链", () => {
+    const css = readSource("assets/css/surface.css");
+    expect(css).toMatch(/html\s*\{[^}]*height:\s*100vh;[^}]*height:\s*100dvh;/s);
+    expect(css).toMatch(/html\s*\{[^}]*overflow:\s*hidden;/s);
+    expect(css).toMatch(/html\s*\{[^}]*overscroll-behavior:\s*none;/s);
+    expect(css).toMatch(/body,\s*#__nuxt\s*\{[^}]*height:\s*100%;[^}]*overflow:\s*hidden;[^}]*overscroll-behavior:\s*none;/s);
+    expect(css).toMatch(/\.app-viewport\s*\{[^}]*height:\s*100vh;[^}]*height:\s*100dvh;/s);
+    expect(css).toMatch(/\.app-scroll-viewport\s*>\s*\.n-scrollbar-container\s*\{[^}]*overscroll-behavior:\s*none;/s);
+  });
+
+  it("4 套布局统一单一 NScrollbar 滚动，不再使用 h-screen / min-h-screen / 100vh", () => {
+    for (const file of layoutFiles) {
+      const source = readSource(file);
+      expect(source, file).not.toMatch(/\bh-screen\b/);
+      expect(source, file).not.toMatch(/\bmin-h-screen\b/);
+      expect(source, file).not.toContain("100vh");
+      expect(source, file).toContain("app-viewport");
+      expect(source, file).toContain("<NScrollbar");
+      expect(source, file).toContain("app-scroll-viewport");
+      expect(source, file).toContain("app-viewport");
+      expect(source.match(/<NScrollbar\b/g) ?? [], file).toHaveLength(1);
+    }
+    const css = readSource("assets/css/surface.css");
+    expect(css).toContain(".mobile-pad-bottom-float");
+    expect(css).toContain(".mobile-pad-bottom-none");
+  });
+
+  it("管理后台顶栏在唯一滚动容器内吸顶（透明渐变），不再放在滚动容器外裁切内容", () => {
+    const admin = readSource("layouts/admin.vue");
+    const scrollIndex = admin.indexOf("<NScrollbar");
+    const topNavIndex = admin.indexOf("<NavBarTopNav");
+    expect(scrollIndex).toBeGreaterThan(-1);
+    expect(topNavIndex).toBeGreaterThan(scrollIndex);
+    expect(admin).toContain('class="sticky top-0 z-20"');
+    expect(admin).not.toContain(':sticky="false"');
+    expect(admin).not.toContain("shrink-0");
+    expect(admin).toContain(':show-back="false"');
+    expect(admin).toContain('aria-label="打开后台菜单"');
+    expect(admin).toContain("glass-circle-btn");
+    expect(admin).toContain("useCloseWatcher(");
+    // 管理后台作为一级页，手机端需恢复底栏留白
+    expect(admin).toContain("mobile-pad-bottom-float");
+    expect(admin).not.toContain("mobile-pad-bottom-none");
+    // 唯一主滚动容器内不再嵌套第二个纵向滚动壳
+    expect(admin).not.toContain("overflow-y-auto");
+    expect(admin.match(/<NScrollbar/g) ?? []).toHaveLength(1);
+    // NLayout 自带的原生滚动壳必须锁定，避免出现第二套可滚动容器
+    expect(admin).toContain("admin-layout-shell");
+    expect(admin).toMatch(/\.admin-layout-shell\s*:deep\(\.n-layout-scroll-container\)[\s\S]*?overflow:\s*hidden\s*!important;/);
+    expect(admin).toMatch(/\.admin-layout-shell\s*:deep\(\.n-layout-sider-scroll-container\)\s*\{[^}]*overflow:\s*hidden\s*!important;/s);
+  });
+
+  it("底栏在管理后台高亮第 5 项并支持拖动 replace 切回其他一级页", () => {
+    const navBar = readSource("components/NavBar/index.vue");
+    expect(navBar).toContain("isAdmin.value");
+    expect(navBar).toContain('name: "admin"');
+    expect(navBar).toContain("grid-cols-5");
+    expect(navBar).toContain("shouldShowMobileTabBar(route)");
+    expect(readSource("components/NavBar/Icon.vue")).toContain("5 个一级页（含管理后台）互切统一用 replace");
+    const sidebar = readSource("components/Admin/Sidebar.vue");
+    expect(sidebar).toContain('overflow-y-auto overscroll-contain');
+  });
+
+  it("个人资料双栏容器允许网格列收缩，内部横向标签条不会撑出页面横向溢出", () => {
+    const split = readSource("components/Container/Page/LeftMenuRightContent.vue");
+    expect(split).toMatch(/class="min-w-0 lg:col-span-1 xl:col-span-2/);
+    expect(split).toMatch(/class="min-w-0 lg:col-span-2 xl:col-span-5"/);
   });
 });

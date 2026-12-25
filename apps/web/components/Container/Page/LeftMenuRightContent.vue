@@ -4,12 +4,13 @@
 <template>
   <div class="grid lg:grid-cols-3 xl:grid-cols-7 gap-4 lg:gap-12">
     <!-- 由于 Grid 布局默认将所有子元素拉伸至总高，因此我们在这里使用 self-start 来让元素向上对齐 -->
-    <div class="lg:col-span-1 xl:col-span-2 lg:self-start lg:sticky lg:top-8">
+    <!-- min-w-0：允许网格列收缩到视口内，内部横向滚动条（如个人资料子页顶部标签）只在自己容器内滚动，不撑宽整页 -->
+    <div class="min-w-0 lg:col-span-1 xl:col-span-2 lg:self-start lg:sticky lg:top-8">
       <slot name="left"></slot>
 
       <slot name="foot" v-if="width >= 1024"></slot>
     </div>
-    <div class="lg:col-span-2 xl:col-span-5">
+    <div class="min-w-0 lg:col-span-2 xl:col-span-5">
       <slot name="right"></slot>
 
       <slot name="foot" v-if="width < 1024"></slot>

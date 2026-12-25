@@ -10,6 +10,7 @@
       :class="innerClass"
     >
       <NavBarBackButton
+        v-if="showBack"
         :fallback="fallback"
         :back="back"
         :always-fallback="alwaysFallback"
@@ -41,6 +42,8 @@ withDefaults(
     alwaysFallback?: boolean;
     innerClass?: string;
     sticky?: boolean;
+    /** 一级页顶栏（如管理后台）不展示二级页返回箭头，仅保留标题与右侧入口 */
+    showBack?: boolean;
   }>(),
   {
     title: "",
@@ -49,6 +52,7 @@ withDefaults(
     alwaysFallback: false,
     innerClass: "px-4 sm:px-6 md:px-8",
     sticky: true,
+    showBack: true,
   },
 );
 
