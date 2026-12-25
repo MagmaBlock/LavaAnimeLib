@@ -442,7 +442,7 @@
             </div>
 
             <article
-              class="surface-card relative flex items-stretch rounded-card transition"
+              class="surface-card relative flex items-stretch overflow-hidden rounded-card transition"
               :class="optionCardClass(option, index)"
             >
               <!-- 左侧整块详情热区：排名 + 封面 + 标题/元信息/进度条（全高） -->
@@ -547,30 +547,36 @@
                 </span>
               </button>
 
-              <!-- 右侧整块全高勾选热区（仅未截止）：内部 span 渲染视觉按钮，避免嵌套 button -->
+              <!-- 右侧整块动作块（仅未截止）：整块即操作区，图标 + 文字纵向居中，不再内嵌小按钮盒 -->
               <button
                 v-if="effectivePhase !== 'closed'"
                 type="button"
-                class="group/vote relative flex w-[90px] shrink-0 cursor-pointer items-center justify-center self-stretch rounded-r-card border-l border-black/[0.05] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/50 disabled:cursor-not-allowed dark:border-white/[0.06] sm:w-[112px]"
+                class="flex w-[84px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 self-stretch border-l text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-not-allowed sm:w-[104px]"
                 :class="voteZoneClass(option.id)"
                 :disabled="!canInteract"
                 :aria-pressed="isSelected(option.id)"
                 :aria-label="voteZoneAriaLabel(option)"
                 @click="toggleOption(option.id)"
               >
-                <span
-                  aria-hidden="true"
-                  class="pointer-events-none flex h-[34px] w-[76px] items-center justify-center rounded-control text-xs font-medium transition duration-150 group-active/vote:scale-95 sm:h-[36px] sm:w-[82px] sm:text-[13px]"
-                  :class="[!canInteract ? 'opacity-50' : '', voteActionClass(option.id)]"
-                >
-                  {{
-                    !canInteract
-                      ? "未开始"
-                      : isSelected(option.id)
-                        ? "✓ 已选"
-                        : "想看"
-                  }}
-                </span>
+                <Icon
+                  v-if="!canInteract"
+                  name="fluent:clock-24-regular"
+                  :size="18"
+                  class="shrink-0"
+                />
+                <Icon
+                  v-else-if="isSelected(option.id)"
+                  name="fluent:checkmark-24-regular"
+                  :size="18"
+                  class="shrink-0"
+                />
+                <Icon
+                  v-else
+                  name="fluent:add-24-regular"
+                  :size="18"
+                  class="shrink-0"
+                />
+                <span>{{ voteZoneText(option.id) }}</span>
               </button>
             </article>
           </template>
@@ -1321,19 +1327,19 @@ function voteCountToneClass(index: number, selected: boolean) {
   return "text-gray-700 dark:text-zinc-200";
 }
 
-function voteActionClass(optionId: number) {
-  if (isSelected(optionId)) {
-    return "bg-blue-600 text-white shadow-sm group-hover/vote:bg-blue-700";
-  }
-  return "bg-white text-gray-800 shadow-[0_1px_2px_rgba(0,0,0,0.05)] group-hover/vote:bg-blue-50 group-hover/vote:text-blue-600 dark:bg-zinc-700/80 dark:text-zinc-100 dark:shadow-none dark:group-hover/vote:bg-zinc-700 dark:group-hover/vote:text-blue-300";
+function voteZoneText(optionId: number) {
+  if (!canInteract.value) return "未开始";
+  return isSelected(optionId) ? "已选" : "想看";
 }
 
 function voteZoneClass(optionId: number) {
-  if (!canInteract.value) return "";
-  if (isSelected(optionId)) {
-    return "hover:bg-blue-500/[0.06] dark:hover:bg-blue-400/[0.08]";
+  if (!canInteract.value) {
+    return "border-black/[0.06] bg-black/[0.015] text-gray-400 dark:border-white/[0.06] dark:bg-white/[0.02] dark:text-zinc-500 focus-visible:ring-blue-500/40";
   }
-  return "hover:bg-black/[0.03] dark:hover:bg-white/[0.04]";
+  if (isSelected(optionId)) {
+    return "border-transparent bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-700 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500 dark:active:bg-blue-500 focus-visible:ring-white/90";
+  }
+  return "border-black/[0.06] bg-black/[0.025] text-gray-600 hover:bg-blue-50 hover:text-blue-600 active:bg-blue-100/80 dark:border-white/[0.07] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-blue-500/15 dark:hover:text-blue-300 dark:active:bg-blue-500/25 focus-visible:ring-blue-500/50";
 }
 
 function voteZoneAriaLabel(option: VoteOption) {
