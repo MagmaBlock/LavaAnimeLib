@@ -1,10 +1,7 @@
 <template>
   <div>
     <div class="mb-6 flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">主页头图管理</h1>
-      </div>
+      <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
       <NSpace size="small">
         <NButton @click="add" type="primary" secondary>
           <template #icon>

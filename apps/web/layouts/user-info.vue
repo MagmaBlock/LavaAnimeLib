@@ -3,18 +3,43 @@
     <!-- 导航栏 -->
     <NavBar class="fixed h-screen z-50" />
     <!-- 当前路由的界面 -->
-    <!-- 手机端: 自动添加底部 padding; 宽屏: 自动添加导航栏宽度的左 padding -->
     <NScrollbar class="h-screen mx-auto">
-      <div class="pb-36 lg:pb-0 lg:pl-[84px]">
-        <ContainerPage>
+      <div class="mobile-pad-bottom-none lg:pb-0 lg:pl-[84px]">
+        <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
           <template #head>
-            <NavBarTopNav title="个人信息" />
+            <NavBarTopNav
+              :title="pageTitle"
+              fallback="/user"
+              inner-class="px-6 md:px-8"
+            />
           </template>
           <ContainerPageLeftMenuRightContent>
             <template #left>
-              <NCard :bordered="false" content-style="padding: 0;">
+              <NCard
+                class="hidden lg:block"
+                :bordered="false"
+                content-style="padding: 0;"
+              >
                 <NMenu :options="options" @update:value="handlSelect" />
               </NCard>
+              <div
+                class="flex gap-2 overflow-x-auto pb-1 lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                <button
+                  v-for="item in options"
+                  :key="String(item.key)"
+                  type="button"
+                  class="shrink-0 whitespace-nowrap rounded-pill px-3.5 py-1.5 text-sm transition"
+                  :class="
+                    route.path === item.key
+                      ? 'bg-blue-100 font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+                      : 'surface-control text-zinc-600 dark:text-zinc-300'
+                  "
+                  @click="handlSelect(String(item.key), item)"
+                >
+                  {{ item.label }}
+                </button>
+              </div>
             </template>
             <template #right>
               <NCard :bordered="false">
@@ -31,10 +56,14 @@
   </div>
 </template>
 
-<script setup lang="tsx">
+<script setup lang="ts">
 import type { MenuOption } from "naive-ui";
+import { getUserInfoRouteTitle } from "~/utils/mobile-nav";
 
 const router = useRouter();
+const route = useRoute();
+
+const pageTitle = computed(() => getUserInfoRouteTitle(route));
 
 const options: MenuOption[] = [
   {

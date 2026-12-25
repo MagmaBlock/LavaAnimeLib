@@ -5,7 +5,6 @@
       <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div class="px-1">
           <div class="text-sm text-gray-500 dark:text-gray-400">内容运营</div>
-          <h1 class="mt-0.5 text-xl font-semibold">新番投票管理</h1>
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
             管理站内季度新番收录投票，支持从 Bangumi 导入候选、隐藏/移除候选、实时查看票数与用户备注。
           </p>

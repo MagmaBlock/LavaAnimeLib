@@ -3,12 +3,7 @@
     <div
       class="mb-6 flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between"
     >
-      <div>
-        <div class="text-sm text-gray-500 dark:text-gray-400">站点设置</div>
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">
-          邮件服务
-        </h1>
-      </div>
+      <div class="text-sm text-gray-500 dark:text-gray-400">站点设置</div>
       <NButton type="primary" :loading="saving" @click="save">
         <template #icon>
           <Icon icon="fluent:cloud-arrow-up-24-regular" width="16" height="16" />

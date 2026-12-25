@@ -1,30 +1,40 @@
 <template>
   <ContainerPageMobileFull>
-    <section class="px-4 pb-6 pt-4 text-gray-900 sm:px-0 sm:pt-0 dark:text-gray-100">
-      <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h1 class="text-xl font-semibold">新番放送时间表</h1>
-          <div
-            class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+    <template #head>
+      <NavBarTopNav
+        title="新番时间表"
+        fallback="/"
+        inner-class="px-4 sm:px-6 md:px-8"
+      >
+        <template #trailing>
+          <NButton
+            secondary
+            size="small"
+            :loading="loading"
+            @click="loadSchedule()"
           >
-            <span v-if="data">
-              {{ data.season.year }} · {{ data.season.type }} · 以北京时间显示
-            </span>
-            <span v-else>以北京时间显示</span>
-            <span
-              v-if="data?.stale"
-              class="rounded-xs bg-amber-50 px-1.5 py-0.5 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
-            >
-              当前使用缓存数据
-            </span>
-          </div>
-        </div>
-        <NButton secondary size="small" :loading="loading" @click="loadSchedule()">
-          <template #icon>
-            <Icon name="fluent:arrow-sync-24-regular" />
-          </template>
-          刷新
-        </NButton>
+            <template #icon>
+              <Icon name="fluent:arrow-sync-24-regular" />
+            </template>
+            刷新
+          </NButton>
+        </template>
+      </NavBarTopNav>
+    </template>
+    <section class="px-4 pb-6 pt-2 text-gray-900 sm:px-0 sm:pt-0 dark:text-gray-100">
+      <div
+        class="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+      >
+        <span v-if="data">
+          {{ data.season.year }} · {{ data.season.type }} · 以北京时间显示
+        </span>
+        <span v-else>以北京时间显示</span>
+        <span
+          v-if="data?.stale"
+          class="rounded-xs bg-amber-50 px-1.5 py-0.5 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
+        >
+          当前使用缓存数据
+        </span>
       </div>
 
       <div class="mb-4 flex flex-col gap-2.5">

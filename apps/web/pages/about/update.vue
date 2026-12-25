@@ -1,30 +1,30 @@
 <template>
-  <ContainerPage>
+  <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
     <template #head>
-      <NavBarTopNav title="更新日志" />
+      <NavBarTopNav
+        title="更新日志"
+        fallback="/user"
+        inner-class="px-6 md:px-8"
+      >
+        <template #trailing>
+          <a
+            :href="CHANGELOG_REPO_URL"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="surface-control inline-flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium text-zinc-600 transition dark:text-zinc-300"
+          >
+            <Icon name="material-symbols:code" size="16" />
+            GitHub 仓库
+          </a>
+        </template>
+      </NavBarTopNav>
     </template>
 
     <div class="mx-auto w-full max-w-3xl">
-      <!-- 页头 -->
-      <header class="mb-5 flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h1 class="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
-            更新日志
-          </h1>
-          <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            熔岩番剧库最近的功能迭代与问题修复
-          </p>
-        </div>
-        <a
-          :href="CHANGELOG_REPO_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="surface-control inline-flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium text-zinc-600 transition dark:text-zinc-300"
-        >
-          <Icon name="material-symbols:code" size="16" />
-          GitHub 仓库
-        </a>
-      </header>
+      <!-- 页头副标题说明（主标题统一由顶部导航栏展示） -->
+      <p class="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
+        熔岩番剧库最近的功能迭代与问题修复
+      </p>
 
       <!-- 筛选胶囊 -->
       <div

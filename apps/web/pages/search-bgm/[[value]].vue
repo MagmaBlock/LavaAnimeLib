@@ -1,11 +1,14 @@
 <template>
-  <ContainerPage>
+  <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
     <template #head>
-      <NavBarTopNav />
+      <NavBarTopNav
+        title="Bangumi ID 搜索"
+        fallback="/search"
+        inner-class="px-6 md:px-8"
+      />
     </template>
     <ContainerPageLeftMenuRightContent>
       <template #left>
-        <div class="text-lg mb-4 mx-0.5 font-medium">使用 Bangumi ID 搜索</div>
         <NInputGroup>
           <NInput
             v-model:value="bgmID"
@@ -74,7 +77,9 @@ function onlyAllowNumber(value) {
 async function doSearch() {
   if (!bgmID.value) return;
 
-  router.push({ params: { value: bgmID.value } });
+  if (String(route.params.value ?? "") !== String(bgmID.value)) {
+    router.replace({ params: { value: bgmID.value } });
+  }
 
   try {
     let result = await api.get("/v2/anime/bangumi/get", {

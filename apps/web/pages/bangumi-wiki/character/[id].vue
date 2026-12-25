@@ -1,10 +1,14 @@
 <template>
-  <ContainerPage>
+  <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
     <template #head>
-      <NavBarTopNav />
+      <NavBarTopNav
+        title="角色详情"
+        fallback="/"
+        inner-class="px-6 md:px-8"
+      />
     </template>
 
-    <main class="mx-auto w-full max-w-5xl px-4 py-6">
+    <main class="mx-auto w-full max-w-5xl">
       <template v-if="loading">
         <div class="surface-card flex gap-4 bg-[#F4F5F7] p-4 dark:bg-zinc-900 rounded-card">
           <NSkeleton :width="112" :height="112" />

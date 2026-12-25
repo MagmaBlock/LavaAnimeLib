@@ -1,5 +1,14 @@
 <template>
   <div class="flex max-w-[2560px] mx-auto">
+    <!-- 认证流程页：左上角悬浮返回圆钮（底图为照片，使用深色磨砂款） -->
+    <button
+      type="button"
+      aria-label="返回"
+      class="glass-player-back-btn auth-back-btn fixed z-40 grid h-10 w-10 place-items-center rounded-pill"
+      @click.stop="handleBack"
+    >
+      <Icon name="material-symbols:chevron-left" size="24" class="-ml-0.5" />
+    </button>
     <!-- 当前路由的界面 -->
     <!-- 手机端: 自动添加底部 padding; 宽屏: 自动添加导航栏宽度的左 padding -->
     <NScrollbar class="h-screen mx-auto">
@@ -34,7 +43,15 @@
 </template>
 
 <script setup lang="ts">
+import { getAuthRouteFallback } from "~/utils/mobile-nav";
+
 const background = useBackground();
+const route = useRoute();
+const { back } = useSafeBack();
+
+const handleBack = () => {
+  back(getAuthRouteFallback(route));
+};
 
 background.setBackground("/login-background.jpg");
 
@@ -42,3 +59,10 @@ onUnmounted(() => {
   background.resetBackground();
 });
 </script>
+
+<style scoped>
+.auth-back-btn {
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  left: 1rem;
+}
+</style>

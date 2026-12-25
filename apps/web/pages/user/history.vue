@@ -1,9 +1,13 @@
 <template>
-  <ContainerPageMobileFull>
+  <ContainerPageMobileFull body-class="px-4 pb-6 pt-2 sm:px-6 md:px-8">
     <template #head>
-      <NavBarTopNav />
+      <NavBarTopNav
+        title="观看历史"
+        fallback="/user"
+        inner-class="px-4 sm:px-6 md:px-8"
+      />
     </template>
-    <NCard title="观看历史" :bordered="false" embedded>
+    <NCard :bordered="false" embedded>
       <template #header-extra>
         <NButton secondary round size="small" @click="buildPage">
           <template #icon>
@@ -33,12 +37,21 @@
       <!-- 空状态 -->
       <NEmpty v-if="!data.length && !loading" description="什么也没有看过" />
     </NCard>
-    <NBackTop :bottom="120" />
+    <NBackTop :bottom="backTopBottom" />
   </ContainerPageMobileFull>
 </template>
 
 <script setup>
+import { useWindowSize } from "@vueuse/core";
+
 useHead({ title: "观看历史" });
+
+const { width: windowWidth } = useWindowSize();
+const backTopBottom = computed(() =>
+  windowWidth.value < 1024
+    ? "calc(20px + env(safe-area-inset-bottom, 0px))"
+    : 120,
+);
 
 import dayjs from "dayjs";
 

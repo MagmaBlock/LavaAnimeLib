@@ -233,7 +233,7 @@ const register = async () => {
         router.push({ path: "/user" });
       } else {
         // 注册成功但是登录失败？
-        router.push({ path: "/login" });
+        router.push({ path: "/auth/login" });
         message.error("注册成功但是登录失败？不管了，先把你传送到登录页");
       }
     }

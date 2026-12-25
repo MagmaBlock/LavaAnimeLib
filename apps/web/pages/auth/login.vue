@@ -165,7 +165,7 @@ function resolveRedirectTarget() {
 
 function saveSession(token: { value: string; expirationTime: string }) {
   localStorage.setItem("token", JSON.stringify(token));
-  router.push({ path: resolveRedirectTarget() });
+  router.replace({ path: resolveRedirectTarget() });
 }
 
 function showRequestError(error: unknown) {

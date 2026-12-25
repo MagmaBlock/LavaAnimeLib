@@ -1,0 +1,276 @@
+/**
+ * 手机/桌面导航与返回逻辑纯函数工具（零 Vue / Nuxt 依赖，便于 Node 环境单测）。
+ */
+
+export interface RouteLike {
+  name?: string | symbol | null;
+  path: string;
+}
+
+export const MOBILE_PRIMARY_TAB_NAMES = [
+  "index",
+  "search-value",
+  "anime-index",
+  "user",
+] as const;
+
+const MOBILE_PRIMARY_SET: ReadonlySet<string> = new Set(MOBILE_PRIMARY_TAB_NAMES);
+
+function routeNameOf(route: RouteLike): string {
+  return typeof route.name === "string" ? route.name : "";
+}
+
+function pathnameOf(value: string): string {
+  return value.split(/[?#]/, 1)[0] || "/";
+}
+
+/** 是否后台路由（含 /admin 与所有 /admin/* 子页） */
+export function isAdminRoute(route: RouteLike): boolean {
+  const name = routeNameOf(route);
+  if (name) return name === "admin" || name.startsWith("admin-");
+  return route.path === "/admin" || route.path.startsWith("/admin/");
+}
+
+/** 是否认证流程路由（/auth/*） */
+export function isAuthRoute(route: RouteLike): boolean {
+  const name = routeNameOf(route);
+  if (name) return name.startsWith("auth-");
+  return route.path === "/auth" || route.path.startsWith("/auth/");
+}
+
+/**
+ * 是否一级 Tab 页（手机显示底部大胶囊栏的 4 个主 Tab 路由）。
+ * search 按段边界匹配，避免把 /search-bgm 误判为搜索一级页。
+ */
+export function isPrimaryMobileRoute(route: RouteLike): boolean {
+  const name = routeNameOf(route);
+  if (name) return MOBILE_PRIMARY_SET.has(name);
+  const path = pathnameOf(route.path);
+  if (path === "/" || path === "/anime-index" || path === "/user") return true;
+  return path === "/search" || path.startsWith("/search/");
+}
+
+/** 手机端是否显示底部大胶囊 TabBar（仅一级页） */
+export function shouldShowMobileTabBar(route: RouteLike): boolean {
+  return (
+    isPrimaryMobileRoute(route) && !isAdminRoute(route) && !isAuthRoute(route)
+  );
+}
+
+/** 导航 Tab 是否高亮（底栏与桌面左侧栏共用） */
+export function isNavItemActive(itemName: string, route: RouteLike): boolean {
+  if (itemName === "admin") return isAdminRoute(route);
+  const name = routeNameOf(route);
+  if (itemName === "airing-schedule") {
+    return name ? name === "airing-schedule" : pathnameOf(route.path) === "/airing-schedule";
+  }
+  if (name) return name === itemName;
+  const path = pathnameOf(route.path);
+  switch (itemName) {
+    case "index":
+      return path === "/";
+    case "search-value":
+      return path === "/search" || path.startsWith("/search/");
+    case "anime-index":
+      return path === "/anime-index";
+    case "user":
+      return path === "/user";
+    default:
+      return false;
+  }
+}
+
+/** 当前激活 Tab 在 tabNames 中的下标，未匹配返回 -1 */
+export function computeActiveTabIndex(
+  tabNames: readonly string[],
+  route: RouteLike,
+): number {
+  return tabNames.findIndex((name) => isNavItemActive(name, route));
+}
+
+/**
+ * 底栏内激活胶囊样式：宽为单槽宽（扣除左右 inset），用 translateX(n*100%) 精确横移 n 个槽位。
+ */
+export function computeActivePillStyle(
+  activeIndex: number,
+  count: number,
+  insetPx = 6,
+): { width: string; transform: string; opacity: string } {
+  const safeCount = Math.max(1, Math.floor(count) || 1);
+  const valid =
+    Number.isInteger(activeIndex) && activeIndex >= 0 && activeIndex < safeCount;
+  const safeInset = Number.isFinite(insetPx) ? insetPx : 6;
+  return {
+    width: `calc((100% - ${safeInset * 2}px) / ${safeCount})`,
+    transform: `translateX(${(valid ? activeIndex : 0) * 100}%)`,
+    opacity: valid ? "1" : "0",
+  };
+}
+
+/** 计算底栏内胶囊像素几何，便于测试核对 translateX 百分比与实际像素严格对齐 */
+export function computePillSlotMetrics(
+  containerWidthPx: number,
+  count: number,
+  activeIndex: number,
+  insetPx = 6,
+) {
+  const slotWidth = (containerWidthPx - insetPx * 2) / count;
+  return {
+    slotWidth,
+    leftPx: insetPx + activeIndex * slotWidth,
+    rightPx: containerWidthPx - insetPx - (count - 1 - activeIndex) * slotWidth,
+  };
+}
+
+export interface SafeBackOptions {
+  historyBack?: unknown;
+  fallback?: unknown;
+  currentPath?: string;
+  alwaysFallback?: boolean;
+}
+
+export type BackAction = { type: "back" } | { type: "replace"; to: string };
+
+function extractFallbackPath(value: unknown): unknown {
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    "path" in (value as Record<string, unknown>)
+  ) {
+    return (value as Record<string, unknown>).path;
+  }
+  return value;
+}
+
+/** 仅接受同源站内绝对路径（以单个 / 开头，排除 // 外链、反斜杠混淆与控制字符） */
+export function sanitizeInternalPath(value: unknown, fallback = "/"): string {
+  const raw = extractFallbackPath(value);
+  if (typeof raw === "string") {
+    if (
+      raw.startsWith("/") &&
+      !raw.startsWith("//") &&
+      !raw.includes("\\") &&
+      !/[\r\n\0]/.test(raw)
+    ) {
+      return raw;
+    }
+  }
+  return fallback;
+}
+
+/**
+ * 统一安全返回决策：
+ * - alwaysFallback：始终 router.replace 到 fallback（如后台子页统一回 /admin）。
+ * - 有安全站内上一页（Vue Router history.state.back 为同源路径、非 /auth/*、pathname 与当前不同）：router.back()。
+ * - 直达分享链接 / 外部来源 / 会退回登录页 / 同页参数打转：router.replace(fallback)，避免跳出本站或返回死循环。
+ */
+export function resolveBackAction(options: SafeBackOptions): BackAction {
+  const safeFallback = sanitizeInternalPath(options.fallback, "/");
+  if (options.alwaysFallback) {
+    return { type: "replace", to: safeFallback };
+  }
+
+  const historyBack = sanitizeInternalPath(options.historyBack, "");
+  if (!historyBack) {
+    return { type: "replace", to: safeFallback };
+  }
+
+  const backPathname = pathnameOf(historyBack);
+  if (backPathname === "/auth" || backPathname.startsWith("/auth/")) {
+    return { type: "replace", to: safeFallback };
+  }
+
+  const currentPathname = options.currentPath
+    ? pathnameOf(options.currentPath)
+    : "";
+  if (currentPathname && backPathname === currentPathname) {
+    return { type: "replace", to: safeFallback };
+  }
+
+  return { type: "back" };
+}
+
+/** 认证流程页的返回兜底路由：登录页回首页，注册/找回密码回登录页 */
+export function getAuthRouteFallback(route: RouteLike): string {
+  const name = routeNameOf(route);
+  const path = pathnameOf(route.path);
+  if (
+    name === "auth-register" ||
+    name === "auth-forgot-password" ||
+    path === "/auth/register" ||
+    path.startsWith("/auth/forgot-password")
+  ) {
+    return "/auth/login";
+  }
+  return "/";
+}
+
+export const ADMIN_ROUTE_TITLES: Record<string, string> = {
+  admin: "仪表盘",
+  "admin-header": "主页头图",
+  "admin-index-activity": "索引页活动",
+  "admin-vote": "新番投票管理",
+  "admin-site-code": "站点代码",
+  "admin-site-info": "站点信息",
+  "admin-home-collection": "首页推荐位",
+  "admin-mail": "邮件服务",
+  "admin-anime": "番剧编辑",
+  "admin-drive": "存储节点",
+  "admin-file-index": "文件索引",
+  "admin-bangumi-cache": "Bangumi 缓存",
+  "admin-bangumi-image": "封面图镜像",
+  "admin-user": "用户管理",
+  "admin-online": "实时在线",
+  "admin-invite": "邀请码管理",
+};
+
+export function getAdminRouteTitle(route: RouteLike): string {
+  const name = routeNameOf(route);
+  return ADMIN_ROUTE_TITLES[name] ?? "管理员后台";
+}
+
+export const USER_INFO_ROUTE_TITLES: Record<string, string> = {
+  "user-info-avatar": "修改头像",
+  "user-info-name": "修改用户名",
+  "user-info-email": "邮箱管理",
+  "user-info-password": "修改密码",
+};
+
+export function getUserInfoRouteTitle(route: RouteLike): string {
+  const name = routeNameOf(route);
+  return USER_INFO_ROUTE_TITLES[name] ?? "个人信息";
+}
+
+export interface PlayerBackVisibilityInput {
+  controlsShown: boolean;
+  playing: boolean;
+  fullscreen: boolean;
+  fullscreenWeb: boolean;
+  locked: boolean;
+  loading: boolean;
+  hasActiveSource: boolean;
+  noBrowser: boolean;
+  playerError: boolean;
+}
+
+/**
+ * 播放器左上角返回钮显隐规则：
+ * - 全屏（原生或网页全屏）时隐藏，让位全屏控件；
+ * - 加载中 / 无有效播放源 / 需外部播放器 / 播放报错时兜底常显；
+ * - 正常播放时与播放器控制栏显隐严格联动（暂停时控制栏常显 + !playing 双保险）。
+ */
+export function resolvePlayerBackVisible(
+  input: PlayerBackVisibilityInput,
+): boolean {
+  if (input.fullscreen || input.fullscreenWeb) return false;
+  if (
+    input.loading ||
+    !input.hasActiveSource ||
+    input.noBrowser ||
+    input.playerError
+  ) {
+    return true;
+  }
+  if (input.locked) return false;
+  return input.controlsShown || !input.playing;
+}

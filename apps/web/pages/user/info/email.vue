@@ -1,6 +1,5 @@
 <template>
   <div>
-    <NH2>邮箱管理</NH2>
 
     <section class="mt-5">
       <div class="text-xs text-gray-400">当前邮箱</div>

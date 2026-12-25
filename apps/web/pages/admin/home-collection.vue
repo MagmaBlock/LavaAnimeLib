@@ -1,10 +1,7 @@
 <template>
   <div>
     <div class="mb-6 flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">首页推荐位</h1>
-      </div>
+      <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
       <NButton type="primary" :loading="submitting" @click="handleSubmit">
         <template #icon>
           <Icon icon="fluent:cloud-arrow-up-24-regular" width="16" height="16" />

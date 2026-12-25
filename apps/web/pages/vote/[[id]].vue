@@ -1,5 +1,14 @@
 <template>
-  <div class="mx-auto max-w-[1400px] px-4 pb-28 pt-4 text-gray-900 dark:text-zinc-100 sm:px-6 sm:pt-6 md:px-8 md:pt-8">
+  <div class="mx-auto max-w-[1400px] text-gray-900 dark:text-zinc-100">
+    <NavBarTopNav
+      title="新番投票"
+      :fallback="voteTopBarFallback"
+      inner-class="px-4 sm:px-6 md:px-8"
+    />
+    <div
+      class="px-4 pb-0 pt-2 sm:px-6 sm:pt-3 md:px-8 md:pt-4 lg:pb-28"
+      :class="voteActionBarVisible ? 'max-lg:pb-[92px]' : ''"
+    >
     <!-- 加载骨架 -->
     <template v-if="loading">
       <div class="animate-pulse space-y-5">
@@ -591,8 +600,8 @@
 
       <!-- 底部悬浮操作栏（开放/未开始） -->
       <div
-        v-if="effectivePhase !== 'closed'"
-        class="pointer-events-none fixed inset-x-0 bottom-[104px] z-40 px-4 lg:bottom-6 lg:left-[84px] lg:px-8"
+        v-if="voteActionBarVisible"
+        class="vote-action-dock pointer-events-none fixed inset-x-0 z-40 px-4 lg:left-[84px] lg:px-8"
       >
         <div
           class="pointer-events-auto mx-auto flex max-w-[1400px] items-center gap-2.5 rounded-card border border-black/5 bg-white/95 p-2.5 shadow-lg backdrop-blur dark:border-white/10 dark:bg-zinc-900/95 sm:gap-4 sm:p-3"
@@ -938,6 +947,7 @@
         </button>
       </template>
     </UniModal>
+    </div>
   </div>
 </template>
 
@@ -1047,6 +1057,16 @@ const effectivePhase = computed<VotePhase>(() => {
   if (!detail.value) return "upcoming";
   return resolveVotePhase(detail.value.poll, now.value);
 });
+
+/** 底部悬浮投票条是否显示：截止态或无详情时不显示，同时联动底部留白 */
+const voteActionBarVisible = computed(
+  () => detail.value !== null && effectivePhase.value !== "closed",
+);
+
+/** 统一顶栏返回兜底：草稿预览回投票管理后台，普通访问回首页 */
+const voteTopBarFallback = computed(() =>
+  isPreview.value ? "/admin/vote" : "/",
+);
 
 /** 草稿预览允许本地模拟勾选；真实票选仍只允许 open。 */
 const canInteract = computed(
@@ -1715,7 +1735,7 @@ async function loadDetail(options: { silent?: boolean } = {}) {
 
 function switchPoll(id: number) {
   if (!detail.value || id === detail.value.poll.id) return;
-  router.push(`/vote/${id}`);
+  router.replace(`/vote/${id}`);
 }
 
 watch(

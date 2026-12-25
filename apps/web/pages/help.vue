@@ -1,7 +1,11 @@
 <template>
-  <ContainerPage>
+  <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
     <template #head>
-      <NavBarTopNav title="帮助"></NavBarTopNav>
+      <NavBarTopNav
+        title="使用帮助"
+        fallback="/"
+        inner-class="px-6 md:px-8"
+      />
     </template>
     <ContainerPageLeftMenuRightContent>
       <template #left>

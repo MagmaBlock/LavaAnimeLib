@@ -2,7 +2,6 @@
   <div>
     <div class="mb-6 px-3">
       <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
-      <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">文件索引</h1>
     </div>
 
     <NTabs v-model:value="activeTab" type="line" animated class="px-3">

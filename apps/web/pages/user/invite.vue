@@ -1,11 +1,15 @@
 <template>
   <ContainerPageMobileFull>
     <template #head>
-      <NavBarTopNav title="邀请好友" />
+      <NavBarTopNav
+        title="邀请好友"
+        fallback="/user"
+        inner-class="px-4 sm:px-6 md:px-8"
+      />
     </template>
 
     <div
-      class="mx-auto w-full max-w-4xl min-w-0 space-y-7 px-4 pb-8 pt-4 text-gray-900 sm:space-y-9 sm:px-0 sm:pb-0 sm:pt-0 dark:text-gray-100"
+      class="mx-auto w-full max-w-4xl min-w-0 space-y-7 px-4 pb-8 pt-2 text-gray-900 sm:space-y-9 sm:px-0 sm:pb-0 sm:pt-0 dark:text-gray-100"
     >
       <NSpin :show="loading">
         <div v-if="overview" class="min-w-0 space-y-7 sm:space-y-9">

@@ -1,29 +1,30 @@
 <template>
   <div>
-    <!-- 手机 -->
-    <div class="lg:hidden fixed bottom-6 px-4 z-50 w-full">
+    <!-- 手机：仅一级页显示的底部悬浮大胶囊 -->
+    <div
+      v-if="showMobileTabBar"
+      class="mobile-tabbar-dock pointer-events-none fixed inset-x-0 z-50 px-4 lg:hidden"
+    >
       <div
-        class="w-full py-2 px-2 place-self-center grid bg-white dark:bg-zinc-800 border dark:border-zinc-700 bg-opacity-80 dark:bg-opacity-75 backdrop-blur-lg backdrop-brightness-90 dark:backdrop-brightness-75 shadow-md rounded-card select-none"
+        class="mobile-tabbar-pill pointer-events-auto relative mx-auto grid h-16 w-full max-w-[440px] select-none rounded-pill p-1.5"
         :class="isAdmin ? 'grid-cols-5' : 'grid-cols-4'"
       >
-        <NavBarIcon name="index" title="主页">
-          <Icon name="fluent:home-24-regular" />
-        </NavBarIcon>
-        <NavBarIcon name="search-value" title="搜索">
-          <Icon name="fluent:search-24-regular" />
-        </NavBarIcon>
-        <NavBarIcon name="anime-index" title="索引">
-          <Icon name="fluent:collections-24-regular" />
-        </NavBarIcon>
-        <NavBarIcon name="user" title="我的">
-          <Icon name="fluent:library-24-regular" />
-        </NavBarIcon>
-        <NavBarIcon v-if="isAdmin" name="admin" title="后台">
-          <Icon name="fluent:settings-24-regular" />
+        <div
+          aria-hidden="true"
+          class="mobile-tabbar-indicator pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-pill"
+          :style="activePillStyle"
+        ></div>
+        <NavBarIcon
+          v-for="tab in mobileTabs"
+          :key="tab.name"
+          :name="tab.name"
+          :title="tab.title"
+        >
+          <Icon :name="tab.icon" />
         </NavBarIcon>
       </div>
     </div>
-    <!-- 宽屏 -->
+    <!-- 宽屏：左侧常驻导航栏 -->
     <div
       class="hidden lg:flex flex-col w-[84px] h-full py-10 bg-zinc-50 dark:bg-zinc-900"
     >
@@ -46,20 +47,9 @@
             <NavBarIcon name="index" title="主页">
               <Icon name="fluent:home-24-regular" />
             </NavBarIcon>
-            <!-- <NPopover
-              trigger="hover"
-              placement="right"
-              @update:show="closeCanceler"
-              ref="searchPop"
-            > -->
-            <!-- <template #trigger> -->
             <NavBarIcon name="search-value" title="搜索">
               <Icon name="fluent:search-24-regular" />
             </NavBarIcon>
-            <!-- </template> -->
-            <!-- 在这里使用非异步的此组件，将导致 NuxtAPI 错误 -->
-            <!-- <LazyNavBarQuickSearch @close="closePop" ref="searchBar" /> -->
-            <!-- </NPopover> -->
             <NavBarIcon name="anime-index" title="索引">
               <Icon name="fluent:collections-24-regular" />
             </NavBarIcon>
@@ -83,22 +73,45 @@
   </div>
 </template>
 
-<script setup>
-const searchPop = ref(null);
-const searchBar = ref(null);
+<script setup lang="ts">
+import {
+  computeActivePillStyle,
+  computeActiveTabIndex,
+  shouldShowMobileTabBar,
+} from "~/utils/mobile-nav";
 
+const route = useRoute();
 const userStore = useUser();
 const isAdmin = computed(() => !!userStore.userInfo?.data?.permission?.admin);
 
-// 提供给搜索框的关闭 pop 用函数
-const closePop = () => {
-  if (searchPop.value instanceof NPopover) {
-    searchPop.value.setShow(false);
-  }
-};
+const baseTabs = [
+  { name: "index", title: "主页", icon: "fluent:home-24-regular" },
+  { name: "search-value", title: "搜索", icon: "fluent:search-24-regular" },
+  { name: "anime-index", title: "索引", icon: "fluent:collections-24-regular" },
+  { name: "user", title: "我的", icon: "fluent:library-24-regular" },
+];
 
-// 在搜索框焦点时，防止 pop 被关闭
-const closeCanceler = (value) => {
-  // TODO
-};
+const mobileTabs = computed(() =>
+  isAdmin.value
+    ? [
+        ...baseTabs,
+        {
+          name: "admin",
+          title: "后台",
+          icon: "fluent:settings-24-regular",
+        },
+      ]
+    : baseTabs,
+);
+
+const showMobileTabBar = computed(() => shouldShowMobileTabBar(route));
+
+const activePillStyle = computed(() => {
+  const count = mobileTabs.value.length;
+  const activeIndex = computeActiveTabIndex(
+    mobileTabs.value.map((tab) => tab.name),
+    route,
+  );
+  return computeActivePillStyle(activeIndex, count, 6);
+});
 </script>
