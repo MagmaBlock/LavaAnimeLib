@@ -708,6 +708,7 @@
           :poll-override="previewCardPoll"
           preview
           placement="index"
+          class="max-w-[400px]"
         />
       </div>
       <p class="mt-3 text-center text-xs leading-relaxed text-gray-500 dark:text-gray-400">

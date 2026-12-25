@@ -25,7 +25,7 @@
           class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3"
         >
           <div
-            class="grid w-full grid-cols-3 gap-1 rounded-control bg-[#ECEEF1] p-1 dark:bg-zinc-800 sm:inline-flex sm:w-auto sm:self-start"
+            class="grid w-full grid-cols-3 gap-1 rounded-control bg-[#ECEEF1] p-1 dark:bg-zinc-800 lg:inline-flex lg:w-auto lg:self-start"
             role="tablist"
             aria-label="首页内容切换"
           >

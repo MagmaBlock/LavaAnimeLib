@@ -10,13 +10,13 @@
       我们建议使用 2021 年后的浏览器内核. Chrome / Edge > 84, FireFox > 100,
       Safari > 15.6。番剧库最低保证在 Blink 71 能够显示出界面。
     </div>
-    <!-- 新番投票入口：手机顶部内嵌，桌面右下角可关闭浮窗 -->
-    <div class="mt-4 px-4 md:fixed md:bottom-6 md:right-6 md:z-40 md:mt-0 md:w-[400px] md:px-0">
+    <!-- 新番投票入口：平板/手机顶部内嵌占满整行，桌面 lg+ 右下角可关闭浮窗（避开 md 底部导航栏） -->
+    <div class="mt-4 px-4 sm:mb-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:z-40 lg:mb-0 lg:mt-0 lg:w-[400px] lg:px-0">
       <VoteBannerCard
         variant="compact"
         placement="home"
         dismissible
-        class="shadow-black/10 dark:shadow-black/50 md:shadow-xl"
+        class="shadow-black/10 dark:shadow-black/50 lg:shadow-xl"
       />
     </div>
     <!-- 首页智能黄金区：追番动态 / 全站近期更新 / 今日新番 -->

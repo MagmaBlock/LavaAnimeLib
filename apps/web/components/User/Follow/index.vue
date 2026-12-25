@@ -22,7 +22,7 @@
 
     <!-- 追番状态分段切换 -->
     <div
-      class="relative mb-4 flex max-w-md items-center rounded-card bg-[#ECEEF1] p-1 dark:bg-zinc-800"
+      class="relative mb-4 flex w-full items-center rounded-card bg-[#ECEEF1] p-1 dark:bg-zinc-800 lg:max-w-md"
       role="tablist"
       aria-label="追番状态"
     >
