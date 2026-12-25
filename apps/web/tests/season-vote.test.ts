@@ -8,6 +8,7 @@ import {
   isVoteOpen,
   normalizeSeasonMonth,
   pickBannerPosters,
+  resolveDefaultVoteSortMode,
   resolveVotePhase,
   shouldShowVoteOnHome,
   sortVoteOptions,
@@ -92,6 +93,57 @@ describe("前端投票纯逻辑", () => {
       shouldShowVoteOnHome({ phase: "closed", showOnHome: true, startTime: now - day }, now),
     ).toBe(false);
     expect(pickBannerPosters(["a", "a", "", "b", "c"], 2)).toEqual(["a", "c"]);
+  });
+
+  it("前台默认排序：开放 / 预览公开票数时按票数，隐藏票数或未开始时按开播日期", () => {
+    // 开放态 + 公开实时票数 → 默认按票数从高到低
+    expect(
+      resolveDefaultVoteSortMode({ phase: "open", showLiveVotes: true })
+    ).toBe("votes");
+    // 开放态 + 隐藏实时票数 → 回退按开播日期
+    expect(
+      resolveDefaultVoteSortMode({ phase: "open", showLiveVotes: false })
+    ).toBe("airDate");
+    // 草稿预览态（phase 解析为 upcoming）按 showLiveVotes 决定
+    expect(
+      resolveDefaultVoteSortMode({
+        phase: "upcoming",
+        showLiveVotes: true,
+        isPreview: true,
+      })
+    ).toBe("votes");
+    expect(
+      resolveDefaultVoteSortMode({
+        phase: "upcoming",
+        showLiveVotes: false,
+        isPreview: true,
+      })
+    ).toBe("airDate");
+    // 截止态固定按最终票数排行，不受 showLiveVotes 影响
+    expect(
+      resolveDefaultVoteSortMode({ phase: "closed", showLiveVotes: false })
+    ).toBe("votes");
+    expect(
+      resolveDefaultVoteSortMode({ phase: "closed", showLiveVotes: true })
+    ).toBe("votes");
+    // 尚未开始时默认仍按开播日期
+    expect(
+      resolveDefaultVoteSortMode({ phase: "upcoming", showLiveVotes: true })
+    ).toBe("airDate");
+  });
+
+  it("按票数排序同票时按开播日期、导入顺序与 id 稳定排序", () => {
+    const options = [
+      { id: 11, airDate: "2027-01-20", voteCount: 8, sortOrder: 1 },
+      { id: 12, airDate: null, voteCount: 8, sortOrder: 2 },
+      { id: 13, airDate: "2027-01-05", voteCount: 8, sortOrder: 3 },
+      { id: 14, airDate: "2027-01-05", voteCount: 8, sortOrder: 2 },
+      { id: 15, airDate: "2027-01-05", voteCount: 8, sortOrder: 2 },
+      { id: 16, airDate: "2027-01-01", voteCount: 2, sortOrder: 0 },
+    ];
+    expect(sortVoteOptions(options, "votes").map((o) => o.id)).toEqual([
+      14, 15, 13, 11, 12, 16,
+    ]);
   });
 
   it("排序、筛选与上限提示", () => {

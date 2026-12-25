@@ -107,6 +107,28 @@ export function canExposeVoteCounts(poll: {
   return poll.phase === "closed" || poll.showLiveVotes;
 }
 
+export interface VoteDefaultSortInput {
+  phase: VotePhase;
+  showLiveVotes: boolean;
+  /** 管理员草稿预览态：按开放投票态模拟默认排序。 */
+  isPreview?: boolean;
+}
+
+/**
+ * 前台默认排序：
+ * - 截止态固定按最终票数从高到低排行；
+ * - 开放态与草稿预览态在公开实时票数（showLiveVotes）时默认按票数从高到低；
+ * - 未公开实时票数时回退按开播日期，避免泄露票数信息或出现无意义的票数排序。
+ */
+export function resolveDefaultVoteSortMode(
+  input: VoteDefaultSortInput
+): VoteSortMode {
+  if (input.phase === "closed") return "votes";
+  if (!input.showLiveVotes) return "airDate";
+  if (input.isPreview || input.phase === "open") return "votes";
+  return "airDate";
+}
+
 export function isVoteOpen(
   poll: VotePhaseInput,
   now: number = Date.now()
