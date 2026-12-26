@@ -170,7 +170,9 @@ const visible = computed(() => {
         floating
           ? 'fixed left-3 top-[calc(12px+env(safe-area-inset-top,0px))] z-40'
           : 'absolute left-3 top-[calc(12px+env(safe-area-inset-top,0px))] z-40',
-        visible ? 'opacity-100' : 'pointer-events-none opacity-0',
+        visible
+          ? 'opacity-100'
+          : 'pointer-events-none opacity-0 [&_button]:pointer-events-none',
       ]"
       @click.stop
       @pointerdown.stop

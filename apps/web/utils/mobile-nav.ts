@@ -411,6 +411,8 @@ export interface PlayerBackVisibilityInput {
 
 /**
  * 播放器左上角返回钮显隐规则：
+ * - 锁定态最高优先级：防误触锁屏期间除播放器自身解锁按钮外不显示任何可交互控件，
+ *   即使轻点画面呼出控制栏、加载态或报错兜底也不出现，解锁后立即恢复正常；
  * - 全屏（原生或网页全屏）时隐藏，让位全屏控件；
  * - 加载中 / 无有效播放源 / 需外部播放器 / 播放报错时兜底常显；
  * - 正常播放时与播放器控制栏显隐严格联动（暂停时控制栏常显 + !playing 双保险）。
@@ -418,6 +420,7 @@ export interface PlayerBackVisibilityInput {
 export function resolvePlayerBackVisible(
   input: PlayerBackVisibilityInput,
 ): boolean {
+  if (input.locked) return false;
   if (input.fullscreen || input.fullscreenWeb) return false;
   if (
     input.loading ||
@@ -427,6 +430,5 @@ export function resolvePlayerBackVisible(
   ) {
     return true;
   }
-  if (input.locked) return false;
   return input.controlsShown || !input.playing;
 }
