@@ -4,15 +4,8 @@
     <NavBar class="app-viewport fixed z-50" />
     <!-- 当前路由的界面 -->
     <NScrollbar class="app-scroll-viewport app-viewport mx-auto">
-      <div class="mobile-pad-bottom-none lg:pb-0 lg:pl-[84px]">
-        <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
-          <template #head>
-            <NavBarTopNav
-              :title="pageTitle"
-              fallback="/user"
-              inner-class="px-6 md:px-8"
-            />
-          </template>
+      <div class="lg:pl-[84px]">
+        <ContainerPage width="narrow" :title="pageTitle" fallback="/user">
           <ContainerPageLeftMenuRightContent>
             <template #left>
               <NCard

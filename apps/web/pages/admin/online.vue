@@ -1,10 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 px-3">
-      <div class="text-sm text-gray-500 dark:text-gray-400">概览</div>
-    </div>
-
-    <NCard :bordered="false" class="mb-4" size="small">
+    <NCard :bordered="false" class="mb-4">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
           <NSwitch v-model:value="autoRefresh" size="small" />

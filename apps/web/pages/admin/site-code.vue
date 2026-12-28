@@ -1,20 +1,18 @@
 <template>
   <div>
-    <div class="mb-6 flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="text-sm text-gray-500 dark:text-gray-400">站点设置</div>
-      <NButton type="primary" :loading="submitting" @click="handleSubmit">
-        <template #icon>
-          <Icon icon="fluent:cloud-arrow-up-24-regular" width="16" height="16" />
-        </template>
-        保存
-      </NButton>
-    </div>
-
     <NAlert type="info" :bordered="false" class="mb-4">
       留空表示不注入任何代码，本地和测试环境保持为空。保存后刷新页面生效，代码仅在页面加载时注入一次。
     </NAlert>
 
     <NCard title="自定义 HTML" :bordered="false">
+      <template #header-extra>
+          <NButton type="primary" :loading="submitting" @click="handleSubmit">
+            <template #icon>
+              <Icon icon="fluent:cloud-arrow-up-24-regular" width="16" height="16" />
+            </template>
+            保存
+          </NButton>
+      </template>
       <NSpin :show="loading">
         <NInput
           v-model:value="value"

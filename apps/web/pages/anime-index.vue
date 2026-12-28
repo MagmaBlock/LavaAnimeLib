@@ -84,8 +84,8 @@ export default {
 </script>
 
 <template>
-  <ContainerPage>
-    <ContainerPageLeftMenuRightContent class="index-vote-layout">
+  <ContainerPage width="default">
+    <ContainerPageLeftMenuRightContent>
       <!-- 选项本体部分，将粘连屏幕 -->
       <template #left>
         <div>
@@ -169,15 +169,3 @@ export default {
   </ContainerPage>
 </template>
 
-<style>
-@media (min-width: 1024px) {
-  .index-vote-layout {
-    grid-template-columns: 400px minmax(0, 1fr) !important;
-  }
-
-  .index-vote-layout > div:first-child,
-  .index-vote-layout > div:nth-child(2) {
-    grid-column: span 1 / span 1 !important;
-  }
-}
-</style>

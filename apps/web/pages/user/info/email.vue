@@ -1,7 +1,7 @@
 <template>
   <div>
 
-    <section class="mt-5">
+    <section>
       <div class="text-xs text-gray-400">当前邮箱</div>
       <div class="mt-1 flex flex-wrap items-center gap-2">
         <span class="break-all text-base font-medium">

@@ -1,5 +1,5 @@
 <template>
-  <ContainerPageMobileFull>
+  <ContainerPage width="default" bottom="float">
     <!-- 浏览器升级提示 -->
     <div
       v-if="notSupport"
@@ -11,18 +11,16 @@
       Safari > 15.6。番剧库最低保证在 Blink 71 能够显示出界面。
     </div>
     <!-- 新番投票入口：平板/手机顶部内嵌占满整行，桌面 lg+ 右下角可关闭浮窗（避开 md 底部导航栏） -->
-    <div class="mt-4 px-4 sm:mb-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:z-40 lg:mb-0 lg:mt-0 lg:w-[400px] lg:px-0">
-      <VoteBannerCard
-        variant="compact"
-        placement="home"
-        dismissible
-        class="shadow-black/10 dark:shadow-black/50 lg:shadow-xl"
-      />
-    </div>
+    <VoteBannerCard
+      variant="compact"
+      placement="home"
+      dismissible
+      class="mb-4 shadow-black/10 dark:shadow-black/50 lg:fixed lg:bottom-6 lg:right-6 lg:z-40 lg:mb-0 lg:w-[400px] lg:shadow-xl"
+    />
     <!-- 首页智能黄金区：追番动态 / 全站近期更新 / 今日新番 -->
     <HomeFeed />
     <HomeCollection />
-  </ContainerPageMobileFull>
+  </ContainerPage>
 </template>
 
 <script setup lang="ts">

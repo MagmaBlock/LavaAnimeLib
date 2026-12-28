@@ -24,6 +24,17 @@ export default <Partial<Config>>{
         "3xl": "var(--radius-modal)",
         full: "var(--radius-pill)",
       },
+      maxWidth: {
+        "page-track": "var(--page-track-w)",
+        "page-measure": "var(--page-measure-w)",
+        "page-default": "var(--page-max-default)",
+        "page-narrow": "var(--page-max-narrow)",
+        "page-auth": "var(--page-max-auth)",
+      },
+      padding: {
+        // 生成 .p-page-x 与 .px-page-x 等，供 .page-* 骨架类之外需要单独引用 token 的局部元素使用
+        "page-x": "var(--page-px)",
+      },
     },
   },
   plugins: [tailwindAspectRatio, tailwindTypography],

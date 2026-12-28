@@ -730,8 +730,10 @@ describe("悬浮顶栏透明渐变、公共返回按钮与登录页复用源码�
     expect(authLayout).toContain('title=""');
     expect(authLayout).toContain(':fallback="authBackFallback"');
     expect(authLayout).toContain("getAuthRouteFallback");
-    expect(authLayout).toContain('inner-class="container mx-auto px-6 md:px-8"');
-    expect(authLayout).toContain('class="lg:pl-[84px]"');
+    expect(authLayout).toContain('data-width="auth"');
+    expect(authLayout).not.toContain("inner-class");
+    expect(authLayout).not.toContain("container mx-auto");
+    expect(authLayout).not.toContain('class="lg:pl-[84px]"');
     expect(authLayout).not.toContain("<button");
     expect(authLayout).not.toContain("useSafeBack");
     expect(authLayout).not.toContain("glass-player-back-btn");
@@ -803,26 +805,29 @@ describe("全站单一滚动架构与后台一级页透明顶栏源码契约", (
       expect(source.match(/<NScrollbar\b/g) ?? [], file).toHaveLength(1);
     }
     const css = readSource("assets/css/surface.css");
-    expect(css).toContain(".mobile-pad-bottom-float");
-    expect(css).toContain(".mobile-pad-bottom-none");
+    expect(css).toContain(".page-pb-tabbar");
+    expect(css).toContain(".page-pb-plain");
+    expect(css).not.toContain(".mobile-pad-bottom-float");
+    expect(css).not.toContain(".mobile-pad-bottom-none");
   });
 
-  it("管理后台顶栏在唯一滚动容器内吸顶（透明渐变），不再放在滚动容器外裁切内容", () => {
+  it("管理后台顶栏在唯一滚动容器内吸顶（透明渐变），由 ContainerPage 内置单层 TopNav 并保留统一底部留白", () => {
     const admin = readSource("layouts/admin.vue");
     const scrollIndex = admin.indexOf("<NScrollbar");
-    const topNavIndex = admin.indexOf("<NavBarTopNav");
+    const containerIndex = admin.indexOf("<ContainerPage");
     expect(scrollIndex).toBeGreaterThan(-1);
-    expect(topNavIndex).toBeGreaterThan(scrollIndex);
-    expect(admin).toContain('class="sticky top-0 z-20"');
+    expect(containerIndex).toBeGreaterThan(scrollIndex);
+    // 顶栏吸顶唯一归属 TopNav 内部，布局不再手写第二层 sticky 壳
+    expect(admin).not.toContain('class="sticky top-0 z-20"');
+    expect(admin).toContain('width="admin"');
     expect(admin).not.toContain(':sticky="false"');
     expect(admin).not.toContain("shrink-0");
     expect(admin).toContain(':show-back="false"');
     expect(admin).toContain('aria-label="打开后台菜单"');
     expect(admin).toContain("glass-circle-btn");
     expect(admin).toContain("useCloseWatcher(");
-    // 管理后台作为一级页，手机端需恢复底栏留白
-    expect(admin).toContain("mobile-pad-bottom-float");
-    expect(admin).not.toContain("mobile-pad-bottom-none");
+    // 底部留白统一收归 ContainerPage，壳层不再手写 mobile-pad-bottom-*
+    expect(admin).not.toContain("mobile-pad-bottom-");
     // 唯一主滚动容器内不再嵌套第二个纵向滚动壳
     expect(admin).not.toContain("overflow-y-auto");
     expect(admin.match(/<NScrollbar/g) ?? []).toHaveLength(1);

@@ -1,10 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 px-3">
-      <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
-    </div>
-
-    <NTabs v-model:value="activeTab" type="line" animated class="px-3">
+    <NTabs v-model:value="activeTab" type="line" animated>
       <NTabPane name="index" tab="文件索引">
     <NCard :bordered="false" class="mb-4">
       <div class="flex flex-wrap items-end gap-4">

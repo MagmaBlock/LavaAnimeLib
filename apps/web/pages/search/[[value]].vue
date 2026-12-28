@@ -78,7 +78,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <ContainerPage>
+  <ContainerPage width="default">
     <ContainerPageLeftMenuRightContent>
       <!-- 搜索本体部分-->
       <template #left>

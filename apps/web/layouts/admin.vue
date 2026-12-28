@@ -3,9 +3,9 @@
     <NavBar class="app-viewport fixed z-50" />
     <div class="app-viewport flex w-full lg:pl-[84px]">
       <NLayout has-sider class="admin-layout-shell h-full w-full">
-        <!-- 桌面端侧边栏（NLayout 默认滚动壳已锁定，菜单滚动由 AdminSidebar 内部容器承接） -->
+        <!-- 桌面常驻侧边栏：仅 >=1280px（xl+）启用 240px 常驻；1024–1279px 改抽屉模式，让内容区宽达 876px -->
         <NLayoutSider
-          v-if="!isMobile && canAccessAdmin"
+          v-if="!isCompact && canAccessAdmin"
           collapse-mode="transform"
           :collapsed-width="0"
           :width="240"
@@ -15,9 +15,9 @@
           <AdminSidebar />
         </NLayoutSider>
 
-        <!-- 移动端全宽抽屉 -->
+        <!-- 窄屏全宽抽屉（<1280px：手机与 1024–1279 小笔记本共用） -->
         <NDrawer
-          v-if="isMobile && canAccessAdmin"
+          v-if="isCompact && canAccessAdmin"
           :show="drawerOpen"
           :width="'100%'"
           placement="left"
@@ -37,42 +37,34 @@
             ref="scrollbarRef"
             class="app-scroll-viewport app-viewport w-full"
           >
-            <div class="w-full">
-              <div class="sticky top-0 z-20">
-                <NavBarTopNav
-                  v-if="canAccessAdmin && !checkingAdminAccess"
-                  :title="adminPageTitle"
-                  :show-back="false"
-                  inner-class="px-4 md:px-6 lg:px-8"
+            <ContainerPage
+              width="admin"
+              :title="adminPageTitle"
+              :show-back="false"
+            >
+              <template #trailing>
+                <button
+                  type="button"
+                  class="glass-circle-btn grid h-10 w-10 place-items-center rounded-pill xl:hidden"
+                  aria-label="打开后台菜单"
+                  @click="drawerOpen = !drawerOpen"
                 >
-                  <template #trailing>
-                    <button
-                      type="button"
-                      class="glass-circle-btn grid h-10 w-10 place-items-center rounded-pill lg:hidden"
-                      aria-label="打开后台菜单"
-                      @click="drawerOpen = !drawerOpen"
-                    >
-                      <Icon
-                        icon="fluent:navigation-24-regular"
-                        width="22"
-                        height="22"
-                      />
-                    </button>
-                  </template>
-                </NavBarTopNav>
-              </div>
+                  <Icon
+                    icon="fluent:navigation-24-regular"
+                    width="22"
+                    height="22"
+                  />
+                </button>
+              </template>
+
               <div
-                class="mobile-pad-bottom-float w-full px-4 pt-2 md:px-6 lg:px-8 lg:pb-8 lg:pt-3"
+                v-if="checkingAdminAccess"
+                class="grid h-[60vh] place-items-center"
               >
-                <div
-                  v-if="checkingAdminAccess"
-                  class="grid h-[60vh] place-items-center"
-                >
-                  <NSpin size="large" />
-                </div>
-                <NuxtPage v-else-if="canAccessAdmin" />
+                <NSpin size="large" />
               </div>
-            </div>
+              <NuxtPage v-else-if="canAccessAdmin" />
+            </ContainerPage>
           </NScrollbar>
         </NLayoutContent>
       </NLayout>
@@ -92,7 +84,8 @@ const route = useRoute();
 const userStore = useUser();
 
 const scrollbarRef = ref<{ scrollTo: (...args: any[]) => void } | null>(null);
-const isMobile = ref(typeof window !== "undefined" ? window.innerWidth < 1024 : false);
+// 侧栏断点提升至 xl(1280px)：<1280 走抽屉模式（含手机与 1024–1279 小笔记本），>=1280 侧栏常驻
+const isCompact = ref(typeof window !== "undefined" ? window.innerWidth < 1280 : false);
 const drawerOpen = ref(false);
 const checkingAdminAccess = ref(true);
 const canAccessAdmin = ref(false);
@@ -126,7 +119,7 @@ type UserInfoLike = {
 };
 
 function updateLayout() {
-  isMobile.value = window.innerWidth < 1024;
+  isCompact.value = window.innerWidth < 1280;
 }
 
 async function checkAdminAccess() {

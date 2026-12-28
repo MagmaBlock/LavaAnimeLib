@@ -5,10 +5,7 @@
     <!-- 当前路由的界面 -->
     <!-- 手机端: 自动添加底部 padding; 宽屏: 自动添加导航栏宽度的左 padding -->
     <NScrollbar ref="scrollbarRef" class="app-scroll-viewport app-viewport mx-auto">
-      <div
-        class="lg:pb-0 lg:pl-[84px]"
-        :class="isPrimaryMobileRoute(route) ? 'mobile-pad-bottom-float' : 'mobile-pad-bottom-none'"
-      >
+      <div class="lg:pl-[84px]">
         <NuxtPage />
       </div>
     </NScrollbar>
@@ -21,7 +18,6 @@
 <script lang="ts" setup>
 import { useThrottleFn } from "@vueuse/core";
 import { getToken } from "~/utils/token";
-import { isPrimaryMobileRoute } from "~/utils/mobile-nav";
 
 // 以下内容用做前端防止未登录用户访问界面的情况
 const router = useRouter();

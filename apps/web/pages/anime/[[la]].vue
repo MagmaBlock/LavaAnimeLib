@@ -187,7 +187,7 @@ const notice = computed(() => {
 </script>
 
 <template>
-  <ContainerPageMobileFull>
+  <ContainerPage width="default">
     <DevOnly>
       <AnimeDevTool :la-i-d="anime.laID" class="sm:mb-4" />
     </DevOnly>
@@ -253,5 +253,5 @@ const notice = computed(() => {
       force-visible
       fallback="/"
     />
-  </ContainerPageMobileFull>
+  </ContainerPage>
 </template>
