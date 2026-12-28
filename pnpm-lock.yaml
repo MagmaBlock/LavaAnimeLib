@@ -14,6 +14,10 @@ overrides:
   css-what: ^8.1.0
   domutils: ^4.1.2
   css-select: ^7.0.0
+  y18n@4: ^4.0.1
+  ansi-regex@5: ^5.0.1
+  path-to-regexp@6: ^6.3.0
+  parse5@7: ^8.1.1
 
 importers:
 
@@ -32,7 +36,7 @@ importers:
         version: 1.0.10
       axios:
         specifier: ^1.23.0
-        version: 1.23.0
+        version: 1.23.0(supports-color@5.5.0)
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -96,7 +100,7 @@ importers:
         version: 13.2.0
       supertest:
         specifier: ^7.3.2
-        version: 7.3.2
+        version: 7.3.2(supports-color@5.5.0)
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -120,7 +124,7 @@ importers:
         version: link:../../packages/shared
       '@nuxtjs/tailwindcss':
         specifier: ^6.14.0
-        version: 6.14.0(magicast@0.5.5)(tsx@4.23.16)(yaml@2.9.1)
+        version: 6.14.0(magicast@0.5.5)(supports-color@5.5.0)(tsx@4.23.16)(yaml@2.9.1)
       '@vueuse/core':
         specifier: ^10.9.0
         version: 10.9.0(vue@3.5.48(typescript@6.0.3))
@@ -135,7 +139,7 @@ importers:
         version: 0.1.11
       axios:
         specifier: ^1.23.0
-        version: 1.23.0
+        version: 1.23.0(supports-color@5.5.0)
       can-autoplay:
         specifier: ^3.0.2
         version: 3.0.2
@@ -178,13 +182,13 @@ importers:
         version: 0.7.39
       '@vite-pwa/nuxt':
         specifier: ^0.5.0
-        version: 0.5.0(magicast@0.5.5)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1)
+        version: 0.5.0(magicast@0.5.5)(supports-color@5.5.0)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1)
       gravatar:
         specifier: ^1.8.2
         version: 1.8.2
       nuxt:
         specifier: ^3.21.11
-        version: 3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
+        version: 3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(supports-color@5.5.0)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
       tailwindcss:
         specifier: ^3.4.19
         version: 3.4.19(tsx@4.23.16)(yaml@2.9.1)
@@ -2579,8 +2583,8 @@ packages:
     resolution: {integrity: sha512-J4dlQi5fe6wxbZvazJMBdyeQnFOkdcVba+8bGX+LYMtqJnfOMN4lJ1b7i+rsgv9bx4Vl3XodI6nhDYQWf7k1Rw==}
     deprecated: This package has been archived and will not be maintained. You can use anime-name-tool instead.
 
-  ansi-regex@5.0.0:
-    resolution: {integrity: sha512-bY6fj56OUQ0hU1KjFNDQuJFezqKdrAyFdIevADiqrWHwSlbmBNMHp5ak2f40Pm8JTFyM2mqxkG6ngkHO11f/lg==}
+  ansi-regex@5.0.1:
+    resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==}
     engines: {node: '>=8'}
 
   ansi-regex@6.6.0:
@@ -3461,10 +3465,6 @@ packages:
   enhanced-resolve@5.27.3:
     resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
     engines: {node: '>=10.13.0'}
-
-  entities@6.0.0:
-    resolution: {integrity: sha512-aKstq2TDOndCn4diEyp9Uq/Flu2i1GlLkc6XIDQSDMuaFE3OPW5OphLCyQ5SpSJZTb4reN+kTcYru5yIfXoRPw==}
-    engines: {node: '>=0.12'}
 
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
@@ -4506,10 +4506,6 @@ packages:
     resolution: {integrity: sha512-vqiC06CuhBTUdZH+RYl8sFrL096vA45Ok5ISO6sE/Mr1jRbGH4Csnhi8f3wKVl7x8mO4Au7Ir9D3Oyv1VYMFJw==}
     engines: {node: '>=12'}
 
-  minimatch@11.0.27:
-    resolution: {integrity: sha512-HQaSFmoT5Cy7s1cXEk2XeYHHywac41rzs7TKboATQgUyaXmgEt+V+MEBknUdMkDTSaEdjUm4UPmOCrWUafR9/Q==}
-    engines: {node: 20 || >=22}
-
   minimatch@11.0.28:
     resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
@@ -4786,8 +4782,8 @@ packages:
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
 
-  parse5@7.3.0:
-    resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
+  parse5@8.1.1:
+    resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
 
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
@@ -4822,8 +4818,8 @@ packages:
   path-to-regexp@0.1.13:
     resolution: {integrity: sha512-A/AGNMFN3c8bOlvV9RreMdrv7jsmF9XIfDeCd87+I8RNg6s78BhJxMu69NEMHBSJFxKidViTEdruRwEk/WIKqA==}
 
-  path-to-regexp@6.2.1:
-    resolution: {integrity: sha512-JLyh7xT1kizaEvcaXOQwOc2/Yhw6KZOvPf1S8401UyLk86CU79LN3vl7ztXGm/pZ+YjoyAJ4rxmHwbkBXJX+yw==}
+  path-to-regexp@6.3.0:
+    resolution: {integrity: sha512-Yhpw4T9C6hPpgPeA28us07OJeqZ5EzQTkbfwuhsUg0c237RomFoETJgmp2sa3F/41gfLE6G5cqcYwznmeEeOlQ==}
 
   pathe@1.1.2:
     resolution: {integrity: sha512-whLdWMYL2TwI08hn8/ZqAbrVemu0LNaNNJZX73O6qaIdCTfXutsLhMkjdENX0qhsQ9uIimo4/aQOmXkoon2nDQ==}
@@ -6424,8 +6420,8 @@ packages:
     resolution: {integrity: sha512-c16PKLIRxBYpR3jSWsdS7SFp0COm5SOQdiFjY818dYFHJbMGuLBszpF07LBWmOS1uzrHa9VGdynsEgoeKy0oOQ==}
     engines: {node: '>=20'}
 
-  y18n@4.0.0:
-    resolution: {integrity: sha512-r9S/ZyXu/Xu9q1tYlpsLIsa3EeLXXk0VwlxqTcFRfg9EhMW+17kbt9G0NrgCmhGb5vT2hyhJZLfDGx+7+5Uj/w==}
+  y18n@4.0.1:
+    resolution: {integrity: sha512-wNcy4NvjMYL8gogWWYAO7ZFWFfHcbdbE57tZO8e4cbpj8tfUcwrwqSl3ad8HxpYWCdXcJUCeKKZS62Av1affwQ==}
 
   y18n@5.0.5:
     resolution: {integrity: sha512-hsRUr4FFrvhhRH12wOdfs38Gy7k2FFzB9qgN9v3aLykRq0dRcdcpz5C9FxdS2NuhOrI/628b/KSTJ3rwHysYSg==}
@@ -7576,21 +7572,21 @@ snapshots:
 
   '@juggle/resize-observer@3.4.0': {}
 
-  '@koa/router@12.0.1':
+  '@koa/router@12.0.1(supports-color@5.5.0)':
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
       http-errors: 2.0.1
       koa-compose: 4.3.1
       methods: 1.1.2
-      path-to-regexp: 6.2.1
+      path-to-regexp: 6.3.0
     transitivePeerDependencies:
       - supports-color
 
-  '@mapbox/node-pre-gyp@2.0.0':
+  '@mapbox/node-pre-gyp@2.0.0(supports-color@5.5.0)':
     dependencies:
       consola: 3.4.2
       detect-libc: 2.1.2
-      https-proxy-agent: 7.0.5
+      https-proxy-agent: 7.0.5(supports-color@5.5.0)
       node-fetch: 2.6.7
       nopt: 8.0.0
       semver: 7.8.6
@@ -7613,7 +7609,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.5
 
-  '@nuxt/cli@3.37.0(@nuxt/schema@3.21.11)(@parcel/watcher@2.5.6)(cac@6.7.14)(magicast@0.5.5)':
+  '@nuxt/cli@3.37.0(@nuxt/schema@3.21.11)(@parcel/watcher@2.5.6)(cac@6.7.14)(magicast@0.5.5)(supports-color@5.5.0)':
     dependencies:
       '@bomb.sh/tab': 0.0.19(cac@6.7.14)(citty@0.2.2)
       '@clack/prompts': 1.9.0
@@ -7935,7 +7931,7 @@ snapshots:
       - magic-string
       - unplugin
 
-  '@nuxt/nitro-server@3.21.11(33f8dfa5baa4a65fdf615eb3e5203281)':
+  '@nuxt/nitro-server@3.21.11(0636379166652a3298d2764ea8c81fed)':
     dependencies:
       '@nuxt/devalue': 2.0.2
       '@nuxt/kit': 3.21.11(magicast@0.5.5)
@@ -7952,8 +7948,8 @@ snapshots:
       impound: 1.2.1(esbuild@0.28.2)(rolldown@1.6.0)(rollup@4.71.1)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
       klona: 2.0.6
       mocked-exports: 0.1.1
-      nitropack: 2.14.0(@parcel/watcher@2.5.6)(acorn@8.19.2)(bare-buffer@3.7.4)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(ioredis@5.10.1)(mysql2@3.27.0(@types/node@25.9.13))(oxc-parser@0.143.0)(rolldown@1.6.0)(srvx@0.11.22)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
-      nuxt: 3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
+      nitropack: 2.14.0(@parcel/watcher@2.5.6)(acorn@8.19.2)(bare-buffer@3.7.4)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(ioredis@5.10.1)(mysql2@3.27.0(@types/node@25.9.13))(oxc-parser@0.143.0)(rolldown@1.6.0)(srvx@0.11.22)(supports-color@5.5.0)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+      nuxt: 3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(supports-color@5.5.0)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
       ohash: 2.0.12
       pathe: 2.0.3
       pkg-types: 2.4.0
@@ -8030,7 +8026,7 @@ snapshots:
       rc9: 3.1.0
       std-env: 4.3.0
 
-  '@nuxt/vite-builder@3.21.11(@types/node@25.9.13)(lightningcss@1.33.0)(magicast@0.5.5)(nuxt@3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1)':
+  '@nuxt/vite-builder@3.21.11(@types/node@25.9.13)(lightningcss@1.33.0)(magicast@0.5.5)(nuxt@3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(supports-color@5.5.0)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1)':
     dependencies:
       '@nuxt/kit': 3.21.11(magicast@0.5.5)
       '@rollup/plugin-replace': 6.1.0(rollup@4.71.1)
@@ -8050,7 +8046,7 @@ snapshots:
       magic-string: 0.30.21
       mlly: 1.8.2
       mocked-exports: 0.1.1
-      nuxt: 3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
+      nuxt: 3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(supports-color@5.5.0)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
       nypm: 0.6.12
       ohash: 2.0.12
       pathe: 2.0.3
@@ -8092,7 +8088,7 @@ snapshots:
       - vue-tsc
       - yaml
 
-  '@nuxtjs/tailwindcss@6.14.0(magicast@0.5.5)(tsx@4.23.16)(yaml@2.9.1)':
+  '@nuxtjs/tailwindcss@6.14.0(magicast@0.5.5)(supports-color@5.5.0)(tsx@4.23.16)(yaml@2.9.1)':
     dependencies:
       '@nuxt/kit': 3.21.11(magicast@0.5.5)
       autoprefixer: 10.7.1(postcss@8.5.35)
@@ -8106,7 +8102,7 @@ snapshots:
       pkg-types: 2.4.0
       postcss: 8.5.35
       postcss-nesting: 13.0.1(postcss@8.5.35)
-      tailwind-config-viewer: 2.0.4(tailwindcss@3.4.19(tsx@4.23.16)(yaml@2.9.1))
+      tailwind-config-viewer: 2.0.4(supports-color@5.5.0)(tailwindcss@3.4.19(tsx@4.23.16)(yaml@2.9.1))
       tailwindcss: 3.4.19(tsx@4.23.16)(yaml@2.9.1)
       ufo: 1.6.4
       unctx: 2.5.0
@@ -8702,9 +8698,9 @@ snapshots:
       unhead: 2.1.19
       vue: 3.5.48(typescript@6.0.3)
 
-  '@vercel/nft@1.11.23(rollup@4.71.1)':
+  '@vercel/nft@1.11.23(rollup@4.71.1)(supports-color@5.5.0)':
     dependencies:
-      '@mapbox/node-pre-gyp': 2.0.0
+      '@mapbox/node-pre-gyp': 2.0.0(supports-color@5.5.0)
       '@rollup/pluginutils': 5.6.1(rollup@4.71.1)
       acorn: 8.19.2
       acorn-import-attributes: 1.9.5(acorn@8.19.2)
@@ -8721,12 +8717,12 @@ snapshots:
       - rollup
       - supports-color
 
-  '@vite-pwa/nuxt@0.5.0(magicast@0.5.5)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1)':
+  '@vite-pwa/nuxt@0.5.0(magicast@0.5.5)(supports-color@5.5.0)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1)':
     dependencies:
       '@nuxt/kit': 3.21.11(magicast@0.5.5)
       pathe: 1.1.2
       ufo: 1.6.4
-      vite-plugin-pwa: 0.21.2(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1)
+      vite-plugin-pwa: 0.21.2(supports-color@5.5.0)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1)
     transitivePeerDependencies:
       - '@vite-pwa/assets-generator'
       - magicast
@@ -8965,13 +8961,13 @@ snapshots:
 
   acorn@8.19.2: {}
 
-  agent-base@6.0.0:
+  agent-base@6.0.0(supports-color@5.5.0):
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
     transitivePeerDependencies:
       - supports-color
 
-  agent-base@7.0.2:
+  agent-base@7.0.2(supports-color@5.5.0):
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
     transitivePeerDependencies:
@@ -8998,7 +8994,7 @@ snapshots:
       chinese-parseint: 1.2.1
       lodash: 4.18.1
 
-  ansi-regex@5.0.0: {}
+  ansi-regex@5.0.1: {}
 
   ansi-regex@6.6.0: {}
 
@@ -9108,11 +9104,11 @@ snapshots:
 
   aws-ssl-profiles@1.1.2: {}
 
-  axios@1.23.0:
+  axios@1.23.0(supports-color@5.5.0):
     dependencies:
       follow-redirects: 1.16.3
       form-data: 4.0.7
-      https-proxy-agent: 5.0.1
+      https-proxy-agent: 5.0.1(supports-color@5.5.0)
     transitivePeerDependencies:
       - debug
       - supports-color
@@ -9750,8 +9746,6 @@ snapshots:
       graceful-fs: 4.2.12
       tapable: 2.3.6
 
-  entities@6.0.0: {}
-
   entities@7.0.1: {}
 
   entities@9.0.0: {}
@@ -10222,7 +10216,7 @@ snapshots:
 
   glob@14.0.9:
     dependencies:
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       minipass: 7.1.3
       path-scurry: 3.0.3
 
@@ -10343,16 +10337,16 @@ snapshots:
 
   http-shutdown@1.2.2: {}
 
-  https-proxy-agent@5.0.1:
+  https-proxy-agent@5.0.1(supports-color@5.5.0):
     dependencies:
-      agent-base: 6.0.0
+      agent-base: 6.0.0(supports-color@5.5.0)
       debug: 4.4.3(supports-color@5.5.0)
     transitivePeerDependencies:
       - supports-color
 
-  https-proxy-agent@7.0.5:
+  https-proxy-agent@7.0.5(supports-color@5.5.0):
     dependencies:
-      agent-base: 7.0.2
+      agent-base: 7.0.2(supports-color@5.5.0)
       debug: 4.4.3(supports-color@5.5.0)
     transitivePeerDependencies:
       - supports-color
@@ -10653,7 +10647,7 @@ snapshots:
       co: 4.6.0
       koa-compose: 4.3.1
 
-  koa-send@5.0.1:
+  koa-send@5.0.1(supports-color@5.5.0):
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
       http-errors: 1.8.1
@@ -10661,14 +10655,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  koa-static@5.0.0:
+  koa-static@5.0.0(supports-color@5.5.0):
     dependencies:
       debug: 3.2.7
-      koa-send: 5.0.1
+      koa-send: 5.0.1(supports-color@5.5.0)
     transitivePeerDependencies:
       - supports-color
 
-  koa@2.16.4:
+  koa@2.16.4(supports-color@5.5.0):
     dependencies:
       accepts: 1.3.9
       cache-content-type: 1.0.1
@@ -10913,11 +10907,6 @@ snapshots:
 
   mimic-fn@4.0.0: {}
 
-  minimatch@11.0.27:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.13
-      brace-expansion: 5.1.6
-
   minimatch@11.0.28:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.13
@@ -11001,7 +10990,7 @@ snapshots:
 
   negotiator@0.6.5: {}
 
-  nitropack@2.14.0(@parcel/watcher@2.5.6)(acorn@8.19.2)(bare-buffer@3.7.4)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(ioredis@5.10.1)(mysql2@3.27.0(@types/node@25.9.13))(oxc-parser@0.143.0)(rolldown@1.6.0)(srvx@0.11.22)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)):
+  nitropack@2.14.0(@parcel/watcher@2.5.6)(acorn@8.19.2)(bare-buffer@3.7.4)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(ioredis@5.10.1)(mysql2@3.27.0(@types/node@25.9.13))(oxc-parser@0.143.0)(rolldown@1.6.0)(srvx@0.11.22)(supports-color@5.5.0)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.4.2
       '@rollup/plugin-alias': 6.1.0(rollup@4.71.1)
@@ -11011,7 +11000,7 @@ snapshots:
       '@rollup/plugin-node-resolve': 16.1.0(rollup@4.71.1)
       '@rollup/plugin-replace': 6.1.0(rollup@4.71.1)
       '@rollup/plugin-terser': 1.1.0(rollup@4.71.1)
-      '@vercel/nft': 1.11.23(rollup@4.71.1)
+      '@vercel/nft': 1.11.23(rollup@4.71.1)(supports-color@5.5.0)
       archiver: 8.0.0(bare-buffer@3.7.4)
       c12: 3.3.4(magicast@0.5.5)
       chokidar: 5.0.0
@@ -11057,7 +11046,7 @@ snapshots:
       scule: 1.3.0
       semver: 7.8.6
       serve-placeholder: 2.0.2
-      serve-static: 2.2.1
+      serve-static: 2.2.1(supports-color@5.5.0)
       source-map: 0.8.0
       std-env: 4.3.0
       ufo: 1.6.4
@@ -11168,16 +11157,16 @@ snapshots:
     dependencies:
       boolbase: 2.0.0
 
-  nuxt@3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1):
+  nuxt@3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(supports-color@5.5.0)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1):
     dependencies:
       '@dxup/nuxt': 0.5.13(@nuxt/kit@3.21.11(magicast@0.5.5))(esbuild@0.28.2)(rolldown@1.6.0)(rollup@4.71.1)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
-      '@nuxt/cli': 3.37.0(@nuxt/schema@3.21.11)(@parcel/watcher@2.5.6)(cac@6.7.14)(magicast@0.5.5)
+      '@nuxt/cli': 3.37.0(@nuxt/schema@3.21.11)(@parcel/watcher@2.5.6)(cac@6.7.14)(magicast@0.5.5)(supports-color@5.5.0)
       '@nuxt/devtools': 3.4.5(@nuxt/schema@3.21.11)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(giget@3.3.2)(ioredis@5.10.1)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.2)(oxc-parser@0.143.0)(rolldown@1.6.0)(unplugin@3.8.0(esbuild@0.28.2)(rolldown@1.6.0)(rollup@4.71.1)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue@3.5.48(typescript@6.0.3))
       '@nuxt/kit': 3.21.11(magicast@0.5.5)
-      '@nuxt/nitro-server': 3.21.11(33f8dfa5baa4a65fdf615eb3e5203281)
+      '@nuxt/nitro-server': 3.21.11(0636379166652a3298d2764ea8c81fed)
       '@nuxt/schema': 3.21.11
       '@nuxt/telemetry': 2.9.2(@nuxt/kit@3.21.11(magicast@0.5.5))
-      '@nuxt/vite-builder': 3.21.11(@types/node@25.9.13)(lightningcss@1.33.0)(magicast@0.5.5)(nuxt@3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1)
+      '@nuxt/vite-builder': 3.21.11(@types/node@25.9.13)(lightningcss@1.33.0)(magicast@0.5.5)(nuxt@3.21.11(@oxc-project/types@0.164.0)(@parcel/watcher@2.5.6)(@types/node@25.9.13)(@vue/compiler-sfc@3.5.48)(acorn@8.19.2)(bare-buffer@3.7.4)(cac@6.7.14)(confbox@0.3.2)(db0@0.3.4(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(mysql2@3.27.0(@types/node@25.9.13)))(dotenv@17.4.2)(drizzle-orm@0.45.4(mysql2@3.27.0(@types/node@25.9.13)))(esbuild@0.28.2)(giget@3.3.2)(ioredis@5.10.1)(lightningcss@1.33.0)(magicast@0.5.5)(mysql2@3.27.0(@types/node@25.9.13))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(srvx@0.11.22)(supports-color@5.5.0)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1))(rolldown@1.6.0)(rollup-plugin-visualizer@7.3.0(rolldown@1.6.0)(rollup@4.71.1))(rollup@4.71.1)(terser@5.51.4)(tsx@4.23.16)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1)
       '@unhead/vue': 2.1.19(vue@3.5.48(typescript@6.0.3))
       '@vue/shared': 3.5.48
       c12: 3.3.4(magicast@0.5.5)
@@ -11470,9 +11459,9 @@ snapshots:
 
   package-manager-detector@1.10.0: {}
 
-  parse5@7.3.0:
+  parse5@8.1.1:
     dependencies:
-      entities: 6.0.0
+      entities: 9.0.0
 
   parseurl@1.3.3: {}
 
@@ -11495,7 +11484,7 @@ snapshots:
 
   path-to-regexp@0.1.13: {}
 
-  path-to-regexp@6.2.1: {}
+  path-to-regexp@6.3.0: {}
 
   pathe@1.1.2: {}
 
@@ -11559,7 +11548,7 @@ snapshots:
       exsolve: 1.3.1
       pathe: 2.0.3
 
-  portfinder@1.0.38:
+  portfinder@1.0.38(supports-color@5.5.0):
     dependencies:
       async: 3.2.6
       debug: 4.4.3(supports-color@5.5.0)
@@ -12079,7 +12068,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  send@1.2.1:
+  send@1.2.1(supports-color@5.5.0):
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
       encodeurl: 2.0.3
@@ -12112,12 +12101,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  serve-static@2.2.1:
+  serve-static@2.2.1(supports-color@5.5.0):
     dependencies:
       encodeurl: 2.0.3
       escape-html: 1.0.3
       parseurl: 1.3.3
-      send: 1.2.1
+      send: 1.2.1(supports-color@5.5.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -12332,7 +12321,7 @@ snapshots:
 
   strip-ansi@6.0.0:
     dependencies:
-      ansi-regex: 5.0.0
+      ansi-regex: 5.0.1
 
   strip-ansi@7.2.0:
     dependencies:
@@ -12366,7 +12355,7 @@ snapshots:
       tinyglobby: 0.2.17
       ts-interface-checker: 0.1.13
 
-  superagent@10.4.2:
+  superagent@10.4.2(supports-color@5.5.0):
     dependencies:
       component-emitter: 1.3.1
       cookiejar: 2.1.4
@@ -12380,11 +12369,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  supertest@7.3.2:
+  supertest@7.3.2(supports-color@5.5.0):
     dependencies:
       cookie-signature: 1.2.2
       methods: 1.1.2
-      superagent: 10.4.2
+      superagent: 10.4.2(supports-color@5.5.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -12412,15 +12401,15 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  tailwind-config-viewer@2.0.4(tailwindcss@3.4.19(tsx@4.23.16)(yaml@2.9.1)):
+  tailwind-config-viewer@2.0.4(supports-color@5.5.0)(tailwindcss@3.4.19(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
-      '@koa/router': 12.0.1
+      '@koa/router': 12.0.1(supports-color@5.5.0)
       commander: 6.0.0
       fs-extra: 9.0.1
-      koa: 2.16.4
-      koa-static: 5.0.0
+      koa: 2.16.4(supports-color@5.5.0)
+      koa-static: 5.0.0(supports-color@5.5.0)
       open: 7.0.4
-      portfinder: 1.0.38
+      portfinder: 1.0.38(supports-color@5.5.0)
       replace-in-file: 6.1.0
       tailwindcss: 3.4.19(tsx@4.23.16)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -12650,7 +12639,7 @@ snapshots:
   unhead@2.1.19:
     dependencies:
       hookable: 6.1.2
-      parse5: 7.3.0
+      parse5: 8.1.1
 
   unicode-canonical-property-names-ecmascript@2.0.0: {}
 
@@ -12918,7 +12907,7 @@ snapshots:
     optionalDependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@3.21.11)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.2)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.2)(oxc-parser@0.143.0)(rolldown@1.6.0)(unplugin@3.8.0(esbuild@0.28.2)(rolldown@1.6.0)(rollup@4.71.1)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))
 
-  vite-plugin-pwa@0.21.2(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1):
+  vite-plugin-pwa@0.21.2(supports-color@5.5.0)(vite@8.4.6(@types/node@25.9.13)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workbox-build@7.4.1)(workbox-window@7.4.1):
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
       pretty-bytes: 6.1.1
@@ -13284,7 +13273,7 @@ snapshots:
       is-wsl: 3.1.1
       powershell-utils: 0.2.1
 
-  y18n@4.0.0: {}
+  y18n@4.0.1: {}
 
   y18n@5.0.5: {}
 
@@ -13315,7 +13304,7 @@ snapshots:
       set-blocking: 2.0.0
       string-width: 4.2.0
       which-module: 2.0.1
-      y18n: 4.0.0
+      y18n: 4.0.1
       yargs-parser: 18.1.1
 
   yargs@15.4.1:
@@ -13329,7 +13318,7 @@ snapshots:
       set-blocking: 2.0.0
       string-width: 4.2.0
       which-module: 2.0.1
-      y18n: 4.0.0
+      y18n: 4.0.1
       yargs-parser: 18.1.2
 
   yargs@18.2.1:
