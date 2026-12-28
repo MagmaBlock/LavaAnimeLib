@@ -5,3 +5,16 @@ allowBuilds:
   '@parcel/watcher': true
   esbuild: true
   vue-demi: true
+minimumReleaseAgeExclude:
+  - minimatch@11.0.28
+  - tar@8.2.2
+overrides:
+  postcss-selector-parser@6: 6.1.6
+  "@esbuild-kit/core-utils>esbuild": ^0.25.12
+  vite-plugin-pwa: 0.21.2
+  tar: ^8.2.2
+  minimatch@10: ^11.0.28
+  glob@11: ^14.0.9
+  css-what: ^8.1.0
+  domutils: ^4.1.2
+  css-select: ^7.0.0
