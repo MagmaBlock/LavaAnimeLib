@@ -2,7 +2,7 @@
   <div v-for="(collection, index) in collections" :key="collection.id ?? index">
     <section
       v-if="index < showIndex"
-      class="mt-10 px-4 text-gray-900 sm:px-0 dark:text-gray-100"
+      class="mt-10 text-gray-900 dark:text-gray-100"
     >
       <!-- 合集标题：直接作为页面文字，不再套卡片 -->
       <div class="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

@@ -33,6 +33,175 @@
 }
 
 /*
+ * 全站语义化页面容器与边距（模式无关，浅/深共用；只改这里即可全局调档）
+ * 正文容器在右侧内容区里水平对称居中（mx-auto 对称模型），顶栏作为 App 窗口框架铺满内容区全宽：
+ *   .page-pad     -> 只管左右 padding-left / padding-right（--page-px），顶栏与正文共用同一响应式边距
+ *   .page-track   -> 正文外层居中轨道 max-width 与左右 auto margin（按档位取 --page-track-w）
+ *   .page-measure -> 档位最大宽度 max-width 与左右 auto margin（在轨道/内容区内严格水平对称居中）
+ * 顶栏 <NavBarTopNav> 不套 .page-track / .page-measure，只包一层 .page-pad，左右边线恒贴内容区两侧 --page-px。
+ */
+:root {
+  /* 档位宽度（内容区最大宽度，不含两侧 --page-px） */
+  --page-max-default: 1280px;
+  --page-max-w: 1280px; /* --page-max-default 语义别名 */
+  --page-max-narrow: 960px;
+  --page-narrow-max-w: 960px; /* --page-max-narrow 语义别名：阅读/表单档宽 */
+  --page-max-admin: none; /* 后台在侧栏右侧内容区流式满宽（保持 1024 抽屉 876px / >=1280 侧栏 892px 等既有宽度）；填具体 px 即大屏居中限宽 */
+  --page-max-auth: 448px;
+
+  /* 当前壳作用域变量（由下方 .page-shell[data-width] 覆写） */
+  --page-track-w: var(--page-max-default);
+  --page-measure-w: 100%;
+  --page-px: 16px;
+
+  /* 垂直留白 token */
+  --page-pt-under-nav: 12px; /* 有顶栏衔接顶距：叠加 TopNav 自身 pb=12，按钮底到首块顶净距恒为 24px */
+  --page-pt-standalone: calc(16px + env(safe-area-inset-top, 0px)); /* 无顶栏页顶部留白（带状态栏安全区） */
+  --page-pt: var(--page-pt-under-nav); /* 当前壳解析后的正文 padding-top */
+
+  /* 底部留白 token（只由容器 body 底模式类消费，布局壳层一律不再写 pb） */
+  --page-pb-tabbar: 112px; /* 手机大胶囊避让（胶囊顶距屏底 76px，内容底到胶囊顶净余 36px） */
+  --page-pb-plain: 24px; /* 无胶囊底栏二级页手机底呼吸 */
+  --page-pb-dock: 96px; /* 吸底操作条避让（投票吸底条等，全断点生效） */
+  --page-pb-corner: 192px; /* 桌面右下角固定浮卡预留（投票卡高 136 + bottom 24 + 余量 32） */
+  --page-pb-desktop: 32px; /* 桌面统一底部呼吸 */
+
+  /* 吸附与固定定位辅助 */
+  --page-sticky-top: 32px; /* 侧栏吸附 top：默认 32（无顶栏页）；有吸顶 TopNav 壳覆写为 80（桌面顶栏高 68 + 12 间距） */
+  --page-rail-w: 0px; /* fixed 吸底条左避让：与 default 布局 lg:pl-[84px] 同步 */
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-px: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --page-px: 32px;
+    --page-pt-standalone: calc(24px + env(safe-area-inset-top, 0px));
+    --page-rail-w: 84px;
+  }
+}
+
+/* 宽度档位作用域：同时决定外层轨道宽、内层最大宽与默认正文 pt */
+.page-shell[data-width="default"] {
+  --page-track-w: var(--page-max-default);
+  --page-measure-w: 100%;
+}
+.page-shell[data-width="narrow"] {
+  --page-track-w: var(--page-max-narrow); /* 阅读/表单档自身 960 居中，不再贴 1280 轨道左缘 */
+  --page-measure-w: 100%;
+}
+.page-shell[data-width="admin"] {
+  --page-track-w: var(--page-max-admin);
+  --page-measure-w: 100%;
+}
+.page-shell[data-width="auth"] {
+  --page-track-w: 100%;
+  --page-measure-w: var(--page-max-auth);
+  --page-rail-w: 0px; /* auth 不渲染左侧导航轨 */
+}
+
+/* 顶栏存在与否由壳层属性决定正文顶部留白，页面无需再写 pt-* */
+.page-shell[data-has-nav="false"] {
+  --page-pt: var(--page-pt-standalone);
+}
+.page-shell[data-has-nav="true"] {
+  --page-pt: var(--page-pt-under-nav);
+  --page-sticky-top: 80px;
+}
+
+.page-pad {
+  width: 100%;
+  padding-left: var(--page-px);
+  padding-right: var(--page-px);
+}
+
+.page-track {
+  width: 100%;
+  max-width: var(--page-track-w);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-measure {
+  width: 100%;
+  max-width: var(--page-measure-w);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 正文容器：只写 padding-top，与 .page-pad（左右）和 .page-pb-*（底）作用在不同物理属性上，顺序无关 */
+.page-body {
+  padding-top: var(--page-pt);
+}
+
+/* 底部留白单一归属（替代旧的两档手机底栏留白类） */
+.page-pb-tabbar {
+  padding-bottom: calc(var(--page-pb-tabbar) + env(safe-area-inset-bottom, 0px));
+}
+.page-pb-plain {
+  padding-bottom: calc(var(--page-pb-plain) + env(safe-area-inset-bottom, 0px));
+}
+.page-pb-dock {
+  padding-bottom: calc(var(--page-pb-dock) + env(safe-area-inset-bottom, 0px));
+}
+.page-pb-float {
+  padding-bottom: calc(var(--page-pb-tabbar) + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .page-pb-tabbar,
+  .page-pb-plain {
+    padding-bottom: var(--page-pb-desktop);
+  }
+  .page-pb-float {
+    padding-bottom: var(--page-pb-corner);
+  }
+}
+
+/* 局部水平出血：负 margin 精确抵消 --page-px；必须 width:auto，不可叠加 w-full（否则右边会差一个 --page-px） */
+.page-bleed-x {
+  width: auto;
+  margin-left: calc(-1 * var(--page-px));
+  margin-right: calc(-1 * var(--page-px));
+}
+
+/* 播放页手机媒体出血：仅 <768 抵消容器左右 px 与顶部留白，让视频回到 x=0、y=0 通栏；>=768 回到统一容器边距内 */
+@media (max-width: 767.98px) {
+  .page-bleed-media {
+    width: auto;
+    margin-left: calc(-1 * var(--page-px));
+    margin-right: calc(-1 * var(--page-px));
+    margin-top: calc(-1 * var(--page-pt));
+  }
+}
+
+/* 视口底部 fixed 吸底操作条外框：内部放 .page-pad > .page-track > .page-measure 即与正文首卡左右缘 0px 对齐 */
+.page-dock {
+  position: fixed;
+  left: var(--page-rail-w);
+  right: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+}
+@media (min-width: 1024px) {
+  .page-dock {
+    bottom: 24px;
+  }
+}
+
+/* LeftMenuRightContent 左栏吸附：自动避让吸顶 TopNav（有顶栏 80px，无顶栏 32px） */
+@media (min-width: 1024px) {
+  .page-sticky-aside {
+    position: sticky;
+    top: var(--page-sticky-top);
+    align-self: flex-start;
+  }
+}
+
+/*
  * 全站单一滚动契约：
  * 手机浏览器带地址栏/底栏时 100vh 高于真实可见视口，会让外层壳自身可被原生滚动，
  * 触底滚动链再把整壳推上去、顶栏跟着被滑出屏幕，形成「内层 NScrollbar + 外层 window」双重滚动。
@@ -383,28 +552,6 @@ html.dark .mobile-tab-item:active {
 /* 底部悬浮大胶囊停靠位：左右 16px、底部 12px + 安全区 */
 .mobile-tabbar-dock {
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-}
-
-/* /vote 手机吸底投票条：二级页底栏隐藏后直接贴底（桌面保持右下留白） */
-.vote-action-dock {
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-}
-
-@media (min-width: 1024px) {
-  .vote-action-dock {
-    bottom: 1.5rem;
-  }
-}
-
-/* 手机端（< lg）底部留白两档：与 lg:pb-* / lg:p-* 媒体查询互斥，避免 Tailwind p/pb 顺序冲突 */
-@media (max-width: 1023.98px) {
-  .mobile-pad-bottom-float {
-    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .mobile-pad-bottom-none {
-    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 /* 尊重系统「减弱动态效果」设置 */

@@ -1,7 +1,7 @@
 <template>
-  <div class="grid">
+  <div class="min-w-0">
     <div
-      class="place-self-center markdown-body max-w-3xl py-4 lg:px-20 dark:bg-[#101014] dark:text-zinc-200"
+      class="markdown-body w-full min-w-0 dark:bg-transparent [&>*:first-child]:mt-0"
       v-html="html"
     ></div>
   </div>

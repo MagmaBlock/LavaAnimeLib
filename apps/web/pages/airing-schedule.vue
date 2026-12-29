@@ -1,27 +1,19 @@
 <template>
-  <ContainerPageMobileFull>
-    <template #head>
-      <NavBarTopNav
-        title="新番时间表"
-        fallback="/"
-        inner-class="px-4 sm:px-6 md:px-8"
+  <ContainerPage width="default" title="新番时间表" fallback="/">
+    <template #trailing>
+      <NButton
+        secondary
+        size="small"
+        :loading="loading"
+        @click="loadSchedule()"
       >
-        <template #trailing>
-          <NButton
-            secondary
-            size="small"
-            :loading="loading"
-            @click="loadSchedule()"
-          >
-            <template #icon>
-              <Icon name="fluent:arrow-sync-24-regular" />
-            </template>
-            刷新
-          </NButton>
+        <template #icon>
+          <Icon name="fluent:arrow-sync-24-regular" />
         </template>
-      </NavBarTopNav>
+        刷新
+      </NButton>
     </template>
-    <section class="px-4 pb-6 pt-2 text-gray-900 sm:px-0 sm:pt-0 dark:text-gray-100">
+    <section class="text-gray-900 dark:text-gray-100">
       <div
         class="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
       >
@@ -264,7 +256,7 @@
         </div>
       </div>
     </section>
-  </ContainerPageMobileFull>
+  </ContainerPage>
 </template>
 
 <script setup>

@@ -1,5 +1,5 @@
 <template>
-  <section class="px-4 pt-4 text-gray-900 sm:px-0 sm:pt-0 dark:text-gray-100">
+  <section class="text-gray-900 dark:text-gray-100">
     <!-- 有 token 时先等高骨架，等 follow-feed 返回后一次性设定默认 Tab，杜绝闪烁 -->
     <template v-if="!initialized">
       <div class="mb-3 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">

@@ -168,8 +168,8 @@ const visible = computed(() => {
       class="transition-opacity duration-200"
       :class="[
         floating
-          ? 'fixed left-3 top-[calc(12px+env(safe-area-inset-top,0px))] z-40'
-          : 'absolute left-3 top-[calc(12px+env(safe-area-inset-top,0px))] z-40',
+          ? 'fixed left-4 top-[calc(12px+env(safe-area-inset-top,0px))] z-40'
+          : 'absolute left-4 top-[calc(12px+env(safe-area-inset-top,0px))] z-40',
         visible
           ? 'opacity-100'
           : 'pointer-events-none opacity-0 [&_button]:pointer-events-none',

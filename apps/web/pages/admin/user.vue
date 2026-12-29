@@ -1,9 +1,5 @@
 <template>
   <div>
-    <div class="mb-6 px-3">
-      <div class="text-sm text-gray-500 dark:text-gray-400">用户管理</div>
-    </div>
-
     <NCard :bordered="false">
       <NSpin :show="loading">
         <NDataTable

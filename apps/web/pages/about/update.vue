@@ -1,26 +1,18 @@
 <template>
-  <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
-    <template #head>
-      <NavBarTopNav
-        title="更新日志"
-        fallback="/user"
-        inner-class="px-6 md:px-8"
+  <ContainerPage width="narrow" title="更新日志" fallback="/user">
+    <template #trailing>
+      <a
+        :href="CHANGELOG_REPO_URL"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="surface-control inline-flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium text-zinc-600 transition dark:text-zinc-300"
       >
-        <template #trailing>
-          <a
-            :href="CHANGELOG_REPO_URL"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="surface-control inline-flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium text-zinc-600 transition dark:text-zinc-300"
-          >
-            <Icon name="material-symbols:code" size="16" />
-            GitHub 仓库
-          </a>
-        </template>
-      </NavBarTopNav>
+        <Icon name="material-symbols:code" size="16" />
+        GitHub 仓库
+      </a>
     </template>
 
-    <div class="mx-auto w-full max-w-3xl">
+    <div>
       <!-- 页头副标题说明（主标题统一由顶部导航栏展示） -->
       <p class="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
         熔岩番剧库最近的功能迭代与问题修复
@@ -106,7 +98,7 @@
       <div v-else class="space-y-6">
         <section v-for="group in visibleGroups" :key="group.key">
           <h2
-            class="mb-2 px-1 text-sm font-medium text-zinc-500 dark:text-zinc-400"
+            class="mb-2 text-sm font-medium text-zinc-500 dark:text-zinc-400"
           >
             {{ group.label }}
           </h2>

@@ -1,12 +1,5 @@
 <template>
-  <ContainerPage body-class="px-6 pb-6 pt-2 md:px-8 md:pb-8 md:pt-3">
-    <template #head>
-      <NavBarTopNav
-        title="Bangumi ID 搜索"
-        fallback="/search"
-        inner-class="px-6 md:px-8"
-      />
-    </template>
+  <ContainerPage width="default" title="Bangumi ID 搜索" fallback="/search">
     <ContainerPageLeftMenuRightContent>
       <template #left>
         <NInputGroup>

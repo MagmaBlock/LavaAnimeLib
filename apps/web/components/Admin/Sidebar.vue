@@ -6,7 +6,7 @@
       </div>
       <button
         type="button"
-        class="glass-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-pill lg:hidden"
+        class="glass-circle-btn grid h-10 w-10 shrink-0 place-items-center rounded-pill xl:hidden"
         aria-label="关闭菜单"
         @click="emit('close')"
       >

@@ -27,7 +27,8 @@ describe("中宽内联组件占满容器宽度契约", () => {
 
   it("首页投票入口只在 lg+ 切右下角 400px 浮窗，md 保持内联并避开底部导航栏", () => {
     const source = readSource("pages/index.vue");
-    expect(source).toContain("sm:mb-4 sm:px-0");
+    expect(source).not.toContain("px-4 sm:px-0");
+    expect(source).not.toContain("sm:px-0");
     expect(source).toContain("lg:fixed lg:bottom-6 lg:right-6 lg:z-40");
     expect(source).toContain("lg:w-[400px]");
     expect(source).not.toContain("md:fixed");

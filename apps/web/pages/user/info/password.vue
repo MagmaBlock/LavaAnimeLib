@@ -1,6 +1,6 @@
 <template>
   <div>
-    <NAlert title="提示" type="info" class="my-4">
+    <NAlert title="提示" type="info" class="mb-4">
       请记住您的新密码 {{ newPassword }}, 目前番剧库忘记密码只能人工...
     </NAlert>
     <NInputGroup>

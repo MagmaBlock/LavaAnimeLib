@@ -1,7 +1,6 @@
 <template>
   <div>
-    <div class="mb-6 flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
+    <div class="mb-4 flex flex-wrap items-center justify-end gap-2">
       <NButton type="primary" :loading="saving" @click="save">
         <template #icon>
           <Icon icon="fluent:cloud-arrow-up-24-regular" width="16" height="16" />

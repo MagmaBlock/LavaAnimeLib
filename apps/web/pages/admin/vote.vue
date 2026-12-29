@@ -2,13 +2,10 @@
   <div class="text-gray-900 dark:text-zinc-100">
     <!-- 列表视图 -->
     <template v-if="!workspaceOpen">
-      <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div class="px-1">
-          <div class="text-sm text-gray-500 dark:text-gray-400">内容运营</div>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            管理站内季度新番收录投票，支持从 Bangumi 导入候选、隐藏/移除候选、实时查看票数与用户备注。
-          </p>
-        </div>
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          管理站内季度新番收录投票，支持从 Bangumi 导入候选、隐藏/移除候选、实时查看票数与用户备注。
+        </p>
         <div class="flex flex-wrap items-center gap-2">
           <NButton secondary :loading="listLoading" @click="loadPolls">
             刷新列表
@@ -133,7 +130,7 @@
 
     <!-- 工作台视图 -->
     <template v-else>
-      <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
           <button
             type="button"

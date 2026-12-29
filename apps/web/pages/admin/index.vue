@@ -1,9 +1,5 @@
 <template>
   <div>
-    <div class="mb-6 px-3">
-      <div class="text-sm text-gray-500 dark:text-gray-400">概览</div>
-    </div>
-
     <NCard :bordered="false" class="mb-4">
       <div class="flex flex-wrap items-center gap-3">
         <div

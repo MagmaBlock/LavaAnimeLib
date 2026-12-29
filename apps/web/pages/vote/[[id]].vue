@@ -1,14 +1,11 @@
 <template>
-  <div class="mx-auto max-w-[1400px] text-gray-900 dark:text-zinc-100">
-    <NavBarTopNav
-      title="新番投票"
-      :fallback="voteTopBarFallback"
-      inner-class="px-4 sm:px-6 md:px-8"
-    />
-    <div
-      class="px-4 pb-0 pt-2 sm:px-6 sm:pt-3 md:px-8 md:pt-4 lg:pb-28"
-      :class="voteActionBarVisible ? 'max-lg:pb-[92px]' : ''"
-    >
+  <ContainerPage
+    width="default"
+    title="新番投票"
+    :fallback="voteTopBarFallback"
+    :bottom="voteActionBarVisible ? 'dock' : 'auto'"
+  >
+    <div class="text-gray-900 dark:text-zinc-100">
     <!-- 加载骨架 -->
     <template v-if="loading">
       <div class="animate-pulse space-y-5">
@@ -601,11 +598,13 @@
       <!-- 底部悬浮操作栏（开放/未开始） -->
       <div
         v-if="voteActionBarVisible"
-        class="vote-action-dock pointer-events-none fixed inset-x-0 z-40 px-4 lg:left-[84px] lg:px-8"
+        class="page-dock pointer-events-none"
       >
-        <div
-          class="pointer-events-auto mx-auto flex max-w-[1400px] items-center gap-2.5 rounded-card border border-black/5 bg-white/95 p-2.5 shadow-lg backdrop-blur dark:border-white/10 dark:bg-zinc-900/95 sm:gap-4 sm:p-3"
-        >
+        <div class="page-pad">
+          <div class="page-track">
+            <div
+              class="page-measure pointer-events-auto flex items-center gap-2.5 rounded-card border border-black/5 bg-white/95 p-2.5 shadow-lg backdrop-blur dark:border-white/10 dark:bg-zinc-900/95 sm:gap-4 sm:p-3"
+            >
           <button
             type="button"
             class="flex min-w-0 shrink-0 items-center gap-2.5 rounded-control px-1.5 py-1 text-left transition hover:bg-black/5 active:scale-[0.98] dark:hover:bg-white/5 sm:px-2"
@@ -712,6 +711,8 @@
               </svg>
               {{ saving ? "提交中" : hasVoted ? "更新投票" : "提交投票" }}
             </button>
+          </div>
+            </div>
           </div>
         </div>
       </div>
@@ -948,7 +949,7 @@
       </template>
     </UniModal>
     </div>
-  </div>
+  </ContainerPage>
 </template>
 
 <script lang="ts" setup>

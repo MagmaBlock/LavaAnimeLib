@@ -9,7 +9,7 @@
       </div>
     </div>
     <div
-      class="text-gray-600 dark:text-zinc-400 text-xs px-2 overflow-hidden"
+      class="text-gray-600 dark:text-zinc-400 text-xs px-1.5 overflow-hidden"
       v-html="sponsor.message"
     ></div>
     <a

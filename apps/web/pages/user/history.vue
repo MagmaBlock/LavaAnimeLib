@@ -1,12 +1,5 @@
 <template>
-  <ContainerPageMobileFull body-class="px-4 pb-6 pt-2 sm:px-6 md:px-8">
-    <template #head>
-      <NavBarTopNav
-        title="观看历史"
-        fallback="/user"
-        inner-class="px-4 sm:px-6 md:px-8"
-      />
-    </template>
+  <ContainerPage width="default" title="观看历史" fallback="/user">
     <NCard :bordered="false" embedded>
       <template #header-extra>
         <NButton secondary round size="small" @click="buildPage">
@@ -38,7 +31,7 @@
       <NEmpty v-if="!data.length && !loading" description="什么也没有看过" />
     </NCard>
     <NBackTop :bottom="backTopBottom" />
-  </ContainerPageMobileFull>
+  </ContainerPage>
 </template>
 
 <script setup>

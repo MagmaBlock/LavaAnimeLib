@@ -1,9 +1,5 @@
 <template>
   <div>
-    <div class="mb-6 px-3">
-      <div class="text-sm text-gray-500 dark:text-gray-400">内容管理</div>
-    </div>
-
     <NCard :bordered="false" class="mb-4">
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-[160px_minmax(260px,360px)_1fr] lg:items-end">
         <div class="space-y-2">

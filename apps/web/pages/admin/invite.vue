@@ -1,9 +1,5 @@
 <template>
   <div class="min-w-0">
-    <div class="mb-6 px-3">
-      <div class="text-sm text-gray-500 dark:text-gray-400">用户管理</div>
-    </div>
-
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
     <!-- 用户邀请规则配置 -->
     <div class="min-w-0 xl:col-span-2">

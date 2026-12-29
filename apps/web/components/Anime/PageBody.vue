@@ -151,10 +151,10 @@ async function handleUploadLocalSubtitle(file: File) {
     </NFlex>
   </div>
 
-  <!-- 移动端层叠布局 -->
-  <div v-show="!isDesktop">
-    <div class="relative">
-      <div id="player-target-mobile" class="overflow-clip sm:rounded-xs"></div>
+  <!-- 移动端层叠布局：补 space-y-4 消除卡片间 0px 间距 -->
+  <div v-show="!isDesktop" class="space-y-4">
+    <div class="relative page-bleed-media">
+      <div id="player-target-mobile" class="overflow-clip md:rounded-xs"></div>
       <AnimePlayerMobileBack
         :art-instance="props.anime.artInstance"
         :active-file-url="props.anime.activeFile?.url"

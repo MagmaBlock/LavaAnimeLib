@@ -3,31 +3,33 @@
     class="nav-page-header pointer-events-none w-full select-none"
     :class="sticky ? 'sticky top-0 z-20' : 'relative z-20'"
   >
-    <!-- 仅顶部向下平滑淡出的纯渐变层：容器本身全透明，不裁切、不铺整条背景模糊 -->
+    <!-- 仅顶部向下平滑淡出的纯渐变层：容器本身全透明，不裁切、不铺整条背景模糊，100% 铺满右侧内容区全宽 -->
     <div aria-hidden="true" class="nav-page-header-fade"></div>
-    <div
-      class="nav-page-header-row relative z-10 flex items-center gap-3"
-      :class="innerClass"
-    >
-      <NavBarBackButton
-        v-if="showBack"
-        :fallback="fallback"
-        :back="back"
-        :always-fallback="alwaysFallback"
-        variant="surface"
-        @back="emits('back')"
-      />
-      <h1
-        v-if="title"
-        class="nav-page-title min-w-0 flex-1 truncate text-[18px] font-semibold leading-7 tracking-tight text-zinc-900 sm:text-[19px] lg:text-[20px] dark:text-zinc-50"
-      >
-        {{ title }}
-      </h1>
+    <!-- App 窗口框架式顶栏：不套 .page-track / .page-measure，外层与内行均铺满内容区 100%，左右只留响应式 --page-px -->
+    <div class="page-pad">
       <div
-        v-if="$slots.trailing"
-        class="pointer-events-auto flex shrink-0 items-center gap-2"
+        class="nav-page-header-row relative z-10 flex w-full items-center gap-3"
       >
-        <slot name="trailing"></slot>
+        <NavBarBackButton
+          v-if="showBack"
+          :fallback="fallback"
+          :back="back"
+          :always-fallback="alwaysFallback"
+          variant="surface"
+          @back="emits('back')"
+        />
+        <h1
+          v-if="title"
+          class="nav-page-title min-w-0 flex-1 truncate text-[18px] font-semibold leading-7 tracking-tight text-zinc-900 sm:text-[19px] lg:text-[20px] dark:text-zinc-50"
+        >
+          {{ title }}
+        </h1>
+        <div
+          v-if="$slots.trailing"
+          class="pointer-events-auto flex shrink-0 items-center gap-2"
+        >
+          <slot name="trailing"></slot>
+        </div>
       </div>
     </div>
   </header>
@@ -40,7 +42,6 @@ withDefaults(
     fallback?: string;
     back?: string;
     alwaysFallback?: boolean;
-    innerClass?: string;
     sticky?: boolean;
     /** 一级页顶栏（如管理后台）不展示二级页返回箭头，仅保留标题与右侧入口 */
     showBack?: boolean;
@@ -50,7 +51,6 @@ withDefaults(
     fallback: "/",
     back: undefined,
     alwaysFallback: false,
-    innerClass: "px-4 sm:px-6 md:px-8",
     sticky: true,
     showBack: true,
   },
