@@ -442,6 +442,26 @@ describe("页面容器与边距统一护栏", () => {
     }
   });
 
+  it("PC-008：双栏 /help 使用 default 1280；narrow 仅保留单栏阅读/轻量表单与 user-info 布局", () => {
+    const help = readWeb("pages/help.vue");
+    expect(help).toMatch(/<ContainerPage\s+width="default"\s+title="使用帮助"/);
+    expect(help).not.toContain('width="narrow"');
+    expect(help).toContain("<ContainerPageLeftMenuRightContent>");
+
+    const narrowFiles = walkVueFiles(path.join(webRoot, "pages"))
+      .concat(walkVueFiles(path.join(webRoot, "layouts")))
+      .filter((abs) => /<ContainerPage[^>]*\bwidth="narrow"/.test(fs.readFileSync(abs, "utf8")))
+      .map((abs) => path.relative(webRoot, abs).replace(/\\/g, "/"))
+      .sort();
+    expect(narrowFiles).toEqual([
+      "layouts/user-info.vue",
+      "pages/about/update.vue",
+      "pages/bangumi-wiki/character/[id].vue",
+      "pages/bangumi-wiki/person/[id].vue",
+      "pages/user/invite.vue",
+    ]);
+  });
+
   it("元测试：检测器对典型违规样本必须报出对应规则码（防止规则被改松后假绿）", () => {
     const badDefault = `<template><ContainerPage body-class="p-6"><template #head><NavBarTopNav inner-class="px-4 container mx-auto" /></template><section class="px-4 max-w-3xl mx-auto" /></ContainerPage></template><script setup>definePageMeta({})</script>`;
     const f1 = scanSource("pages/fake-bad.vue", badDefault).map((f) => f.rule);

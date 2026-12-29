@@ -1,5 +1,5 @@
 <template>
-  <ContainerPage width="narrow" title="使用帮助" fallback="/">
+  <ContainerPage width="default" title="使用帮助" fallback="/">
     <ContainerPageLeftMenuRightContent>
       <template #left>
         <HelpList
