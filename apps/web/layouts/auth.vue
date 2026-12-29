@@ -7,7 +7,7 @@
         data-width="auth"
         data-has-nav="true"
       >
-        <!-- 单层全宽 TopNav：无假左轨、无 container；内行与下方卡片列共用同一个 448px 居中 .page-measure -->
+        <!-- 单层全宽 TopNav：App 窗口框架铺满内容区，桌面返回钮贴左上 32px；下方 448px 卡片列自身水平对称居中 -->
         <NavBarTopNav title="" :fallback="authBackFallback" />
 
         <!-- 垂直居中与容器宽度解耦：外层 flex 居中只管高度，内层骨架管宽度 -->

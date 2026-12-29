@@ -288,19 +288,23 @@ describe("页面容器与边距统一护栏", () => {
     expect(all, all.map((f) => `${f.file}:${f.line} [${f.rule}] ${f.message}`).join("\n")).toEqual([]);
   });
 
-  it("PC-007：顶栏与正文共享同一测量类与轨道类，CSS token 单点维护且深浅不分叉", () => {
+  it("PC-007：顶栏铺满右侧内容区全宽只留 --page-px；正文 default/narrow 在内容区水平对称居中，CSS token 单点维护且深浅不分叉", () => {
     const cp = readWeb("components/Container/Page/index.vue");
     const nav = readWeb("components/NavBar/TopNav.vue");
     for (const cls of ["page-pad", "page-track", "page-measure"]) {
       expect(cp, `ContainerPage 缺少 ${cls}`).toContain(cls);
-      expect(nav, `TopNav 缺少 ${cls}（与正文共享测量盒）`).toContain(cls);
     }
+    // 顶栏是 App 窗口框架：只有 .page-pad 全宽，不套正文轨道/测量盒（内行 w-full 铺满内容区）
+    expect(nav).toMatch(/class="page-pad"/);
+    expect(nav).not.toMatch(/class="[^"]*\bpage-track\b/);
+    expect(nav).not.toMatch(/class="[^"]*\bpage-measure\b/);
+    expect(nav).toMatch(/class="nav-page-header-row[^"]*w-full/);
     expect(cp).not.toContain("bodyClass");
     expect(nav).not.toContain("innerClass");
 
     const css = readWeb("assets/css/surface.css");
     for (const v of [
-      "--page-max-default", "--page-max-narrow", "--page-max-auth",
+      "--page-max-default", "--page-max-narrow", "--page-max-admin", "--page-max-auth",
       "--page-max-w", "--page-narrow-max-w",
       "--page-px", "--page-pt-under-nav", "--page-pt-standalone",
       "--page-pb-tabbar", "--page-pb-plain", "--page-pb-dock",
@@ -309,11 +313,20 @@ describe("页面容器与边距统一护栏", () => {
     }
     const darkBlocks = [...css.matchAll(/html\.dark\s*\{([\s\S]*?)\}/g)].map((m) => m[1]).join("\n");
     expect(darkBlocks).not.toMatch(/--page-|--radius-/); // 深浅共用，禁止深色单独改档位
-    expect(css).toMatch(/\.page-shell\[data-width="narrow"\][\s\S]*?--page-track-w:\s*var\(--page-max-default\)/);
-    expect(css).toMatch(/\.page-measure\s*\{[^}]*margin-left:\s*0;/s);
+    // 对称居中契约：default 1280 与 narrow 960 各自成为居中轨道，measure 全局左右 auto；narrow 禁止再共享 1280 轨道靠左
+    expect(css).toMatch(/\.page-shell\[data-width="default"\]\s*\{[^}]*--page-track-w:\s*var\(--page-max-default\)/s);
+    expect(css).toMatch(/\.page-shell\[data-width="narrow"\]\s*\{[^}]*--page-track-w:\s*var\(--page-max-narrow\)/s);
+    expect(css).not.toMatch(/\.page-shell\[data-width="narrow"\][\s\S]*?--page-track-w:\s*var\(--page-max-default\)/);
+    expect(css).toMatch(/\.page-shell\[data-width="auth"\]\s*\{[^}]*--page-measure-w:\s*var\(--page-max-auth\)/s);
+    expect(css).toMatch(/\.page-track\s*\{[^}]*margin-left:\s*auto;[^}]*margin-right:\s*auto;/s);
+    expect(css).toMatch(/\.page-measure\s*\{[^}]*margin-left:\s*auto;[^}]*margin-right:\s*auto;/s);
+    expect(css).not.toMatch(/\.page-measure\s*\{[^}]*margin-left:\s*0;/s);
 
     const defLayout = readWeb("layouts/default.vue");
     expect(defLayout).not.toContain("mobile-pad-bottom-"); // 壳层不再做底部 padding，防双重叠加
+    const authLayout = readWeb("layouts/auth.vue");
+    expect(authLayout).toContain("<NavBarTopNav");
+    expect(authLayout).toContain('data-width="auth"');
     expect(fs.existsSync(path.join(webRoot, "components/Container/Page/MobileFull.vue"))).toBe(false);
   });
 
@@ -333,7 +346,7 @@ describe("页面容器与边距统一护栏", () => {
     expect(sidebar).toContain("xl:hidden");
   });
 
-  it("PC-006/几何数学：流体内容宽无阶梯跳变、左缘全区间单调不回跳，且 narrow 与 default 左缘恒等", () => {
+  it("PC-006/几何数学：流体内容宽无阶梯跳变，default/narrow 在内容区水平对称居中，且中窄屏与顶栏 0px 齐平", () => {
     // 从 surface.css 真实解析 token 数值（不是测试里另抄一遍常量）
     const css = readWeb("assets/css/surface.css");
     const rootVars = [...css.matchAll(/:root\s*\{([\s\S]*?)\}/g)].map((m) => m[1]).join("\n");
@@ -358,32 +371,74 @@ describe("页面容器与边距统一护栏", () => {
     expect(maxNarrow).toBeLessThan(maxDefault);
 
     const pxAt = (V: number) => (V < 768 ? basePx : V < 1024 ? mdPx : lgPx);
-    // 按 default 布局 CSS 公式（S0 = lg:pl-[84px]）镜像计算共享轨道与测量盒
+    // 镜像 default 布局 CSS 公式（S0 = lg:pl-[84px]）：page-pad 左右 px → 居中轨道 min(innerAvail, maxW) → measure 居中
     const measure = (V: number, kind: "default" | "narrow") => {
       const s0 = V >= 1024 ? 84 : 0;
       const avail = V - s0;
       const p = pxAt(V);
       const innerAvail = avail - 2 * p;
-      const trackW = Math.min(innerAvail, maxDefault);
-      const trackL = s0 + p + (innerAvail - trackW) / 2;
-      const mW = kind === "narrow" ? Math.min(trackW, maxNarrow) : trackW;
-      return { left: trackL, width: mW };
+      const maxW = kind === "narrow" ? maxNarrow : maxDefault;
+      const width = Math.min(innerAvail, maxW);
+      const left = s0 + p + (innerAvail - width) / 2;
+      const right = V - (left + width);
+      return { left, width, leftGap: left - s0, rightGap: right, innerAvail, p, s0, maxW };
     };
 
     for (let V = 321; V <= 2560; V++) {
+      for (const kind of ["default", "narrow"] as const) {
+        const m = measure(V, kind);
+        // 对称居中：内容区左右留白严格相等（任意宽度、任意档位，含断点处）
+        expect(
+          Math.abs(m.leftGap - m.rightGap),
+          `${kind} 在 V=${V} 未对称居中：左留白=${m.leftGap} 右留白=${m.rightGap}`,
+        ).toBeLessThanOrEqual(1e-9);
+        // 内容区宽度不超过档位上限时（手机/平板/1024–1280 中宽）：正文左右缘与顶栏 .page-pad 边线 0px 齐平
+        if (m.innerAvail <= m.maxW) {
+          expect(m.left).toBeCloseTo(m.s0 + m.p, 9);
+          expect(m.left + m.width).toBeCloseTo(V - m.p, 9);
+        }
+      }
+
       const prevD = measure(V - 1, "default");
       const curD = measure(V, "default");
-      // 左缘永不向左回跳（直接杀死 .container 在 768/1024/1280/1536 左跳 -63.5/-85.5px 的漂移）
-      expect(curD.left, `default 左缘在 V=${V} 向左回跳`).toBeGreaterThanOrEqual(prevD.left - 1e-9);
-      expect(measure(V, "narrow").left).toBe(measure(V, "default").left); // narrow/default 共享同一左边线
-
-      // 非 px 档位切换点处：内容宽随视口宽只增不减，且每 1px 视口最多增长 1px（无 .container 的 +128/+172px 台阶暴涨）
+      const prevN = measure(V - 1, "narrow");
+      const curN = measure(V, "narrow");
+      // 非 px 档位切换点处：内容宽随视口宽只增不减，且每 1px 视口最多增长 1px（无 .container 的台阶跳宽）
       if (V !== 768 && V !== 1024) {
-        const dw = curD.width - prevD.width;
-        expect(dw, `default 内容宽在 V=${V} 非断点跳变 dw=${dw}`).toBeGreaterThanOrEqual(0);
-        expect(dw, `default 内容宽在 V=${V} 非断点暴涨 dw=${dw}`).toBeLessThanOrEqual(1 + 1e-9);
+        const dwD = curD.width - prevD.width;
+        expect(dwD, `default 内容宽在 V=${V} 非断点跳变 dw=${dwD}`).toBeGreaterThanOrEqual(0);
+        expect(dwD, `default 内容宽在 V=${V} 非断点暴涨 dw=${dwD}`).toBeLessThanOrEqual(1 + 1e-9);
+        const dwN = curN.width - prevN.width;
+        expect(dwN, `narrow 内容宽在 V=${V} 非断点跳变 dw=${dwN}`).toBeGreaterThanOrEqual(0);
+        expect(dwN, `narrow 内容宽在 V=${V} 非断点暴涨 dw=${dwN}`).toBeLessThanOrEqual(1 + 1e-9);
+        // 档位上限内内容宽不缩水（768/1024 因边距/侧栏断点允许台阶，其它宽度严格不回缩）
+        expect(curD.width).toBeGreaterThanOrEqual(prevD.width - 1e-9);
+        expect(curN.width).toBeGreaterThanOrEqual(prevN.width - 1e-9);
       }
-      expect(measure(V, "narrow").width).toBeLessThanOrEqual(curD.width + 1e-9);
+      expect(curN.width).toBeLessThanOrEqual(curD.width + 1e-9);
+    }
+
+    // 关键锚点：1440 / 1920 下 default 1280 与 narrow 960 都在右侧内容区（x=84..V）严格对称居中
+    const anchors = [
+      { V: 1440, kind: "default", left: 122, width: 1280, gap: 38 },
+      { V: 1440, kind: "narrow", left: 282, width: 960, gap: 198 },
+      { V: 1920, kind: "default", left: 362, width: 1280, gap: 278 },
+      { V: 1920, kind: "narrow", left: 522, width: 960, gap: 438 },
+      { V: 1024, kind: "narrow", left: 116, width: 876, gap: 32 },
+      { V: 1024, kind: "default", left: 116, width: 876, gap: 32 },
+      { V: 375, kind: "default", left: 16, width: 343, gap: 16 },
+      { V: 375, kind: "narrow", left: 16, width: 343, gap: 16 },
+      { V: 767, kind: "default", left: 16, width: 735, gap: 16 },
+      { V: 767, kind: "narrow", left: 16, width: 735, gap: 16 },
+      { V: 768, kind: "default", left: 24, width: 720, gap: 24 },
+      { V: 768, kind: "narrow", left: 24, width: 720, gap: 24 },
+    ] as const;
+    for (const a of anchors) {
+      const m = measure(a.V, a.kind);
+      expect(m.left, `${a.kind}@${a.V} left`).toBeCloseTo(a.left, 9);
+      expect(m.width, `${a.kind}@${a.V} width`).toBeCloseTo(a.width, 9);
+      expect(m.leftGap, `${a.kind}@${a.V} leftGap`).toBeCloseTo(a.gap, 9);
+      expect(m.rightGap, `${a.kind}@${a.V} rightGap`).toBeCloseTo(a.gap, 9);
     }
   });
 

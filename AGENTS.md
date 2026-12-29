@@ -109,10 +109,10 @@ tasks → services / common
 ### 全站页面容器与边距规范（ContainerPage）
 
 - 页面根统一使用自动导入的 `<ContainerPage width="default|narrow|admin">`；传 `title`（或提供 `#trailing`）即由容器内置渲染统一悬浮顶栏，不传 `title` 且无 `#trailing` 则无顶栏（一级页/播放页）。禁止页面/布局裸写 `container mx-auto px-* max-w-*` 壳层或 `<NavBarTopNav inner-class="...">`，禁止恢复 `ContainerPageMobileFull` / `body-class`。
-- 结构骨架固定三层，各自独占不同 CSS 物理属性：`.page-pad`（仅左右 `--page-px`）→ `.page-track`（外层居中轨道 `--page-track-w`）→ `.page-measure`（档位最大宽 `--page-measure-w`，左对齐）。
-- 两档同左缘：`default` 1280px 与 `narrow` 960px **共用** 1280px 外层居中轨道，`narrow` 只收窄内容测量盒，绝不二次居中；`admin` 为流式满宽，由 `layouts/admin.vue` 提供容器，后台子页根节点不得再写边距/限宽类。
+- 正文三层骨架，各自独占不同 CSS 物理属性：`.page-pad`（仅左右 `--page-px`）→ `.page-track`（居中轨道 `--page-track-w`，左右 auto margin）→ `.page-measure`（档位最大宽 `--page-measure-w`，左右 auto margin）。**正文容器一律在右侧内容区里水平对称居中**，左右留白严格相等。
+- 宽度档位：`default` 1280px 自身居中；`narrow` 960px（更新日志、帮助、邀请、个人资料等阅读/表单页）同样在内容区里自身水平对称居中，**禁止再贴靠 1280px 轨道左缘**；`auth` 448px 卡片列居中；`admin` 由 `layouts/admin.vue` 持有容器，在后台内容区流式满宽（`--page-max-admin: none`；改具体 px 即居中限宽），后台子页根节点不得再写边距/限宽类。
 - 三档左右内边距 `--page-px`：`<768 16px` / `768–1023 24px` / `≥1024 32px`；所有页面容器 token（`--page-max-*`、`--page-pt-*`、`--page-pb-*`、`--page-sticky-top`、`--page-rail-w`）统一在 `apps/web/assets/css/surface.css` 维护，浅/深共用，禁止在 `html.dark` 分叉。
-- 顶栏 `<NavBarTopNav>` 仅由 `ContainerPage`（及 `layouts/auth.vue`）渲染：整条 `header w-full` 渐变全宽不裁窄，内行与正文复用同一 `.page-pad > .page-track > .page-measure`，与正文 `0px` 同源左对齐。
+- 顶栏 `<NavBarTopNav>` 仅由 `ContainerPage`（及 `layouts/auth.vue`）渲染，作为 App 窗口框架**铺满右侧内容区全宽**：不套 `.page-track` / `.page-measure`，外层与内行均 100% 宽，只包一层 `.page-pad` 保留响应式 `--page-px`；顶部向下 8 段淡出渐变层 `100%` 铺满内容区。桌面端（`1024 / 1280 / 1440 / 1920`）返回圆钮/后台标题恒停在侧栏右侧 `32px`（无侧栏 `x=32`，前台 `x=116`，后台含 240 侧栏 `x=356`），右侧操作钮恒停窗口最右侧 `32px`；内容区宽度不超过档位上限（手机/平板 `<1024` 及中宽）时顶栏与正文首块左右边线 `0px` 齐平。
 - 局部通栏用 `.page-bleed-x`（播放页手机用 `.page-bleed-media`，`width:auto` + 负 margin，禁止叠加 `w-full`）；视口底部吸底条用 `.page-dock` 内嵌 `.page-pad/.page-track/.page-measure`；底部留白只由 `<ContainerPage :bottom="auto|plain|tabbar|dock|float">` 输出 `.page-pb-*`，布局壳层不再写底部 padding。
 - 管理后台 `layouts/admin.vue`：`<1280px` 抽屉模式（1024–1279 小笔记本内容宽 876px，顶栏右上 `xl:hidden` 抽屉钮 + CloseWatcher），`≥1280px` 常驻 240px 侧栏；`<1024px` 一级页保持 5 项悬浮底栏与透明顶栏。
 - 修改页面结构后必须跑 `pnpm test:web`：`apps/web/tests/page-container.test.ts` 以零白名单 AST 源码契约强制上述规则（白名单恒为空）。
