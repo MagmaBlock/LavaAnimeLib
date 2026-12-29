@@ -462,6 +462,20 @@ describe("页面容器与边距统一护栏", () => {
     ]);
   });
 
+  it("PC-009：双栏共享布局移动端纵向 gap 24、桌面列间距 lg 40 / xl 48", () => {
+    const split = readWeb("components/Container/Page/LeftMenuRightContent.vue");
+    expect(split).toContain(
+      'class="grid gap-y-6 lg:grid-cols-3 lg:gap-x-10 xl:grid-cols-7 xl:gap-x-12"'
+    );
+    expect(split).toContain(
+      'class="min-w-0 lg:col-span-1 xl:col-span-2 page-sticky-aside"'
+    );
+    expect(split).toContain('class="min-w-0 lg:col-span-2 xl:col-span-5"');
+    expect(readWeb("components/Help/SponsorCard.vue")).toContain(
+      'class="text-gray-600 dark:text-zinc-400 text-xs px-1.5 overflow-hidden"'
+    );
+  });
+
   it("元测试：检测器对典型违规样本必须报出对应规则码（防止规则被改松后假绿）", () => {
     const badDefault = `<template><ContainerPage body-class="p-6"><template #head><NavBarTopNav inner-class="px-4 container mx-auto" /></template><section class="px-4 max-w-3xl mx-auto" /></ContainerPage></template><script setup>definePageMeta({})</script>`;
     const f1 = scanSource("pages/fake-bad.vue", badDefault).map((f) => f.rule);
