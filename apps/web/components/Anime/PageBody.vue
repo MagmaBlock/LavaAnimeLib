@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { useBreakpoints, breakpointsTailwind } from "@vueuse/core";
 
+import type { DanmakuStore } from "~/composables/danmaku";
+
 const props = defineProps<{
   anime: ReturnType<typeof useAnime>
+  danmaku: DanmakuStore
   notice: string | null
 }>()
 
@@ -36,6 +39,7 @@ async function handleUploadLocalSubtitle(file: File) {
         :subtitle="props.anime.subtitleController"
         :file-list="props.anime.fileData.fileList"
         :capability="props.anime.mediaCapability"
+        :danmaku-available="props.anime.bgmID != null && props.danmaku.state.configured && props.danmaku.state.enabled !== false"
         :find-next-episode="(ep: any) => props.anime.findNextEpisode(ep)"
         :change-episode="(ep: string) => props.anime.changeEpisode(ep)"
         :report-view="(...args: any[]) => props.anime.reportView(...args as [boolean, string])"
@@ -63,16 +67,23 @@ async function handleUploadLocalSubtitle(file: File) {
       <div id="player-target-pc" class="rounded-xs overflow-clip"></div>
       <AnimeCardBasic>
         <div class="flex flex-col gap-2">
-          <AnimeSubtitleControl
-            :subtitle="props.anime.subtitleController"
-            @select-track="(id: string) => props.anime.selectSubtitle(id)"
-            @update:enabled="(value: boolean) => props.anime.setSubtitleEnabled(value)"
-            @upload-local="handleUploadLocalSubtitle"
-            @clear-local="props.anime.clearLocalSubtitle"
-            @retry="props.anime.retrySubtitle"
-            @update:offset="(value: number) => props.anime.setSubtitleOffset(value)"
-            @reset-preference="props.anime.resetSubtitlePreference"
-          />
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
+            <AnimeSubtitleControl
+              class="min-w-0 flex-1 basis-[260px]"
+              :subtitle="props.anime.subtitleController"
+              @select-track="(id: string) => props.anime.selectSubtitle(id)"
+              @update:enabled="(value: boolean) => props.anime.setSubtitleEnabled(value)"
+              @upload-local="handleUploadLocalSubtitle"
+              @clear-local="props.anime.clearLocalSubtitle"
+              @retry="props.anime.retrySubtitle"
+              @update:offset="(value: number) => props.anime.setSubtitleOffset(value)"
+              @reset-preference="props.anime.resetSubtitlePreference"
+            />
+            <AnimeDanmakuControl
+              :anime="props.anime"
+              :danmaku="props.danmaku"
+            />
+          </div>
           <AnimePlayerActionBar
             v-model:is-file-browser-open="props.anime.isFileBrowserOpen"
             :has-active-file="!!props.anime.activeFile?.url"
@@ -172,16 +183,23 @@ async function handleUploadLocalSubtitle(file: File) {
     />
     <AnimeCardBasic>
       <div class="flex flex-col gap-2">
-        <AnimeSubtitleControl
-          :subtitle="props.anime.subtitleController"
-          @select-track="(id: string) => props.anime.selectSubtitle(id)"
-          @update:enabled="(value: boolean) => props.anime.setSubtitleEnabled(value)"
-          @upload-local="handleUploadLocalSubtitle"
-          @clear-local="props.anime.clearLocalSubtitle"
-          @retry="props.anime.retrySubtitle"
-          @update:offset="(value: number) => props.anime.setSubtitleOffset(value)"
-          @reset-preference="props.anime.resetSubtitlePreference"
-        />
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <AnimeSubtitleControl
+            class="min-w-0 flex-1 basis-[260px]"
+            :subtitle="props.anime.subtitleController"
+            @select-track="(id: string) => props.anime.selectSubtitle(id)"
+            @update:enabled="(value: boolean) => props.anime.setSubtitleEnabled(value)"
+            @upload-local="handleUploadLocalSubtitle"
+            @clear-local="props.anime.clearLocalSubtitle"
+            @retry="props.anime.retrySubtitle"
+            @update:offset="(value: number) => props.anime.setSubtitleOffset(value)"
+            @reset-preference="props.anime.resetSubtitlePreference"
+          />
+          <AnimeDanmakuControl
+            :anime="props.anime"
+            :danmaku="props.danmaku"
+          />
+        </div>
         <AnimePlayerActionBar
           v-model:is-file-browser-open="props.anime.isFileBrowserOpen"
           :has-active-file="!!props.anime.activeFile?.url"

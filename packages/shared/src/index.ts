@@ -46,6 +46,23 @@ export type {
   PresenceHistoryData,
 } from "./models.js";
 export type {
+  DanmakuMode,
+  DanmakuComment,
+  DanmakuUpstreamMode,
+  DanmakuAuthMode,
+  DanmakuSettingsView,
+  DanmakuSettingsInput,
+  DanmakuTestResult,
+  DanmakuUnavailableReason,
+  DanmakuPoolRef,
+  DanmakuMatchResult,
+  DanmakuPoolCandidate,
+  DanmakuPoolListResult,
+  DanmakuPoolEpisode,
+  DanmakuPoolEpisodesResult,
+  DanmakuCommentResult,
+} from "./models.js";
+export type {
   AiringWeekday,
   AiringScheduleItem,
   AiringScheduleDay,

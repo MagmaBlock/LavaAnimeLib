@@ -128,6 +128,11 @@ const menuOptions = [
         key: "admin-bangumi-image",
         icon: renderIcon("fluent:image-multiple-24-regular"),
       },
+      {
+        label: "弹幕源",
+        key: "admin-danmaku",
+        icon: renderIcon("fluent:chat-bubbles-24-regular"),
+      },
     ],
   },
   {

@@ -1,6 +1,7 @@
 <template>
   <div
     class="relative w-full aspect-w-16 aspect-h-9 bg-black overflow-hidden select-none"
+    :class="{ 'lava-danmaku-unavailable': props.danmakuAvailable === false }"
   >
     <div
       id="artContainer"
@@ -33,6 +34,7 @@
 
 <script setup lang="ts">
 import Artplayer from "artplayer";
+import artplayerPluginDanmuku from "artplayer-plugin-danmuku";
 import SubtitlesOctopus from "libass-wasm/dist/js/subtitles-octopus.js";
 import type { SubtitlesOctopusInstance } from "libass-wasm/dist/js/subtitles-octopus.js";
 import { useLocalStorage, useThrottleFn, watchDebounced } from "@vueuse/core";
@@ -51,6 +53,8 @@ const props = defineProps<{
   subtitle: SubtitleControllerState;
   fileList?: FileData;
   capability?: MediaCapabilityResult | null;
+  /** 是否展示播放器内的弹幕插件控制条（仅已绑定 Bangumi 且弹幕源可用时） */
+  danmakuAvailable?: boolean;
 
   findNextEpisode: (ep?: string) => string | undefined;
   changeEpisode: (ep: string) => Promise<string | undefined>;
@@ -218,7 +222,8 @@ function ensureSubtitleInstance(initialContent: string): SubtitlesOctopusInstanc
   });
 
   // 网页全屏会把 .art-video-player 移到 body，不能再依赖 #artContainer 的 CSS 作用域。
-  instance.canvas.style.zIndex = "20";
+  // 层级高于 .art-danmuku(30)，确保 ASS 字幕永远压在弹幕之上。
+  instance.canvas.style.zIndex = "35";
   instance.canvas.style.pointerEvents = "none";
 
   subtitleInstance = instance;
@@ -436,6 +441,14 @@ onMounted(() => {
     flip: true,
     playbackRate: true,
     aspectRatio: true,
+    plugins: [
+      artplayerPluginDanmuku({
+        danmuku: [],
+        emitter: false,
+        antiOverlap: true,
+        synchronousPlayback: true,
+      }),
+    ],
     settings: [
       {
         html: "记住播放倍速",
@@ -861,9 +874,46 @@ onBeforeUnmount(() => {
  * 不能写成 #artContainer canvas：Artplayer 的网页全屏会把 .art-video-player
  * 移到 document.body，届时 #artContainer 不再是祖先，z-index 会失效。
  */
+/*
+ * 层级顺序：视频 < 弹幕层 .art-danmuku(30) < ASS 字幕 .libassjs-canvas(35)
+ * < .art-layers(40) < .art-mask(50) < .art-bottom(60) < 字幕面板(80)。
+ * ASS 字幕永远压在弹幕之上，且仍低于控制栏与字幕面板。
+ */
 .libassjs-canvas {
-  z-index: 20;
+  z-index: 35;
   pointer-events: none;
+}
+
+/*
+ * artplayer-plugin-danmuku 防回归适配：
+ * 1) 锁定态（.art-lock）下，窄屏插件把控制条从 $controlsCenter 重挂到
+ *    .art-video-player 根节点（>.artplayer-plugin-danmuku），原生 .art-lock > .art-bottom
+ *    规则盖不到它，这里强制隐藏并禁用交互，避免锁屏按钮残留；解锁后自动恢复。
+ * 2) 插件自带的 .art-video-player:has(>.artplayer-plugin-danmuku){margin-bottom:40px}
+ *    会在固定 16:9 播放器容器里挤压布局/产生黑边，这里覆盖为 0，并把重挂后的控制条
+ *    收回播放器内部右下角（底栏控制按钮上方），不遮挡返回圆钮、.art-notice 与底栏。
+ */
+.art-video-player.art-lock > .artplayer-plugin-danmuku,
+.lava-danmaku-unavailable .artplayer-plugin-danmuku {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.art-video-player:has(> .artplayer-plugin-danmuku) {
+  margin-bottom: 0 !important;
+}
+
+.art-video-player > .artplayer-plugin-danmuku {
+  left: auto !important;
+  right: 10px !important;
+  bottom: calc(var(--art-control-height) + 10px) !important;
+  width: auto !important;
+  height: 26px !important;
+  padding: 0 !important;
+  gap: 10px !important;
+  background-color: rgba(0, 0, 0, 0.35);
+  border-radius: var(--radius-pill, 9999px);
+  pointer-events: auto;
 }
 
 .lava-subtitle-panel {

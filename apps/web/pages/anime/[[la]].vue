@@ -3,6 +3,7 @@ import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { useMessage } from "naive-ui";
 
 const anime = useAnime();
+const danmaku = useDanmaku(anime);
 const message = useMessage();
 const background = useBackground();
 
@@ -25,6 +26,7 @@ watch(
   () => {
     if (route.name != "anime-la") return;
     anime.$reset();
+    danmaku.$reset();
     buildPage();
   },
   { immediate: true }
@@ -156,6 +158,7 @@ function refreshBackground() {
 }
 // 监听离开界面，解除背景
 onUnmounted(() => {
+  danmaku.$reset();
   background.resetBackground();
   presenceUnbind?.();
   presenceUnbind = null;
@@ -205,6 +208,7 @@ const notice = computed(() => {
     <AnimePageBody
       v-if="anime.state.animeData.errorCode == null"
       :anime="anime"
+      :danmaku="danmaku"
       :notice="notice"
       @open-mobile-details="isMobileOpenDetails = true"
     />

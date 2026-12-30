@@ -375,6 +375,7 @@ export const ADMIN_ROUTE_TITLES: Record<string, string> = {
   "admin-file-index": "文件索引",
   "admin-bangumi-cache": "Bangumi 缓存",
   "admin-bangumi-image": "封面图镜像",
+  "admin-danmaku": "弹幕源",
   "admin-user": "用户管理",
   "admin-online": "实时在线",
   "admin-invite": "邀请码管理",

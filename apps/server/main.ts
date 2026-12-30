@@ -4,6 +4,7 @@ import app from "./app.js";
 import config from "./common/env.js";
 import { log } from "./common/tools/logger.js";
 import { startBangumiCacheScheduler } from "./services/v2/bangumi/cache.js";
+import { refreshDanmakuSettings } from "./services/v2/anime/danmaku-settings.js";
 import { bootstrapFirstAdmin } from "./tasks/v2/bootstrap.js";
 import { startEmailCodeCleanupScheduler } from "./services/v2/user/email-code.js";
 import { startFileProbeDripScheduler } from "./services/v2/anime/file-probe-jobs.js";
@@ -15,6 +16,9 @@ process.on("unhandledRejection", (reason) => {
 });
 
 await bootstrapFirstAdmin();
+await refreshDanmakuSettings(true).catch((error) => {
+  log.warn(error, "读取弹幕源设置失败，弹幕功能将视为未配置");
+});
 startEmailCodeCleanupScheduler();
 
 const server = app.listen(config.server.port, () => {
