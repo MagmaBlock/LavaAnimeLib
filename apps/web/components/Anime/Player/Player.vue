@@ -1071,11 +1071,12 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 480px) {
-  /* 手机竖屏非全屏：底栏极简为 [播放/暂停] [时间] [设置] [单个全屏]，
-     去掉下一话/音量/画中画/重复全屏与底栏弹幕插件，留出充裕空白避免挤出屏幕。 */
+  /* 手机竖屏非全屏：底栏 5 项 [播放/暂停] [音量/静音] [时间] [设置] [单个全屏]，
+     收掉下一话/画中画/重复全屏与底栏弹幕插件，留出充裕空白避免挤出屏幕；
+     左右内边距与 origin/main 原版保持一致（.art-bottom 4px、.art-controls 0）。 */
   .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) > .art-bottom {
-    padding-right: 0 !important;
-    padding-left: 0 !important;
+    padding-right: 4px !important;
+    padding-left: 4px !important;
   }
   .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) > .art-bottom > .art-controls {
     padding-right: 0 !important;
@@ -1097,11 +1098,10 @@ onBeforeUnmount(() => {
     min-width: 36px;
   }
   .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-controls .art-control-time {
-    padding: 0 2px !important;
+    padding: 0 3px !important;
     font-size: 11px !important;
   }
   .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-control-next,
-  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-control-volume,
   .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-control-pip,
   .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-control-subtitle,
   .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-controls-center {

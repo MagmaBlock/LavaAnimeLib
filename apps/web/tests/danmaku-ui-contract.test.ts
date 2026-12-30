@@ -14,23 +14,23 @@ describe("弹幕播放器与设置面板源码契约", () => {
   const control = readSource("components/Anime/Danmaku/Control.vue");
   const panel = readSource("components/Anime/Danmaku/SettingsPanel.vue");
 
-  it("手机竖屏非全屏底栏只保留播放、时间、设置与单个全屏按钮", () => {
+  it("手机竖屏非全屏底栏只保留播放、音量/静音、时间、设置与单个全屏按钮，且恢复原版左右内边距", () => {
     expect(player).toContain("@media (max-width: 480px)");
-    expect(player).toContain(
-      ".art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-control-next",
-    );
-    for (const selector of [
-      ".art-control-volume",
-      ".art-control-pip",
-      ".art-control-subtitle",
-      ".art-controls-center",
-    ]) {
-      expect(player).toContain(selector);
-    }
-    // 竖屏非全屏隐藏插件所在中栏与次要按钮，底栏长度余量由 Chrome 像素断言兜底
     expect(player).toMatch(
-      /\.art-control-next,\s*\n\s*\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) \.art-control-volume/,
+      /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) > \.art-bottom \{\s*padding-right: 4px !important;\s*padding-left: 4px !important;/,
     );
+    expect(player).toMatch(
+      /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) > \.art-bottom > \.art-controls \{\s*padding-right: 0 !important;\s*padding-left: 0 !important;/,
+    );
+    // 竖屏非全屏隐藏下一话、画中画、字幕按钮与插件所在中栏，但保留音量（静音切换）按钮
+    const hideBlock = player.match(
+      /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) \.art-control-next,[\s\S]*?display: none !important;/,
+    )?.[0];
+    expect(hideBlock).toContain(".art-control-next");
+    expect(hideBlock).toContain(".art-control-pip");
+    expect(hideBlock).toContain(".art-control-subtitle");
+    expect(hideBlock).toContain(".art-controls-center");
+    expect(hideBlock).not.toContain(".art-control-volume");
   });
 
   it("按能力只渲染一个全屏按钮：支持元素全屏走原生全屏，否则回退网页全屏", () => {
