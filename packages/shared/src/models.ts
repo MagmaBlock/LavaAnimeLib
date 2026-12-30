@@ -222,3 +222,77 @@ export interface AnimeFileItem extends AggregatedFileItem {
   videoQuality?: FileParseResult["videoQuality"];
   videoSubtitle?: FileParseResult["videoSubtitle"];
 }
+
+/** 弹幕模式：0 滚动 / 1 顶部 / 2 底部 */
+export type DanmakuMode = 0 | 1 | 2;
+
+export interface DanmakuComment {
+  /** 相对视频开头的出现时间（秒） */
+  time: number;
+  mode: DanmakuMode;
+  /** #rrggbb */
+  color: string;
+  text: string;
+}
+
+export interface DanmakuEpisode {
+  /** 弹弹play 节目编号，64 位整数以字符串传输 */
+  episodeId: string;
+  episodeNumber: string;
+  episodeTitle: string;
+}
+
+export interface DanmakuPool {
+  /** 弹弹play 内部番剧 ID */
+  animeId: string;
+  animeTitle: string;
+  imageUrl?: string | null;
+  /** 由 bangumiUrl 解析出的 bgm.tv 条目 ID */
+  bgmSubjectId: number | null;
+  /** 是否与当前番剧的 Bangumi ID 精确匹配 */
+  matched: boolean;
+  /**
+   * 服务端签发的弹幕池凭证，拉取弹幕时需原样带回。
+   * 把校验从"重跑标题搜索"降为"校验签名 + 校验节目归属"，同时允许关键词搜索出来的手动选择。
+   */
+  token: string;
+  episodes: DanmakuEpisode[];
+}
+
+export type DanmakuUnavailableReason =
+  | "not_configured"
+  | "no_bangumi"
+  | "not_matched"
+  | "episode_not_found"
+  | "upstream_error";
+
+export interface DanmakuMatchResult {
+  /** 服务端是否配置了弹弹play 应用凭证 */
+  configured: boolean;
+  available: boolean;
+  reason?: DanmakuUnavailableReason;
+  errorMessage?: string;
+  bgmID?: number;
+  pool?: {
+    animeId: string;
+    animeTitle: string;
+    episodeId: string;
+    episodeNumber: string;
+    episodeTitle: string;
+    token: string;
+  };
+}
+
+export interface DanmakuPoolListResult {
+  configured: boolean;
+  bgmID?: number;
+  /** 自动匹配到的弹弹play 番剧 ID（标题搜索 + Bangumi ID 精确比对） */
+  matchedAnimeId?: string;
+  pools: DanmakuPool[];
+}
+
+export interface DanmakuCommentResult {
+  episodeId: string;
+  count: number;
+  comments: DanmakuComment[];
+}

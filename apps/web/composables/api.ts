@@ -1,6 +1,13 @@
 import { useThrottleFn } from "@vueuse/core";
 import axios from "axios";
 
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    /** 禁止全局错误提示，由调用方自行处理（如后台静默请求） */
+    noCatch?: boolean;
+  }
+}
+
 export const apiBaseUrl = useRuntimeConfig().public.apiBaseUrl;
 
 export const api = axios.create({
@@ -27,7 +34,7 @@ api.interceptors.response.use(
   // !2xx
   function (error) {
     // 请求可以在 config 中添加 noCatch 字段禁止错误处理
-    if ((error.config as Record<string, unknown>)?.noCatch) return Promise.reject(error);
+    if (error.config?.noCatch) return Promise.reject(error);
     // 未登录处理
     if (error?.response?.status == 401) {
       localStorage.removeItem("token");

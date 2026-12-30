@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { useBreakpoints, breakpointsTailwind } from "@vueuse/core";
+import type { AnimeStore } from "~/composables/anime";
+import type { DanmakuStore } from "~/composables/danmaku";
 
 const props = defineProps<{
-  anime: ReturnType<typeof useAnime>
+  anime: AnimeStore
+  danmaku: DanmakuStore
   notice: string | null
 }>()
 
@@ -53,6 +56,7 @@ const isDesktop = breakpoints.greaterOrEqual("lg");
             @upload-local-subtitle="(file: File) => props.anime.uploadLocalSubtitle(file)"
             @clear-local-subtitle="props.anime.clearLocalSubtitle"
           />
+          <AnimeDanmakuControl :anime="props.anime" :danmaku="props.danmaku" />
           <AnimePlayerActionBar
             v-model:is-file-browser-open="props.anime.isFileBrowserOpen"
             :has-active-file="!!props.anime.activeFile?.url"
@@ -150,6 +154,7 @@ const isDesktop = breakpoints.greaterOrEqual("lg");
           @upload-local-subtitle="(file: File) => props.anime.uploadLocalSubtitle(file)"
           @clear-local-subtitle="props.anime.clearLocalSubtitle"
         />
+        <AnimeDanmakuControl :anime="props.anime" :danmaku="props.danmaku" />
         <AnimePlayerActionBar
           v-model:is-file-browser-open="props.anime.isFileBrowserOpen"
           :has-active-file="!!props.anime.activeFile?.url"

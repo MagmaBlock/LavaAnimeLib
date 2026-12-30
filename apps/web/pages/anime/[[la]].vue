@@ -4,6 +4,7 @@ import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { useMessage } from "naive-ui";
 
 const anime = useAnime();
+const danmaku = useDanmaku(anime);
 const message = useMessage();
 const background = useBackground();
 
@@ -43,6 +44,7 @@ watch(
   () => {
     if (route.name != "anime-la") return;
     anime.$reset();
+    danmaku.$reset();
     buildPage();
   },
   { immediate: true }
@@ -142,6 +144,7 @@ const notice = computed(() => {
     <AnimePageBody
       v-if="anime.state.animeData.errorCode == null"
       :anime="anime"
+      :danmaku="danmaku"
       :notice="notice"
       @open-mobile-details="isMobileOpenDetails = true"
     />

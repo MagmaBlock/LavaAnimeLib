@@ -4,6 +4,7 @@ import {
   normalizeAbsoluteNumber,
   normalizeStructuredEpisodes,
   resolveFileEpisode,
+  denormalizeEpisodeNumber,
 } from "../../common/tools/episode-normalize.js";
 import type { StructuredEpisode } from "@lavaanime/shared";
 
@@ -115,5 +116,41 @@ describe("resolveFileEpisode", () => {
     expect(
       resolveFileEpisode("", "music", { episode_start: 1, eps: 1 })
     ).toBeUndefined();
+  });
+});
+
+describe("denormalizeEpisodeNumber (反向投影: 绝对编号 -> 季内编号)", () => {
+  it("start<=1 或 null 时原样返回", () => {
+    expect(denormalizeEpisodeNumber("1", null)).toBe("1");
+    expect(denormalizeEpisodeNumber("1", 1)).toBe("1");
+    expect(denormalizeEpisodeNumber(13, undefined)).toBe("13");
+  });
+
+  it(">= start 的绝对编号回落为季内编号", () => {
+    expect(denormalizeEpisodeNumber("13", 13)).toBe("1");
+    expect(denormalizeEpisodeNumber("24", 13)).toBe("12");
+    expect(denormalizeEpisodeNumber(13, 13)).toBe("1");
+  });
+
+  it("< start 的编号保持不变", () => {
+    expect(denormalizeEpisodeNumber("12", 13)).toBe("12");
+  });
+
+  it("小数集数只回落整数部分", () => {
+    expect(denormalizeEpisodeNumber("13.5", 13)).toBe("1.5");
+  });
+
+  it("非数字形态原样返回", () => {
+    expect(denormalizeEpisodeNumber("SP", 13)).toBe("SP");
+    expect(denormalizeEpisodeNumber("", 13)).toBe("");
+  });
+
+  it("重复投影稳定：denormalize(normalize(n)) === denormalize(n)", () => {
+    // 归一化非双射: start=13 时季内 "1" 与绝对 "13" 都归一化为 "13"
+    for (const raw of ["1", "2", "12", "13", "24", "1.5"]) {
+      expect(
+        denormalizeEpisodeNumber(normalizeEpisodeNumber(raw, 13), 13)
+      ).toBe(denormalizeEpisodeNumber(raw, 13));
+    }
   });
 });

@@ -31,6 +31,38 @@ export function normalizeEpisodeNumber(
 }
 
 /**
+ * 把"绝对编号"投影回"季内编号"（`normalizeEpisodeNumber` 的反向投影，非双射逆运算）。
+ *
+ * 规则: 若 n >= start, 视为本季内编号, 输出 n - (start - 1); 否则原样保留。
+ * 例如 start=13: 13->1, 24->12, 12->12。
+ * start<=1 或 null/undefined 时无偏移, 原样返回。
+ * 非数字 / 含非数字小数 / 其它无法解析的形态原样返回, 不做猜测。
+ *
+ * 用于按季编号索引的外部数据源（如弹弹play 的 episodeNumber）。
+ */
+export function denormalizeEpisodeNumber(
+  input: string | number | null | undefined,
+  start: number | null | undefined
+): string | undefined {
+  if (input == null) return undefined;
+  if (start == null || start <= 1) {
+    return typeof input === "number" ? String(input) : input;
+  }
+
+  const raw = typeof input === "number" ? String(input) : input;
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(raw);
+  if (!match) return raw;
+
+  const intPart = parseInt(match[1], 10);
+  if (!Number.isFinite(intPart) || intPart < start) {
+    return raw;
+  }
+
+  const newInt = intPart - (start - 1);
+  return match[2] != null ? `${newInt}.${match[2]}` : String(newInt);
+}
+
+/**
  * 把本篇剧集列表(type=0)的 sort 归一化到绝对编号空间, 用于前端展示与点击高亮对齐。
  * 非本篇 (SP/OP/ED) 不归一化, 保持 Bangumi 原 sort。
  */

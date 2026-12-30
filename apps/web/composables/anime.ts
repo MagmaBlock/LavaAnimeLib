@@ -1087,3 +1087,6 @@ export function useAnime() {
     $reset,
   })
 }
+
+/** useAnime 的返回契约，供页面与子组件/组合式函数引用 */
+export type AnimeStore = ReturnType<typeof useAnime>;

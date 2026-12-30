@@ -23,6 +23,14 @@ export type {
   AggregatedFileItem,
   FileParseResult,
   AnimeFileItem,
+  DanmakuMode,
+  DanmakuComment,
+  DanmakuEpisode,
+  DanmakuPool,
+  DanmakuUnavailableReason,
+  DanmakuMatchResult,
+  DanmakuPoolListResult,
+  DanmakuCommentResult,
 } from "./models.js";
 export type {
   BangumiImages,

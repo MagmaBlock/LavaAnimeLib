@@ -11,6 +11,7 @@
 
 <script setup lang="ts">
 import Artplayer from "artplayer";
+import artplayerPluginDanmuku from "artplayer-plugin-danmuku";
 import SubtitlesOctopus from "libass-wasm/dist/js/subtitles-octopus.js";
 import { useLocalStorage, useThrottleFn, watchDebounced } from "@vueuse/core";
 import type { FileData, ParseResult } from "~/composables/anime";
@@ -133,6 +134,16 @@ onMounted(() => {
     fastForward: true,
     container: "#artContainer",
     setting: true,
+    // 弹幕渲染由 artplayer-plugin-danmuku 负责；弹幕数据由 danmaku composable 注入。
+    // 不支持发送弹幕，因此关闭发射器。
+    plugins: [
+      artplayerPluginDanmuku({
+        danmuku: [],
+        emitter: false,
+        antiOverlap: true,
+        synchronousPlayback: true,
+      }),
+    ],
     flip: true,
     playbackRate: true,
     aspectRatio: true,
