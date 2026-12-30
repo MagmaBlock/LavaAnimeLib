@@ -630,20 +630,21 @@ describe("播放页弹幕接口（真实 axios 对接本地 mock danmu_api）", 
       .set("Authorization", plainToken);
     expect(pools.status).toBe(200);
     expect(pools.body.data.bgmID).toBe(123456);
-    expect(pools.body.data.matchedAnimeId).toBe("20");
-    expect(pools.body.data.suggestedAnimeId).toBe("20");
+    // 动漫原生平台加权后 bilibili(12) 略高于 bahamut(10)，推荐候选为 bilibili
+    expect(pools.body.data.matchedAnimeId).toBe("21");
+    expect(pools.body.data.suggestedAnimeId).toBe("21");
     expect(pools.body.data.pools).toHaveLength(2);
     expect(pools.body.data.pools[0]).toMatchObject({
-      animeId: "20",
+      animeId: "21",
       title: "测试番剧A",
-      source: "bahamut",
+      source: "bilibili",
       year: 2024,
       episodeCount: 12,
       matched: true,
     });
     expect(pools.body.data.pools[1]).toMatchObject({
-      animeId: "21",
-      source: "bilibili",
+      animeId: "20",
+      source: "bahamut",
       matched: false,
     });
 

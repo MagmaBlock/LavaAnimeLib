@@ -475,6 +475,8 @@ export type DanmakuUnavailableReason =
 export interface DanmakuPoolRef {
   animeId: string;
   animeTitle: string;
+  /** 上游渠道标识（如 bilibili / bahamut / migu），无渠道信息时为空 */
+  source?: string | null;
   episodeId: string;
   episodeNumber: string;
   episodeTitle: string;

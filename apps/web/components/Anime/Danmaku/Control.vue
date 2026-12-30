@@ -25,42 +25,11 @@
       </span>
     </div>
 
-    <NPopover
-      v-if="!isMobile"
-      v-model:show="open"
-      trigger="click"
-      placement="top-start"
-      :show-arrow="false"
-      :style="{ padding: 0 }"
-    >
-      <template #trigger>
-        <button
-          type="button"
-          class="surface-control flex min-w-0 flex-1 items-center gap-2 rounded-xs px-2.5 py-1.5 text-left"
-          aria-haspopup="dialog"
-          :aria-expanded="open"
-        >
-          <span
-            class="h-2 w-2 shrink-0 rounded-pill"
-            :class="statusDotClass"
-          ></span>
-          <span class="min-w-0 flex-1 truncate text-sm">{{ summary }}</span>
-          <Icon
-            name="material-symbols:expand-more"
-            class="h-4 w-4 shrink-0 text-gray-400"
-          />
-        </button>
-      </template>
-      <div class="w-[380px] max-w-[calc(100vw-24px)]">
-        <AnimeDanmakuSourcePanel :danmaku="danmaku" @close="open = false" />
-      </div>
-    </NPopover>
-
     <button
-      v-else
       type="button"
       class="surface-control flex min-w-0 flex-1 items-center gap-2 rounded-xs px-2.5 py-1.5 text-left"
       aria-haspopup="dialog"
+      :aria-expanded="open"
       @click="open = true"
     >
       <span
@@ -74,54 +43,64 @@
       />
     </button>
 
-    <NPopover
-      trigger="click"
-      placement="top"
-      :show-arrow="false"
-      :style="{ padding: 0 }"
+    <!-- 桌面端：站点统一居中弹框，内容区独立滚动，不会向上/下溢出屏幕 -->
+    <UniModal
+      v-if="!isMobile"
+      v-model:show="open"
+      title="选择弹幕源"
+      :subtitle="SOURCE_HELP_TEXT"
+      :max-width="520"
     >
-      <template #trigger>
-        <button
-          type="button"
-          class="glass-circle-btn grid h-8 w-8 shrink-0 place-items-center rounded-pill"
-          aria-label="弹幕帮助"
-        >
-          <Icon
-            name="material-symbols:help-outline"
-            width="18"
-            height="18"
-          />
-        </button>
-      </template>
-      <div
-        class="w-[300px] max-w-[calc(100vw-24px)] space-y-2 p-3 text-xs leading-relaxed text-gray-600 dark:text-zinc-300"
-      >
-        <p class="font-medium text-gray-800 dark:text-zinc-100">关于站内弹幕</p>
-        <p>
-          弹幕由弹弹play 或站长自建的 danmu_api 提供，仅对已绑定 Bangumi
-          的番剧开放。左侧开关控制弹幕显示/隐藏，并会记住你的偏好。
-        </p>
-        <p>
-          点击状态按钮可重新自动匹配，或手动搜索番剧并选择剧集切换弹幕源（只替换弹幕，不切换视频）。
-        </p>
-        <p>
-          字号、透明度、速度、显示区域、屏蔽类型、防重叠与同步倍速，请使用播放器底栏的弹幕设置按钮调整。
-        </p>
+      <div class="flex min-h-0 max-h-[min(68vh,560px)] flex-col">
+        <AnimeDanmakuSourcePanel :danmaku="danmaku" @close="open = false" />
       </div>
-    </NPopover>
+    </UniModal>
 
+    <!-- 手机端：底部抽屉，16px 呼吸感内边距与固定头部/滚动列表 -->
     <NDrawer
-      v-if="isMobile"
+      v-else
       v-model:show="open"
       placement="bottom"
-      :default-height="600"
-      resizable
+      height="min(82dvh, 660px)"
+      class="lava-danmaku-source-drawer"
     >
-      <NDrawerContent title="弹幕源" closable body-content-style="padding: 0">
-        <div
-          class="max-h-[70vh] overflow-auto p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-        >
-          <AnimeDanmakuSourcePanel :danmaku="danmaku" @close="open = false" />
+      <NDrawerContent
+        :closable="false"
+        body-content-style="padding: 0; overflow: hidden;"
+      >
+        <div class="flex h-full min-h-0 w-full flex-col bg-white dark:bg-[#18181c]">
+          <header class="flex shrink-0 items-start gap-3 px-4 pt-4">
+            <div class="min-w-0 flex-1">
+              <h2 class="text-base font-semibold text-gray-800 dark:text-zinc-100">
+                选择弹幕源
+              </h2>
+              <p class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
+                {{ SOURCE_HELP_TEXT }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="grid h-8 w-8 shrink-0 place-items-center rounded-pill text-gray-500 transition hover:bg-black/5 active:scale-90 dark:text-gray-400 dark:hover:bg-white/10"
+              aria-label="关闭"
+              @click="open = false"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"
+                />
+              </svg>
+            </button>
+          </header>
+          <div class="mt-3 flex min-h-0 flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <AnimeDanmakuSourcePanel :danmaku="danmaku" @close="open = false" />
+          </div>
         </div>
       </NDrawerContent>
     </NDrawer>
@@ -129,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+import { getDanmakuSourceLabel } from "@lavaanime/shared";
 import { Icon } from "@iconify/vue";
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { useCloseWatcher } from "~/composables/useCloseWatcher";
@@ -139,6 +119,9 @@ const props = defineProps<{
   anime: AnimeStore;
   danmaku: DanmakuStore;
 }>();
+
+const SOURCE_HELP_TEXT =
+  "不同视频平台各有自己的弹幕库，优先自动匹配动漫常用平台，也可按需切换（只换弹幕，不影响视频播放）。";
 
 const breakpoints = useBreakpoints(breakpointsTailwind);
 const isMobile = breakpoints.smaller("sm");
@@ -160,13 +143,23 @@ const visible = computed(
     props.danmaku.state.enabled !== false,
 );
 
+function formatEpisodeLabel(raw: string | null | undefined): string {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text) return "";
+  const normalized = /^0+\d/.test(text) ? text.replace(/^0+(?=\d)/, "") : text;
+  return `第${normalized}话`;
+}
+
 const summary = computed(() => {
   const state = props.danmaku.state;
   if (state.status === "matching" || state.loading) return "弹幕匹配中…";
   if (state.status === "ready" && state.pool) {
-    const episode =
-      state.pool.episodeTitle?.trim() || `第 ${state.pool.episodeNumber} 话`;
-    return `弹幕 · ${state.commentCount} 条 · ${episode}`;
+    const channel = getDanmakuSourceLabel(state.pool.source);
+    const episode = formatEpisodeLabel(state.pool.episodeNumber);
+    const meta = [channel, episode].filter(Boolean).join(" ");
+    return meta
+      ? `弹幕 · ${state.commentCount} 条 · ${meta}`
+      : `弹幕 · ${state.commentCount} 条`;
   }
   if (state.status === "error") return "弹幕加载失败";
   if (state.status === "unavailable") {

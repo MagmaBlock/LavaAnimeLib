@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isPreferredDanmakuSource } from "@lavaanime/shared";
 import type {
   DanmakuComment,
   DanmakuCommentResult,
@@ -480,6 +481,7 @@ function buildMatchFileNames(
 interface ResolvedPool {
   animeId: string;
   animeTitle: string;
+  source: string | null;
   episodeId: string;
   episodeNumber: string;
   episodeTitle: string;
@@ -488,10 +490,12 @@ interface ResolvedPool {
 function resolvePoolFromMatch(
   match: DdpMatchItem,
   episodeInSeason: string,
+  source: string | null = null,
 ): ResolvedPool {
   return {
     animeId: match.animeId,
     animeTitle: cleanAnimeTitle(match.animeTitle) || match.animeTitle,
+    source,
     episodeId: match.episodeId,
     episodeNumber: episodeInSeason,
     episodeTitle: match.episodeTitle ?? "",
@@ -569,20 +573,54 @@ async function issueTokenForPool(
   };
 }
 
-/** 策略 A：POST /api/v2/match，最多 2 个带季号/集号的文件名变体，命中后轻核验集号 */
+interface FileNameMatchResult {
+  pool: ResolvedPool;
+  /** 是否命中动漫原生 / 主流优先平台；非优先平台可继续用策略 B 寻找更优渠道 */
+  preferred: boolean;
+}
+
+/**
+ * 策略 A：POST /api/v2/match，最多 2 个带季号/集号的文件名变体，命中后轻核验集号。
+ * 同一批 matches 内按标题、年份和渠道加权选出最佳项；若只命中 migu / 360 等非动漫优先平台，
+ * 返回 preferred=false，由调用方用策略 B 搜索动漫常用平台并保留该结果作为回退。
+ */
 async function tryMatchByFileName(
   context: DanmakuContext,
   episodeInSeason: string,
-): Promise<ResolvedPool | null> {
+): Promise<FileNameMatchResult | null> {
   for (const fileName of buildMatchFileNames(context, episodeInSeason)) {
     const result = await matchDandanplayFile(fileName);
     if (!result.matches.length) continue;
-    for (const match of result.matches.slice(0, 3)) {
-      if (!isMatchEpisodeConsistent(match, episodeInSeason)) {
-        continue;
-      }
-      return resolvePoolFromMatch(match, episodeInSeason);
-    }
+    const numericEpisode = Number(episodeInSeason);
+    const ranked = result.matches
+      .slice(0, 5)
+      .filter((match) => isMatchEpisodeConsistent(match, episodeInSeason))
+      .map((match) => {
+        const parsed = parseDanmuApiAnimeTitle(match.animeTitle);
+        const score = scoreAnimeCandidate(
+          {
+            title: parsed.title || match.animeTitle,
+            year: parsed.year,
+            source: parsed.source,
+          },
+          {
+            titles: context.titles,
+            year: context.year,
+            bgmID: context.bgmid,
+            episodeInSeason: Number.isFinite(numericEpisode)
+              ? numericEpisode
+              : null,
+          },
+        );
+        return { match, parsed, score };
+      })
+      .sort((a, b) => b.score - a.score);
+    if (!ranked.length) continue;
+    const top = ranked[0];
+    return {
+      pool: resolvePoolFromMatch(top.match, episodeInSeason, top.parsed.source),
+      preferred: isPreferredDanmakuSource(top.parsed.source),
+    };
   }
   return null;
 }
@@ -803,6 +841,7 @@ async function resolveFromRanked(
           cleanAnimeTitle(detail.animeTitle) ||
           item.candidate.title ||
           item.candidate.animeTitle,
+        source: item.candidate.source ?? null,
         episodeId: target.episodeId,
         episodeNumber: target.episodeNumber || episodeInSeason,
         episodeTitle: target.episodeTitle ?? "",
@@ -853,6 +892,7 @@ export async function matchDanmakuPool(
       const pool: ResolvedPool = {
         animeId: cachedMap.animeId,
         animeTitle: cachedMap.animeTitle,
+        source: cachedMap.source ?? null,
         episodeId: cachedMap.episodeId,
         episodeNumber: cachedMap.episodeNumber,
         episodeTitle: cachedMap.episodeTitle,
@@ -871,11 +911,19 @@ export async function matchDanmakuPool(
 
   let resolved: ResolvedPool | null = null;
   let episodeNotFound = false;
+  let fileNameFallback: ResolvedPool | null = null;
 
   try {
     // 策略 A：文件名自动匹配
     try {
-      resolved = await tryMatchByFileName(context, episodeInSeason);
+      const fileNameMatch = await tryMatchByFileName(context, episodeInSeason);
+      if (fileNameMatch) {
+        if (fileNameMatch.preferred) {
+          resolved = fileNameMatch.pool;
+        } else {
+          fileNameFallback = fileNameMatch.pool;
+        }
+      }
     } catch (error) {
       if (error instanceof DanmakuRateLimitError) {
         return unavailableResult(base, "rate_limited", error.message);
@@ -883,16 +931,26 @@ export async function matchDanmakuPool(
       // 策略 A 失败继续走策略 B
     }
 
-    // 策略 B：标题搜索 + 评分 + 详情三级找集
+    // 策略 B：标题搜索 + 评分 + 详情三级找集。
+    // 若策略 A 只命中 migu / 360 等非动漫优先渠道，继续搜索以便优先选到 bilibili / bahamut / dandan 等；
+    // 策略 B 找不到或请求异常时仍回退到策略 A 的有效结果。
     if (!resolved) {
-      const fallback = await tryMatchBySearch(
-        context,
-        settings,
-        episodeInSeason,
-        episodeRaw,
-      );
-      resolved = fallback.pool;
-      episodeNotFound = fallback.episodeNotFound;
+      try {
+        const fallback = await tryMatchBySearch(
+          context,
+          settings,
+          episodeInSeason,
+          episodeRaw,
+        );
+        resolved = fallback.pool;
+        episodeNotFound = fallback.episodeNotFound;
+      } catch (error) {
+        if (!fileNameFallback) throw error;
+      }
+      if (!resolved && fileNameFallback) {
+        resolved = fileNameFallback;
+        episodeNotFound = false;
+      }
     }
   } catch (error) {
     if (error instanceof DanmakuRateLimitError) {

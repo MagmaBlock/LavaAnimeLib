@@ -104,6 +104,18 @@ let pipHandler: (() => void) | null = null;
 let nativeFullscreenHandler: (() => void) | null = null;
 let airplayHandler: (() => void) | null = null;
 
+interface DanmakuPluginLike {
+  option?: { fontSize?: number | string | null };
+  config?: (option: Record<string, unknown>) => unknown;
+}
+let danmakuFontTimer: ReturnType<typeof setTimeout> | null = null;
+let danmakuFontBound = false;
+let autoDanmakuFontSize: number | null = null;
+let userAdjustedDanmakuFontSize = false;
+let danmakuFontPointerHandler: ((event: Event) => void) | null = null;
+const DANMAKU_FONT_SIZE_MIN = 12;
+const DANMAKU_FONT_SIZE_MAX = 32;
+
 const canElementFullscreen =
   typeof document !== "undefined" &&
   !!(
@@ -416,6 +428,137 @@ function setupPlatformNotices() {
   );
 }
 
+function getPlayerRootEl(): HTMLElement | null {
+  return (
+    ((artInstance as unknown as { template?: { $player?: HTMLElement } })
+      ?.template?.$player as HTMLElement | undefined) ?? null
+  );
+}
+
+function getDanmakuPlugin(): DanmakuPluginLike | null {
+  // Artplayer 会把插件返回对象直接挂到实例自身（art.artplayerPluginDanmuku），
+  // 兼容部分版本挂在 art.plugins 下的情况。
+  const instance = artInstance as unknown as {
+    artplayerPluginDanmuku?: DanmakuPluginLike;
+    plugins?: { artplayerPluginDanmuku?: DanmakuPluginLike };
+  } | null;
+  return instance?.artplayerPluginDanmuku ?? instance?.plugins?.artplayerPluginDanmuku ?? null;
+}
+
+/**
+ * 默认弹幕字号随播放器尺寸/全屏状态自适应（非全屏小窗约 13–15px，桌面 17–19px，全屏 22–25px）。
+ * 用户在插件设置面板手动调过字号后不再覆盖。
+ */
+function computeDefaultDanmakuFontSize(): number {
+  const root = getPlayerRootEl();
+  if (!artInstance || !root) return 16;
+  const width = root.clientWidth || artInstance.width || 0;
+  const height = root.clientHeight || artInstance.height || 0;
+  if (!width || !height) return 16;
+  const isFullscreen = Boolean(
+    artInstance.fullscreen || artInstance.fullscreenWeb,
+  );
+  if (isFullscreen) {
+    return Math.min(25, Math.max(22, Math.round(height * 0.03)));
+  }
+  const isPhoneLayout =
+    (typeof window !== "undefined" && window.innerWidth < 768) || width < 560;
+  if (isPhoneLayout) {
+    return Math.min(15, Math.max(13, Math.round(height * 0.065)));
+  }
+  return Math.min(19, Math.max(17, Math.round(height * 0.038)));
+}
+
+function syncDanmakuFontSliderDom(fontSize: number) {
+  const root = getPlayerRootEl();
+  if (!root) return;
+  const valueEl = root.querySelector<HTMLElement>(
+    ".apd-config-fontSize .apd-value",
+  );
+  if (valueEl) valueEl.textContent = `${fontSize}px`;
+  const sliderEl = root.querySelector<HTMLElement>(
+    ".apd-config-fontSize .apd-slider",
+  );
+  if (!sliderEl) return;
+  const clamped = Math.min(
+    DANMAKU_FONT_SIZE_MAX,
+    Math.max(DANMAKU_FONT_SIZE_MIN, fontSize),
+  );
+  const percentage =
+    ((clamped - DANMAKU_FONT_SIZE_MIN) /
+      (DANMAKU_FONT_SIZE_MAX - DANMAKU_FONT_SIZE_MIN)) *
+    100;
+  const dotEl = sliderEl.querySelector<HTMLElement>(".apd-slider-dot");
+  const progressEl = sliderEl.querySelector<HTMLElement>(
+    ".apd-slider-progress",
+  );
+  if (dotEl) dotEl.style.left = `${percentage}%`;
+  if (progressEl) progressEl.style.width = `${percentage}%`;
+}
+
+function syncDanmakuPresentation() {
+  const root = getPlayerRootEl();
+  if (!root) return;
+  const height = root.clientHeight || artInstance?.height || 0;
+  if (height > 0) {
+    root.style.setProperty("--lava-danmaku-player-height", `${height}px`);
+    root.classList.toggle("lava-danmaku-short", height < 320);
+  }
+  const plugin = getDanmakuPlugin();
+  if (!plugin?.config) return;
+  const current = plugin.option?.fontSize;
+  // 插件面板手动调过字号：当前值与上次自动值不一致即视为用户选择，后续 resize/全屏不再覆盖
+  if (
+    !userAdjustedDanmakuFontSize &&
+    autoDanmakuFontSize !== null &&
+    typeof current === "number" &&
+    Math.abs(current - autoDanmakuFontSize) > 0.01
+  ) {
+    userAdjustedDanmakuFontSize = true;
+  }
+  if (userAdjustedDanmakuFontSize) return;
+  const next = computeDefaultDanmakuFontSize();
+  if (next !== autoDanmakuFontSize || current !== next) {
+    autoDanmakuFontSize = next;
+    try {
+      plugin.config({ fontSize: next });
+    } catch {
+      // 播放器销毁/插件异常不阻塞播放
+    }
+  }
+  // 插件外部调用 config() 不会刷新设置面板滑块，需手动同步字号显示
+  syncDanmakuFontSliderDom(next);
+}
+
+function scheduleDanmakuPresentation(delay = 100) {
+  if (danmakuFontTimer) clearTimeout(danmakuFontTimer);
+  danmakuFontTimer = setTimeout(() => {
+    danmakuFontTimer = null;
+    syncDanmakuPresentation();
+  }, delay);
+}
+
+function bindDanmakuPresentation() {
+  if (!artInstance || danmakuFontBound) return;
+  danmakuFontBound = true;
+  const root = getPlayerRootEl();
+  if (root) {
+    danmakuFontPointerHandler = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.(".apd-config-fontSize")) {
+        userAdjustedDanmakuFontSize = true;
+      }
+    };
+    root.addEventListener("pointerdown", danmakuFontPointerHandler, true);
+  }
+  artInstance.on("resize", () => scheduleDanmakuPresentation(80));
+  artInstance.on("fullscreen", () => scheduleDanmakuPresentation(160));
+  artInstance.on("fullscreenWeb", () => scheduleDanmakuPresentation(160));
+  artInstance.on("aspectRatio", () => scheduleDanmakuPresentation(80));
+  syncDanmakuPresentation();
+  scheduleDanmakuPresentation(120);
+}
+
 onMounted(() => {
   // 关闭 Artplayer 内置的盲目重连，改由 video:error 按错误码处理
   Artplayer.RECONNECT_TIME_MAX = 0;
@@ -447,6 +590,27 @@ onMounted(() => {
         emitter: false,
         antiOverlap: true,
         synchronousPlayback: true,
+        // 始终留在底栏控制条内，绝不因窄屏脱离控制栏漂浮到画面上挡屏
+        width: 0,
+        fontSize: 16,
+        // 插件 speed 语义为「划过屏幕的秒数」，数值越大越慢；默认 8 秒更贴近主流番剧 App
+        speed: 8,
+        // 字号滑块范围 12–32px，避免插件默认 12–120px 过于粗糙
+        FONT_SIZE: {
+          min: DANMAKU_FONT_SIZE_MIN,
+          max: DANMAKU_FONT_SIZE_MAX,
+        },
+        SPEED: {
+          min: 0,
+          max: 4,
+          steps: [
+            { name: "极慢", value: 10 },
+            { name: "舒缓", value: 8 },
+            { name: "适中", value: 6 },
+            { name: "较快", value: 4 },
+            { name: "极快", value: 2 },
+          ],
+        },
       }),
     ],
     settings: [
@@ -496,6 +660,7 @@ onMounted(() => {
 
   setupSubtitlePanel();
   setupPlatformNotices();
+  bindDanmakuPresentation();
 
   let networkRetries = 0;
   let fatalErrorUrl: string | null = null;
@@ -736,6 +901,15 @@ onBeforeUnmount(() => {
   playerReady = false;
   if (retryTimer) clearTimeout(retryTimer);
   if (resizeTimer) clearTimeout(resizeTimer);
+  if (danmakuFontTimer) {
+    clearTimeout(danmakuFontTimer);
+    danmakuFontTimer = null;
+  }
+  const playerRoot = getPlayerRootEl();
+  if (playerRoot && danmakuFontPointerHandler) {
+    playerRoot.removeEventListener("pointerdown", danmakuFontPointerHandler, true);
+  }
+  danmakuFontPointerHandler = null;
   disposeSubtitleInstance();
 
   if (windowResizeHandler) {
@@ -885,14 +1059,14 @@ onBeforeUnmount(() => {
 }
 
 /*
- * artplayer-plugin-danmuku 防回归适配：
- * 1) 锁定态（.art-lock）下，窄屏插件把控制条从 $controlsCenter 重挂到
- *    .art-video-player 根节点（>.artplayer-plugin-danmuku），原生 .art-lock > .art-bottom
- *    规则盖不到它，这里强制隐藏并禁用交互，避免锁屏按钮残留；解锁后自动恢复。
- * 2) 插件自带的 .art-video-player:has(>.artplayer-plugin-danmuku){margin-bottom:40px}
- *    会在固定 16:9 播放器容器里挤压布局/产生黑边，这里覆盖为 0，并把重挂后的控制条
- *    收回播放器内部右下角（底栏控制按钮上方），不遮挡返回圆钮、.art-notice 与底栏。
+ * artplayer-plugin-danmuku 适配：
+ * 1) 插件 width=0：无论窄屏还是全屏都留在 .art-controls-center 内，控制栏隐藏（无 .art-control-show/.art-hover）
+ *    时随 .art-bottom 一起隐藏，绝不脱离底栏漂浮在画面上挡屏。
+ * 2) 设置面板以 .art-controls 为定位基准（插件与 .apd-config 设为 static），水平居中、底边贴在控制栏上方，
+ *    高度由播放器实际高度限制；矮播放器（.lava-danmaku-short）下内部改为紧凑双列网格，四个滑块全部完整可见可滑。
+ * 3) 锁屏（.art-lock）由 .art-bottom 整块隐藏兜底；不可用态隐藏插件按钮。
  */
+.art-video-player.art-lock > .art-bottom .artplayer-plugin-danmuku,
 .art-video-player.art-lock > .artplayer-plugin-danmuku,
 .lava-danmaku-unavailable .artplayer-plugin-danmuku {
   display: none !important;
@@ -903,17 +1077,177 @@ onBeforeUnmount(() => {
   margin-bottom: 0 !important;
 }
 
-.art-video-player > .artplayer-plugin-danmuku {
-  left: auto !important;
-  right: 10px !important;
-  bottom: calc(var(--art-control-height) + 10px) !important;
+.art-video-player .art-controls-center .artplayer-plugin-danmuku {
+  position: static !important;
   width: auto !important;
-  height: 26px !important;
+  height: 100% !important;
   padding: 0 !important;
   gap: 10px !important;
-  background-color: rgba(0, 0, 0, 0.35);
-  border-radius: var(--radius-pill, 9999px);
+  background: transparent !important;
+  border-radius: 0 !important;
   pointer-events: auto;
+}
+
+.art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-config {
+  position: static !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+}
+
+.art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-toggle {
+  min-width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* 控制栏隐藏时插件按钮与面板彻底不可见/不可点 */
+.art-video-player:not(.art-control-show):not(.art-hover) .art-controls-center .artplayer-plugin-danmuku {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(100% + 6px) !important;
+  width: min(320px, calc(100% - 12px)) !important;
+  max-height: calc(var(--lava-danmaku-player-height, 320px) - var(--art-control-height, 50px) - 30px);
+  padding: 0 !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateX(-50%);
+  border-radius: var(--radius-card, 12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-panel-inner {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-card, 12px);
+  background-color: rgba(22, 22, 26, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-mode,
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-slider,
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-other {
+  margin-bottom: 12px;
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-slider:last-child {
+  margin-bottom: 0;
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-slider {
+  gap: 8px;
+  min-width: 0;
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-slider {
+  height: 22px;
+  min-width: 0;
+  touch-action: none;
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-value {
+  width: 34px;
+  flex-shrink: 0;
+}
+
+/* 手机非全屏窄底栏：隐藏插件自带的开关，只保留设置按钮；下方紧邻行内弹幕开关 */
+@media (max-width: 767.98px) {
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web)
+    .art-controls-center
+    .artplayer-plugin-danmuku
+    .apd-toggle {
+    display: none !important;
+  }
+
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web)
+    .art-controls-center
+    .artplayer-plugin-danmuku {
+    gap: 0 !important;
+  }
+}
+
+/* 矮播放器（手机 375×211 等）设置面板紧凑双列，全部滑块无需滚动即可看到 */
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel {
+  width: min(340px, calc(100% - 12px)) !important;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-panel-inner {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  row-gap: 3px;
+  padding: 7px 10px 8px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-mode,
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-other {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-mode .apd-modes {
+  margin-top: 0;
+  gap: 12px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-mode .apd-mode {
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-mode .apd-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+  margin: 0 auto 1px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-other {
+  gap: 14px;
+  font-size: 10px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-config-slider {
+  margin-bottom: 2px;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-slider {
+  height: 18px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-value {
+  width: 28px;
+  font-size: 10px;
+}
+
+.art-video-player.lava-danmaku-short .artplayer-plugin-danmuku .apd-config .apd-config-panel .apd-slider-steps {
+  display: none;
 }
 
 .lava-subtitle-panel {

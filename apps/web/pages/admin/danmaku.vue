@@ -105,6 +105,23 @@
               </div>
             </div>
 
+            <div
+              class="mb-4 rounded-control bg-gray-50 p-3 text-xs leading-relaxed text-gray-500 dark:bg-zinc-800 dark:text-zinc-400"
+            >
+              <div class="mb-1 font-medium text-gray-600 dark:text-zinc-300">
+                自建 danmu_api 源优先级（强烈建议）
+              </div>
+              <div>
+                自建 <span class="font-mono">danmu_api</span> 可通过环境变量
+                <span class="font-mono">SOURCE_ORDER</span>
+                配置只启用动漫常用平台以及源优先级（未列入的源不会启用，越靠前越优先参与自动匹配 / 搜索）。
+              </div>
+              <div class="mt-1 break-all">
+                例：<span class="font-mono text-gray-600 dark:text-zinc-300">SOURCE_ORDER=bilibili,bahamut,dandan,tencent,youku,iqiyi,imgo,migu,360</span>
+                （优先动漫原生弹幕平台，避免默认命中非主流视频站；本站候选列表也会按动漫平台加权排序）。
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
               <NFormItem label="简繁转换（chConvert）">
                 <NSelect

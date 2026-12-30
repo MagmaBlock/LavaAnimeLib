@@ -1,3 +1,4 @@
+import { getDanmakuSourceBonus } from "@lavaanime/shared";
 import type { DanmakuMode } from "@lavaanime/shared";
 
 export type { DanmakuMode };
@@ -328,6 +329,7 @@ export const DANMAKU_SCORE_THRESHOLD = 35;
  * - 标题精确匹配 +60 / 包含 +30 / 字符二元组相似度最高 +25；
  * - 年份相同 +20，相差 1 年 +5，相差 >1 年 -15；
  * - 集数覆盖当前集 +5；
+ * - 动漫常用弹幕平台加权（bilibili > bahamut > dandan > 主流综合视频平台 > migu > 360）；
  * - Bangumi 条目 ID 完全一致 +1000，明确不一致 -200。
  */
 export function scoreAnimeCandidate(
@@ -383,6 +385,8 @@ export function scoreAnimeCandidate(
   ) {
     score += 5;
   }
+
+  score += getDanmakuSourceBonus(candidate.source);
 
   if (context.bgmID != null && candidate.bgmSubjectId != null) {
     score += candidate.bgmSubjectId === context.bgmID ? 1000 : -200;

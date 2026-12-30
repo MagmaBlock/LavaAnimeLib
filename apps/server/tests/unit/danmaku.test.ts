@@ -387,6 +387,45 @@ describe("scoreAnimeCandidate", () => {
     expect(far).toBe(60 - 15);
   });
 
+  it("动漫常用弹幕平台加权排序且不抬高低置信候选：bilibili > bahamut > dandan > 综合视频 > migu > 360", () => {
+    const scoreWithSource = (source?: string | null) =>
+      scoreAnimeCandidate(
+        {
+          title: "测试番剧A",
+          year: 2024,
+          episodeCount: 12,
+          source,
+        },
+        {
+          titles: ["测试番剧A"],
+          year: 2024,
+          episodeInSeason: 1,
+        },
+      );
+
+    const base = scoreWithSource(null);
+    expect(scoreWithSource("migu")).toBe(base);
+    expect(scoreWithSource("360")).toBe(base - 2);
+    expect(scoreWithSource("youku")).toBe(base + 4);
+    expect(scoreWithSource("tencent")).toBe(base + 5);
+    expect(scoreWithSource("iqiyi")).toBe(base + 6);
+    expect(scoreWithSource("dandan")).toBe(base + 9);
+    expect(scoreWithSource("bahamut")).toBe(base + 10);
+    expect(scoreWithSource("gamer")).toBe(base + 10);
+    expect(scoreWithSource("bilibili")).toBe(base + 12);
+    expect(scoreWithSource("bilibili")).toBeGreaterThan(scoreWithSource("bahamut"));
+    expect(scoreWithSource("bahamut")).toBeGreaterThan(scoreWithSource("dandan"));
+    expect(scoreWithSource("dandan")).toBeGreaterThan(scoreWithSource("iqiyi"));
+    expect(scoreWithSource("youku")).toBeGreaterThan(scoreWithSource("migu"));
+    expect(scoreWithSource("migu")).toBeGreaterThan(scoreWithSource("360"));
+    // 仅靠渠道加成不能把明显不相关的低置信候选抬过匹配阈值（35）
+    const lowConfidence = scoreAnimeCandidate(
+      { title: "完全无关的故事", year: 1990, episodeCount: 2, source: "bilibili" },
+      { titles: ["测试番剧A"], year: 2024, episodeInSeason: 1 },
+    );
+    expect(lowConfidence).toBeLessThan(35);
+  });
+
   it("相似度低且不包含时低于匹配阈值", () => {
     const score = scoreAnimeCandidate(
       { title: "完全无关的另一个故事" },

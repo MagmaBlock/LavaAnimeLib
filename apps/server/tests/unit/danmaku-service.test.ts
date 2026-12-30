@@ -443,6 +443,104 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
     expect(mocks.bangumi).toHaveBeenCalledWith("20");
   });
 
+  it("策略 A 同时命中多个渠道时按动漫平台加权选 bilibili 而非 migu", async () => {
+    await configureSelfHosted();
+    mocks.match.mockResolvedValue({
+      isMatched: true,
+      matches: [
+        {
+          episodeId: "3001",
+          animeId: "30",
+          animeTitle: "测试番剧A (2024)【动漫】from migu",
+          episodeTitle: "第1话 咪咕",
+        },
+        {
+          episodeId: "2001",
+          animeId: "20",
+          animeTitle: "测试番剧A (2024)【动漫】from bilibili",
+          episodeTitle: "第1话 B站",
+        },
+      ],
+    });
+
+    const result = await matchDanmakuPool(1, "1");
+    expect(result.available).toBe(true);
+    expect(result.pool).toMatchObject({
+      animeId: "20",
+      source: "bilibili",
+      episodeId: "2001",
+    });
+    expect(mocks.search).not.toHaveBeenCalled();
+  });
+
+  it("策略 A 只命中 migu 时继续搜索策略 B 并优先动漫平台", async () => {
+    await configureSelfHosted();
+    mocks.match.mockResolvedValue({
+      isMatched: true,
+      matches: [
+        {
+          episodeId: "3001",
+          animeId: "30",
+          animeTitle: "测试番剧A (2024)【动漫】from migu",
+          episodeTitle: "第1话 咪咕",
+        },
+      ],
+    });
+    mocks.search.mockResolvedValue([
+      candidate({
+        animeId: "30",
+        animeTitle: "测试番剧A (2024)【动漫】from migu",
+      }),
+      candidate({
+        animeId: "20",
+        animeTitle: "测试番剧A (2024)【动漫】from bilibili",
+      }),
+    ]);
+    mocks.bangumi.mockResolvedValue(
+      detail({
+        animeId: "20",
+        animeTitle: "测试番剧A (2024)【动漫】from bilibili",
+      }),
+    );
+
+    const result = await matchDanmakuPool(1, "1");
+    expect(result.available).toBe(true);
+    expect(result.pool).toMatchObject({
+      animeId: "20",
+      source: "bilibili",
+      episodeId: "2001",
+    });
+    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", {
+      season: 1,
+      episode: 1,
+    });
+  });
+
+  it("策略 A 只命中 migu 且策略 B 失败时回退策略 A 结果", async () => {
+    await configureSelfHosted();
+    mocks.match.mockResolvedValue({
+      isMatched: true,
+      matches: [
+        {
+          episodeId: "3001",
+          animeId: "30",
+          animeTitle: "测试番剧A (2024)【动漫】from migu",
+          episodeTitle: "第1话 咪咕",
+        },
+      ],
+    });
+    mocks.search.mockRejectedValue(new DanmakuUpstreamError("搜索超时"));
+
+    const result = await matchDanmakuPool(1, "1");
+    expect(result.available).toBe(true);
+    expect(result.pool).toMatchObject({
+      animeId: "30",
+      source: "migu",
+      episodeId: "3001",
+    });
+    expect(mocks.search).toHaveBeenCalled();
+  });
+
   it("合集区间标题（第1-3话）按范围内兼容", async () => {
     await configureSelfHosted();
     mocks.match.mockResolvedValue({
@@ -719,19 +817,20 @@ describe("listDanmakuPoolCandidates 换源候选", () => {
     expect(result.configured).toBe(true);
     expect(result.enabled).toBe(true);
     expect(result.bgmID).toBe(123456);
-    expect(result.suggestedAnimeId).toBe("21");
-    expect(result.matchedAnimeId).toBe("21");
+    // 动漫原生平台加权后 bilibili(12) > bahamut(10) > dandan(9)
+    expect(result.suggestedAnimeId).toBe("20");
+    expect(result.matchedAnimeId).toBe("20");
     expect(mocks.search).toHaveBeenCalledTimes(1);
     expect(mocks.search).toHaveBeenCalledWith("测试番剧A", {});
     expect(mocks.bangumi).not.toHaveBeenCalled();
 
     expect(result.pools).toHaveLength(3);
     expect(result.pools[0]).toMatchObject({
-      animeId: "21",
-      animeTitle: "测试番剧A (2024)【动漫】from bahamut",
+      animeId: "20",
+      animeTitle: "测试番剧A (2024)【动漫】from bilibili",
       title: "测试番剧A",
       year: 2024,
-      source: "bahamut",
+      source: "bilibili",
       typeDescription: "动漫",
       episodeCount: 12,
       matched: true,

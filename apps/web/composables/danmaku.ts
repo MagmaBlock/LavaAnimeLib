@@ -391,6 +391,7 @@ export function useDanmaku(anime: AnimeStore) {
     const episodeRef: DanmakuPoolRef = {
       animeId: pool.animeId,
       animeTitle: pool.title || pool.animeTitle,
+      source: pool.source,
       episodeId: episode.episodeId,
       episodeNumber: episode.episodeNumber,
       episodeTitle: episode.episodeTitle,

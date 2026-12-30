@@ -198,6 +198,13 @@ export {
 } from "./vote.js";
 export type { StandardVoteDescriptionInput } from "./vote-templates.js";
 export {
+  DANMAKU_SOURCE_LABELS,
+  getDanmakuSourceLabel,
+  isPreferredDanmakuSource,
+  getDanmakuSourceBonus,
+} from "./danmaku-sources.js";
+
+export {
   buildStandardVoteDescription,
   buildVoteGuideLinks,
   formatBeijingVoteDeadline,
