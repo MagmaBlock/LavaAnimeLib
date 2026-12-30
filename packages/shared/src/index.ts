@@ -199,6 +199,13 @@ export {
 export type { StandardVoteDescriptionInput } from "./vote-templates.js";
 export {
   DANMAKU_SOURCE_LABELS,
+  DANMAKU_CHANNEL_OPTIONS,
+  DEFAULT_DANMAKU_ALLOWED_SOURCES,
+  DANMAKU_CORE_SOURCES,
+  canonicalDanmakuSource,
+  isAnimeCoreDanmakuSource,
+  normalizeDanmakuAllowedSources,
+  isDanmakuSourceAllowed,
   getDanmakuSourceLabel,
   isPreferredDanmakuSource,
   getDanmakuSourceBonus,

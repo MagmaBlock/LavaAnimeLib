@@ -19,6 +19,11 @@ export const updateDanmakuSettingsBodySchema = z.object({
     .min(5, "缓存时长最少 5 分钟")
     .max(1440, "缓存时长最多 1440 分钟")
     .optional(),
+  /** 自建 danmu_api 渠道白名单；空数组表示全部渠道 */
+  allowedSources: z
+    .array(z.string().trim().min(1).max(40))
+    .max(64)
+    .optional(),
 });
 
 /** 空 body 时默认 {}（测已保存配置并写回 lastTest*） */

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { inArray } from "drizzle-orm";
+import { DEFAULT_DANMAKU_ALLOWED_SOURCES } from "@lavaanime/shared";
 
 const { mockProbe } = vi.hoisted(() => ({
   mockProbe: vi.fn(),
@@ -134,6 +135,31 @@ describe("normalizeSettings", () => {
     expect(settings).toEqual(DEFAULT_DANMAKU_SETTINGS);
   });
 
+  it("allowedSources 缺失回退默认 7 个推荐源，显式空数组保留为全部允许，别名归一", () => {
+    expect(normalizeSettings(null).allowedSources).toEqual([
+      ...DEFAULT_DANMAKU_ALLOWED_SOURCES,
+    ]);
+    expect(normalizeSettings({}).allowedSources).toEqual([
+      ...DEFAULT_DANMAKU_ALLOWED_SOURCES,
+    ]);
+    expect(normalizeSettings({ allowedSources: null }).allowedSources).toEqual([
+      ...DEFAULT_DANMAKU_ALLOWED_SOURCES,
+    ]);
+    expect(normalizeSettings({ allowedSources: [] }).allowedSources).toEqual([]);
+    expect(
+      normalizeSettings({
+        allowedSources: [
+          "bilibili1",
+          "gamer",
+          "dandanplay",
+          "qq",
+          "qiyi",
+          "bilibili",
+        ],
+      }).allowedSources,
+    ).toEqual(["bilibili", "bahamut", "dandan", "tencent", "iqiyi"]);
+  });
+
   it("ttl 夹在 5–1440，chConvert 仅 0/1/2，enabled=false 保留", () => {
     expect(normalizeSettings({ cacheTtlMinutes: 1, chConvert: 2, enabled: false })).toMatchObject({
       cacheTtlMinutes: 5,
@@ -203,6 +229,7 @@ describe("getDanmakuSettingsView 默认值与旧 key 兜底", () => {
       configured: false,
       upstreamMode: "official",
       authMode: "none",
+      allowedSources: [...DEFAULT_DANMAKU_ALLOWED_SOURCES],
       lastTestAt: null,
       lastTestOk: null,
       lastTestMessage: null,
@@ -379,6 +406,34 @@ describe("updateDanmakuSettings 保存契约", () => {
       unknown
     >;
     expect(second.tokenSecret).toBe(first.tokenSecret);
+  });
+
+  it("allowedSources 可保存、可置空为全部允许，并保持旧配置兼容", async () => {
+    let view = await updateDanmakuSettings({
+      allowedSources: ["bilibili1", "dandan", "360", "360"],
+    });
+    expect(view.allowedSources).toEqual(["bilibili", "dandan", "360"]);
+    const stored = (await getSiteSetting(DANMAKU_SETTINGS_KEY)) as Record<
+      string,
+      unknown
+    >;
+    expect(stored.allowedSources).toEqual(["bilibili", "dandan", "360"]);
+
+    view = await updateDanmakuSettings({ allowedSources: [] });
+    expect(view.allowedSources).toEqual([]);
+    view = await getDanmakuSettingsView();
+    expect(view.allowedSources).toEqual([]);
+
+    // 旧数据缺失 allowedSources 时视图回退默认 7 源
+    const legacyStored = (await getSiteSetting(DANMAKU_SETTINGS_KEY)) as Record<
+      string,
+      unknown
+    >;
+    const { allowedSources: _ignored, ...withoutAllowed } = legacyStored;
+    await setSiteSetting(DANMAKU_SETTINGS_KEY, withoutAllowed);
+    cache.dandanplay = {};
+    view = await getDanmakuSettingsView();
+    expect(view.allowedSources).toEqual([...DEFAULT_DANMAKU_ALLOWED_SOURCES]);
   });
 
   it("保存后清空业务缓存并立即刷新内存缓存", async () => {

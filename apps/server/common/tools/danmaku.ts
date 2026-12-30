@@ -128,13 +128,43 @@ export function convertDdpMode(mode: number): DanmakuMode {
   return 0;
 }
 
+/**
+ * danmu_api 后处理追加在行尾的装饰后缀：
+ * - 点赞/热门角标：`\u200a\ufe0f♡14`、`\u200a🔥312`、`\u200a🔥3.7k`（兼容普通空格）；
+ * - 分钟合并次数：`\u200ax\u200a5`、` x 5`、` ×5`（仅限定于行尾）。
+ */
+const DANMAKU_REACTION_SUFFIX_RE =
+  /[\s\u200a]+\ufe0f?(?:♡|🔥)\ufe0f?\d+(?:\.\d+)?k?$/i;
+const DANMAKU_COUNT_SUFFIX_RE =
+  /[\s\u200a]+[xX×](?:[\s\u200a])*\d+$/;
+
+/**
+ * 确定性剥离 danmu_api 追加在文本末尾的点赞/热门角标与重复计数后缀。
+ * 仅锚定行尾且要求前导分隔符，正文中的 `♡`、`🔥`、`x`（如 `我♡芙莉莲`、
+ * `Hunter x Hunter`、`1+1=2`）保持原样；循环剥离以兼容 `x 5 ️♡33` 叠放。
+ */
+export function stripDanmakuDecorations(text: string): string {
+  if (typeof text !== "string") return "";
+  let current = text;
+  let previous = "";
+  while (current !== previous) {
+    previous = current;
+    current = current
+      .replace(DANMAKU_REACTION_SUFFIX_RE, "")
+      .replace(DANMAKU_COUNT_SUFFIX_RE, "");
+  }
+  return current;
+}
+
 /** 解析 "时间,模式,颜色,用户ID"，非法条目返回 null */
 export function parseDdpComment(comment: {
   p?: string;
   m?: string;
 }): DanmakuCommentItem | null {
-  const text = comment?.m;
-  if (typeof text !== "string" || text.trim() === "") return null;
+  const rawText = comment?.m;
+  if (typeof rawText !== "string") return null;
+  const text = stripDanmakuDecorations(rawText);
+  if (text.trim() === "") return null;
 
   const parts = String(comment.p ?? "").split(",");
   if (parts.length < 3 || parts[0].trim() === "") return null;

@@ -105,20 +105,74 @@
               </div>
             </div>
 
+            <NFormItem label="弹幕渠道过滤（仅自建 danmu_api 生效）">
+              <div class="w-full space-y-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    v-for="preset in sourcePresets"
+                    :key="preset.key"
+                    type="button"
+                    class="rounded-pill px-3 py-1.5 text-xs font-medium transition-colors"
+                    :class="
+                      isPresetActive(preset)
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200 active:bg-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                    "
+                    :aria-pressed="isPresetActive(preset)"
+                    @click="applySourcePreset(preset)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+                <div
+                  class="grid grid-cols-2 gap-2 rounded-card bg-gray-50 p-3 sm:grid-cols-3 lg:grid-cols-4 dark:bg-zinc-800/60"
+                >
+                  <div
+                    v-for="option in sourceOptions"
+                    :key="option.key"
+                    class="flex min-w-0 items-center rounded-control px-2 py-1.5 transition-colors hover:bg-gray-100/80 dark:hover:bg-zinc-700/50"
+                  >
+                    <NCheckbox
+                      :checked="isSourceChecked(option.key)"
+                      @update:checked="() => toggleAllowedSource(option.key)"
+                    >
+                      <span class="text-sm text-gray-700 dark:text-zinc-200">
+                        {{ option.label }}
+                      </span>
+                    </NCheckbox>
+                  </div>
+                </div>
+                <div class="text-xs leading-relaxed text-gray-400 dark:text-zinc-500">
+                  当前：{{ sourceSelectionSummary }}。自建 danmu_api 模式下按此白名单过滤匹配候选与候选列表，二次元核心
+                  <span class="font-mono">bilibili / bahamut / dandan</span>
+                  命中时优先于综合视频站；官方弹弹play（无 source 字段）不受影响。不勾选任何渠道视为「全部渠道」。
+                </div>
+              </div>
+            </NFormItem>
+
             <div
               class="mb-4 rounded-control bg-gray-50 p-3 text-xs leading-relaxed text-gray-500 dark:bg-zinc-800 dark:text-zinc-400"
             >
               <div class="mb-1 font-medium text-gray-600 dark:text-zinc-300">
-                自建 danmu_api 源优先级（强烈建议）
+                自建 danmu_api 部署提示（强烈建议）
               </div>
               <div>
-                自建 <span class="font-mono">danmu_api</span> 可通过环境变量
+                渠道启停与优先级的真正总开关是环境变量
                 <span class="font-mono">SOURCE_ORDER</span>
-                配置只启用动漫常用平台以及源优先级（未列入的源不会启用，越靠前越优先参与自动匹配 / 搜索）。
+                （不是 <span class="font-mono">ALLOWED_PLATFORMS</span>）：仅列出并调度其中的源，未列入即不请求，越靠前越优先；空值会回退默认源。
               </div>
               <div class="mt-1 break-all">
-                例：<span class="font-mono text-gray-600 dark:text-zinc-300">SOURCE_ORDER=bilibili,bahamut,dandan,tencent,youku,iqiyi,imgo,migu,360</span>
-                （优先动漫原生弹幕平台，避免默认命中非主流视频站；本站候选列表也会按动漫平台加权排序）。
+                例：<span class="font-mono text-gray-600 dark:text-zinc-300">SOURCE_ORDER=bilibili,bahamut,dandan,tencent,iqiyi,youku,renren</span>
+                （覆盖二次元核心与正版兜底；本站候选列表会按二次元核心优先排序）。
+              </div>
+              <div class="mt-1">
+                推荐同时配置 <span class="font-mono">LIKE_SWITCH=false</span>
+                关闭红心点赞角标（<span class="font-mono">♡N</span> / <span class="font-mono">🔥N</span>）；本站后端解析器已内置尾部角标与 <span class="font-mono">x N</span> 计数清洗兜底。保留 <span class="font-mono">GROUP_MINUTE=1</span>（默认）继续分钟级重复合并，并用 <span class="font-mono">DANMU_LIMIT</span>
+                （单位千条，默认 0 不限，可设 5 作为异常大源兜底）控制单源总量。
+              </div>
+              <div class="mt-1">
+                海外或具备代理时可在 <span class="font-mono">SOURCE_ORDER</span> 中开启
+                <span class="font-mono">bahamut,dandan</span>（并配置 <span class="font-mono">PROXY_URL</span>）；本地直连无代理时两者易超时，建议仅保留可直连渠道让搜索秒开。
               </div>
             </div>
 
@@ -240,10 +294,14 @@
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
 import type { SelectOption } from "naive-ui";
-import type {
-  DanmakuSettingsInput,
-  DanmakuSettingsView,
-  DanmakuTestResult,
+import {
+  DANMAKU_CHANNEL_OPTIONS,
+  DANMAKU_CORE_SOURCES,
+  DEFAULT_DANMAKU_ALLOWED_SOURCES,
+  normalizeDanmakuAllowedSources,
+  type DanmakuSettingsInput,
+  type DanmakuSettingsView,
+  type DanmakuTestResult,
 } from "@lavaanime/shared";
 
 definePageMeta({
@@ -264,10 +322,38 @@ const DEFAULT_FORM: DanmakuSettingsView = {
   configured: false,
   upstreamMode: "official",
   authMode: "none",
+  allowedSources: [...DEFAULT_DANMAKU_ALLOWED_SOURCES],
   lastTestAt: null,
   lastTestOk: null,
   lastTestMessage: null,
 };
+
+const sourceOptions = DANMAKU_CHANNEL_OPTIONS;
+const allSourceKeys = sourceOptions.map((option) => option.key);
+
+interface SourcePreset {
+  key: "recommended" | "core" | "all";
+  label: string;
+  sources: string[];
+}
+
+const sourcePresets: SourcePreset[] = [
+  {
+    key: "recommended",
+    label: "二次元核心 + 正版兜底（推荐）",
+    sources: [...DEFAULT_DANMAKU_ALLOWED_SOURCES],
+  },
+  {
+    key: "core",
+    label: "仅二次元核心",
+    sources: [...DANMAKU_CORE_SOURCES],
+  },
+  {
+    key: "all",
+    label: "全部渠道",
+    sources: [],
+  },
+];
 
 const loading = ref(true);
 const saving = ref(false);
@@ -337,8 +423,78 @@ function errorMessageOf(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function canonicalSelectedSources(): string[] {
+  return normalizeDanmakuAllowedSources(form.value.allowedSources);
+}
+
+function isAllChannelsSelected(): boolean {
+  const selected = canonicalSelectedSources();
+  return (
+    selected.length === 0 ||
+    allSourceKeys.every((key) => selected.includes(key))
+  );
+}
+
+function isSourceChecked(key: string): boolean {
+  if (isAllChannelsSelected()) return true;
+  return canonicalSelectedSources().includes(key);
+}
+
+function toggleAllowedSource(key: string) {
+  const currentlyAll = isAllChannelsSelected();
+  const selected = new Set(
+    currentlyAll ? allSourceKeys : canonicalSelectedSources(),
+  );
+  if (currentlyAll) {
+    selected.delete(key);
+  } else if (selected.has(key)) {
+    selected.delete(key);
+  } else {
+    selected.add(key);
+  }
+  const next = allSourceKeys.filter((item) => selected.has(item));
+  form.value.allowedSources =
+    next.length === allSourceKeys.length ? [] : next;
+}
+
+function isPresetActive(preset: SourcePreset): boolean {
+  if (preset.key === "all") return isAllChannelsSelected();
+  if (isAllChannelsSelected()) return false;
+  const selected = canonicalSelectedSources();
+  const target = normalizeDanmakuAllowedSources(preset.sources);
+  return (
+    selected.length === target.length &&
+    target.every((key) => selected.includes(key))
+  );
+}
+
+function applySourcePreset(preset: SourcePreset) {
+  form.value.allowedSources = [...preset.sources];
+}
+
+const sourceSelectionSummary = computed(() => {
+  if (isAllChannelsSelected()) return "全部渠道";
+  const selected = canonicalSelectedSources();
+  const labels = sourceOptions
+    .filter((option) => selected.includes(option.key))
+    .map((option) => option.label);
+  const extra = selected.filter(
+    (key) => !allSourceKeys.includes(key),
+  );
+  const allLabels = [...labels, ...extra];
+  return allLabels.length > 0
+    ? `已选 ${allLabels.length} 个渠道（${allLabels.join("、")}）`
+    : "未选择任何渠道（全部允许）";
+});
+
 function applySettings(settings: DanmakuSettingsView) {
-  form.value = { ...DEFAULT_FORM, ...settings };
+  form.value = {
+    ...DEFAULT_FORM,
+    ...settings,
+    allowedSources: Array.isArray(settings.allowedSources)
+      ? normalizeDanmakuAllowedSources(settings.allowedSources)
+      : [...DEFAULT_DANMAKU_ALLOWED_SOURCES],
+  };
   savedConnection.value = {
     baseUrl: form.value.baseUrl.trim(),
     appId: form.value.appId.trim(),
@@ -368,6 +524,7 @@ function buildSavePayload(): DanmakuSettingsInput {
     appId: form.value.appId.trim(),
     chConvert: form.value.chConvert,
     cacheTtlMinutes: form.value.cacheTtlMinutes ?? 30,
+    allowedSources: [...canonicalSelectedSources()],
   };
   if (appSecret.value.trim() !== "") {
     payload.appSecret = appSecret.value.trim();

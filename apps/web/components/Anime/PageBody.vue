@@ -40,6 +40,7 @@ async function handleUploadLocalSubtitle(file: File) {
         :file-list="props.anime.fileData.fileList"
         :capability="props.anime.mediaCapability"
         :danmaku-available="props.anime.bgmID != null && props.danmaku.state.configured && props.danmaku.state.enabled !== false"
+        :danmaku="props.danmaku"
         :find-next-episode="(ep: any) => props.anime.findNextEpisode(ep)"
         :change-episode="(ep: string) => props.anime.changeEpisode(ep)"
         :report-view="(...args: any[]) => props.anime.reportView(...args as [boolean, string])"

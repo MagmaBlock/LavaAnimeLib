@@ -11,6 +11,7 @@ import {
   parseBangumiSubjectId,
   parseDdpColor,
   parseDdpComment,
+  stripDanmakuDecorations,
   parseDanmuApiAnimeTitle,
   cleanTitleForSearch,
   normalizeTitleForScore,
@@ -212,6 +213,77 @@ describe("parseDdpComment / convertDdpComments", () => {
     ]);
     expect(convertDdpComments(null)).toEqual([]);
     expect(convertDdpComments(undefined)).toEqual([]);
+  });
+});
+
+describe("stripDanmakuDecorations 清洗 danmu_api 生成角标与计数", () => {
+  const HAIR = "\u200a";
+  const VS = "\ufe0f";
+
+  it("剥离尾部 ♡N / 🔥N 点赞角标（含 hair space 与变体选择符）", () => {
+    expect(stripDanmakuDecorations(`好！${HAIR}${VS}♡14`)).toBe("好！");
+    expect(stripDanmakuDecorations(`好耶！${HAIR}x${HAIR}5${HAIR}${VS}♡33`)).toBe(
+      "好耶！",
+    );
+    expect(stripDanmakuDecorations(`这集太神了${HAIR}🔥312`)).toBe("这集太神了");
+    expect(stripDanmakuDecorations(`封神${HAIR}🔥3.7k`)).toBe("封神");
+    expect(stripDanmakuDecorations(`好${HAIR}♡1.2k`)).toBe("好");
+  });
+
+  it("剥离尾部重复计数 x N / ×N（兼容普通空格与 hair space）", () => {
+    expect(stripDanmakuDecorations(`打卡${HAIR}x${HAIR}10`)).toBe("打卡");
+    expect(stripDanmakuDecorations("打卡 x 10")).toBe("打卡");
+    expect(stripDanmakuDecorations("打卡 ×10")).toBe("打卡");
+    expect(
+      stripDanmakuDecorations(`让我想到了一个4字游戏${HAIR}x${HAIR}2`),
+    ).toBe("让我想到了一个4字游戏");
+  });
+
+  it("循环剥离多个叠加后缀", () => {
+    expect(
+      stripDanmakuDecorations(
+        `好耶！${HAIR}x${HAIR}5${HAIR}${VS}♡33${HAIR}x${HAIR}2`,
+      ),
+    ).toBe("好耶！");
+  });
+
+  it("正文里的 ♡ / 🔥 / x 绝不误伤", () => {
+    expect(stripDanmakuDecorations("我♡芙莉莲")).toBe("我♡芙莉莲");
+    expect(stripDanmakuDecorations("Hunter x Hunter")).toBe("Hunter x Hunter");
+    expect(stripDanmakuDecorations("1+1=2")).toBe("1+1=2");
+    expect(stripDanmakuDecorations("x 2 开局")).toBe("x 2 开局");
+    expect(stripDanmakuDecorations("♡芙莉莲♡")).toBe("♡芙莉莲♡");
+    expect(stripDanmakuDecorations("太🔥了")).toBe("太🔥了");
+    expect(stripDanmakuDecorations("x2")).toBe("x2");
+    expect(stripDanmakuDecorations("普通弹幕")).toBe("普通弹幕");
+  });
+
+  it("parseDdpComment / convertDdpComments 默认清洗，清洗后为空则丢弃", () => {
+    expect(
+      parseDdpComment({
+        p: "1.5,5,16777215,0",
+        m: `好！${HAIR}${VS}♡14`,
+      }),
+    ).toMatchObject({ text: "好！", mode: 1 });
+    expect(
+      parseDdpComment({
+        p: "2,5,255,0",
+        m: `让我想到了一个4字游戏${HAIR}x${HAIR}2`,
+      }),
+    ).toMatchObject({ text: "让我想到了一个4字游戏" });
+    expect(
+      parseDdpComment({ p: "3,4,0,0", m: `${HAIR}${VS}♡14` }),
+    ).toBeNull();
+    expect(
+      convertDdpComments([
+        { p: "1.5,1,16777215,0", m: `好耶！${HAIR}x${HAIR}5${HAIR}${VS}♡33` },
+        { p: "2,5,255,0", m: `只有角标${HAIR}🔥312` },
+        { p: "3,4,0,0", m: `${HAIR}x${HAIR}10` },
+      ]),
+    ).toEqual([
+      expect.objectContaining({ text: "好耶！" }),
+      expect.objectContaining({ text: "只有角标" }),
+    ]);
   });
 });
 

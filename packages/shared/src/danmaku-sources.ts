@@ -44,6 +44,114 @@ export const DANMAKU_SOURCE_LABELS: Readonly<Record<string, string>> = Object.fr
   douban: "豆瓣",
 });
 
+
+/** 后台可勾选的弹幕渠道（自建 danmu_api 的 source 标识 + 中文名）。 */
+export const DANMAKU_CHANNEL_OPTIONS = Object.freeze([
+  { key: "bilibili", label: "哔哩哔哩" },
+  { key: "bahamut", label: "巴哈姆特" },
+  { key: "dandan", label: "弹弹play" },
+  { key: "tencent", label: "腾讯视频" },
+  { key: "iqiyi", label: "爱奇艺" },
+  { key: "youku", label: "优酷" },
+  { key: "renren", label: "人人视频" },
+  { key: "imgo", label: "芒果TV" },
+  { key: "migu", label: "咪咕视频" },
+  { key: "360", label: "360影视" },
+  { key: "sohu", label: "搜狐视频" },
+  { key: "leshi", label: "乐视" },
+  { key: "hanjutv", label: "韩剧TV" },
+] as const);
+
+/** 默认允许渠道：二次元核心优先 + 正版兜底（屏蔽重复、灌水、杂乱源）。 */
+export const DEFAULT_DANMAKU_ALLOWED_SOURCES = Object.freeze([
+  "bilibili",
+  "bahamut",
+  "dandan",
+  "tencent",
+  "iqiyi",
+  "youku",
+  "renren",
+] as const);
+
+/** 二次元核心弹幕平台：在匹配排序中绝对优先于综合视频站。 */
+export const DANMAKU_CORE_SOURCES = Object.freeze([
+  "bilibili",
+  "bahamut",
+  "dandan",
+] as const);
+
+/** 将 danmu_api 里的渠道别名归一到后台预设使用的标准 key。 */
+export function canonicalDanmakuSource(source?: string | null): string {
+  const key = normalizeDanmakuSource(source);
+  switch (key) {
+    case "bilibili1":
+      return "bilibili";
+    case "gamer":
+      return "bahamut";
+    case "dandanplay":
+      return "dandan";
+    case "qq":
+      return "tencent";
+    case "qiyi":
+      return "iqiyi";
+    case "mgtv":
+    case "mango":
+      return "imgo";
+    case "hanju":
+      return "hanjutv";
+    case "letv":
+      return "leshi";
+    default:
+      return key;
+  }
+}
+
+/** 是否为二次元核心弹幕平台（bilibili / bahamut / dandan，兼容别名）。 */
+export function isAnimeCoreDanmakuSource(source?: string | null): boolean {
+  const key = canonicalDanmakuSource(source);
+  if (!key) return false;
+  return (DANMAKU_CORE_SOURCES as readonly string[]).includes(key);
+}
+
+/**
+ * 归一化 allowedSources：
+ * - 缺失/非法 → 使用推荐默认 7 源；
+ * - 显式空数组 → [] 表示「全部渠道」不限制；
+ * - 数组 → 去重、转小写并归一别名。
+ */
+export function normalizeDanmakuAllowedSources(value: unknown): string[] {
+  if (value === undefined || value === null || !Array.isArray(value)) {
+    return [...DEFAULT_DANMAKU_ALLOWED_SOURCES];
+  }
+  if (value.length === 0) return [];
+  const kept: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const key = canonicalDanmakuSource(item);
+    if (key && !kept.includes(key)) kept.push(key);
+  }
+  return kept;
+}
+
+/**
+ * 判断某上游渠道是否在允许白名单内：
+ * - 无 source 字段（官方弹弹play / 旧上游）不受影响；
+ * - allowedSources 为空数组（或未传）表示全部允许；
+ * - 支持 bilibili1/gamer/qq/qiyi/mgtv 等别名。
+ */
+export function isDanmakuSourceAllowed(
+  source: string | null | undefined,
+  allowedSources: readonly string[] | null | undefined,
+): boolean {
+  const key = canonicalDanmakuSource(source);
+  if (!key) return true;
+  if (!Array.isArray(allowedSources) || allowedSources.length === 0) return true;
+  const allowed = new Set(
+    allowedSources.map((item) => canonicalDanmakuSource(item)).filter(Boolean),
+  );
+  return allowed.has(key);
+}
+
 /**
  * 动漫原生 / 动漫用户常用的弹幕平台（第一梯队）。
  * 其中 bilibili / bahamut / dandan 是动漫番剧弹幕覆盖最好、体验最主流的平台。

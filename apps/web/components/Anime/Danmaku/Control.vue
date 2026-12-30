@@ -38,10 +38,89 @@
       ></span>
       <span class="min-w-0 flex-1 truncate text-sm">{{ summary }}</span>
       <Icon
-        name="material-symbols:expand-more"
+        icon="material-symbols:expand-more"
         class="h-4 w-4 shrink-0 text-gray-400"
       />
     </button>
+
+    <NButton
+      secondary
+      circle
+      size="small"
+      aria-label="弹幕设置"
+      title="弹幕设置"
+      @click="settingsOpen = true"
+    >
+      <template #icon>
+        <Icon
+          icon="fluent:options-24-regular"
+          width="18"
+          height="18"
+          class="text-[#6b7280]"
+        />
+      </template>
+    </NButton>
+
+    <!-- 弹幕设置：手机端底部抽屉 / 桌面端 UniModal，全部参数自动保存并实时生效 -->
+    <UniModal
+      v-if="!isMobile"
+      v-model:show="settingsOpen"
+      title="弹幕设置"
+      subtitle="调整密度、透明度与显示效果，自动保存并实时生效"
+      :max-width="480"
+    >
+      <div class="max-h-[min(68vh,620px)] overflow-y-auto px-0.5 pb-1">
+        <AnimeDanmakuSettingsPanel :danmaku="danmaku" />
+      </div>
+    </UniModal>
+
+    <NDrawer
+      v-else
+      v-model:show="settingsOpen"
+      placement="bottom"
+      height="min(84dvh, 680px)"
+      class="lava-danmaku-settings-drawer"
+    >
+      <NDrawerContent
+        :closable="false"
+        body-content-style="padding: 0; overflow: hidden;"
+      >
+        <div class="flex h-full min-h-0 w-full flex-col bg-white dark:bg-[#18181c]">
+          <header class="flex shrink-0 items-start gap-3 px-4 pt-4">
+            <div class="min-w-0 flex-1">
+              <h2 class="text-base font-semibold text-gray-800 dark:text-zinc-100">
+                弹幕设置
+              </h2>
+              <p class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
+                调整密度、透明度与显示效果，自动保存并实时生效
+              </p>
+            </div>
+            <button
+              type="button"
+              class="grid h-8 w-8 shrink-0 place-items-center rounded-pill text-gray-500 transition hover:bg-black/5 active:scale-90 dark:text-gray-400 dark:hover:bg-white/10"
+              aria-label="关闭"
+              @click="settingsOpen = false"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"
+                />
+              </svg>
+            </button>
+          </header>
+          <div class="mt-3 min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <AnimeDanmakuSettingsPanel :danmaku="danmaku" />
+          </div>
+        </div>
+      </NDrawerContent>
+    </NDrawer>
 
     <!-- 桌面端：站点统一居中弹框，内容区独立滚动，不会向上/下溢出屏幕 -->
     <UniModal
@@ -126,6 +205,7 @@ const SOURCE_HELP_TEXT =
 const breakpoints = useBreakpoints(breakpointsTailwind);
 const isMobile = breakpoints.smaller("sm");
 const open = ref(false);
+const settingsOpen = ref(false);
 
 useCloseWatcher(
   () => open.value,
@@ -133,6 +213,14 @@ useCloseWatcher(
     open.value = false;
   },
   () => isMobile.value,
+);
+
+useCloseWatcher(
+  () => settingsOpen.value,
+  () => {
+    settingsOpen.value = false;
+  },
+  () => true,
 );
 
 // 保守策略：仅绑定了 Bangumi 的番剧、且服务端已配置并开启弹幕时展示控件
@@ -150,6 +238,8 @@ function formatEpisodeLabel(raw: string | null | undefined): string {
   return `第${normalized}话`;
 }
 
+const numberFormatter = new Intl.NumberFormat("zh-CN");
+
 const summary = computed(() => {
   const state = props.danmaku.state;
   if (state.status === "matching" || state.loading) return "弹幕匹配中…";
@@ -157,9 +247,14 @@ const summary = computed(() => {
     const channel = getDanmakuSourceLabel(state.pool.source);
     const episode = formatEpisodeLabel(state.pool.episodeNumber);
     const meta = [channel, episode].filter(Boolean).join(" ");
+    const count = Math.max(
+      0,
+      props.danmaku.displayedCount ?? state.commentCount,
+    );
+    const countText = numberFormatter.format(count);
     return meta
-      ? `弹幕 · ${state.commentCount} 条 · ${meta}`
-      : `弹幕 · ${state.commentCount} 条`;
+      ? `弹幕 · ${countText} 条 · ${meta}`
+      : `弹幕 · ${countText} 条`;
   }
   if (state.status === "error") return "弹幕加载失败";
   if (state.status === "unavailable") {

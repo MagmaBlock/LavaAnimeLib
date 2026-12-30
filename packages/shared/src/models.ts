@@ -436,6 +436,8 @@ export interface DanmakuSettingsView {
   hasAppSecret: boolean;
   chConvert: DanmakuMode;
   cacheTtlMinutes: number;
+  /** 自建 danmu_api 允许的渠道白名单；空数组代表不限制（全部渠道） */
+  allowedSources: string[];
   configured: boolean;
   upstreamMode: DanmakuUpstreamMode;
   authMode: DanmakuAuthMode;
@@ -452,6 +454,8 @@ export interface DanmakuSettingsInput {
   clearAppSecret?: boolean;
   chConvert?: DanmakuMode;
   cacheTtlMinutes?: number;
+  /** 自建 danmu_api 渠道白名单；传空数组表示全部渠道 */
+  allowedSources?: string[];
 }
 
 export interface DanmakuTestResult {

@@ -1,6 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { isPreferredDanmakuSource } from "@lavaanime/shared";
+import {
+  isAnimeCoreDanmakuSource,
+  isDanmakuSourceAllowed,
+  isPreferredDanmakuSource,
+} from "@lavaanime/shared";
 import type {
   DanmakuComment,
   DanmakuCommentResult,
@@ -586,8 +590,10 @@ interface FileNameMatchResult {
  */
 async function tryMatchByFileName(
   context: DanmakuContext,
+  settings: StoredDanmakuSettings,
   episodeInSeason: string,
 ): Promise<FileNameMatchResult | null> {
+  const upstreamMode = getDanmakuUpstreamMode(settings);
   for (const fileName of buildMatchFileNames(context, episodeInSeason)) {
     const result = await matchDandanplayFile(fileName);
     if (!result.matches.length) continue;
@@ -614,7 +620,17 @@ async function tryMatchByFileName(
         );
         return { match, parsed, score };
       })
-      .sort((a, b) => b.score - a.score);
+      .filter(
+        ({ parsed }) =>
+          upstreamMode !== "self_hosted" ||
+          isDanmakuSourceAllowed(parsed.source, settings.allowedSources),
+      )
+      .sort((a, b) => {
+        const aCore = isAnimeCoreDanmakuSource(a.parsed.source);
+        const bCore = isAnimeCoreDanmakuSource(b.parsed.source);
+        if (aCore !== bCore) return aCore ? -1 : 1;
+        return b.score - a.score;
+      });
     if (!ranked.length) continue;
     const top = ranked[0];
     return {
@@ -629,6 +645,26 @@ interface ScoredCandidate {
   candidate: ParsedCandidate;
   score: number;
   detail: DdpBangumiDetail | null;
+}
+
+interface RankableCandidate {
+  candidate: Pick<ParsedCandidate, "source">;
+  score: number;
+}
+
+/**
+ * 候选排序：先让达到匹配阈值的候选排在低置信候选之前；
+ * 同为达标候选时，二次元核心源（bilibili / bahamut / dandan）绝对优先于
+ * tencent / iqiyi / youku / renren 等综合视频站；同梯队再按分数、标题排序。
+ */
+function compareRankableCandidates(a: RankableCandidate, b: RankableCandidate): number {
+  const aPass = a.score >= DANMAKU_SCORE_THRESHOLD;
+  const bPass = b.score >= DANMAKU_SCORE_THRESHOLD;
+  if (aPass !== bPass) return aPass ? -1 : 1;
+  const aCore = isAnimeCoreDanmakuSource(a.candidate.source);
+  const bCore = isAnimeCoreDanmakuSource(b.candidate.source);
+  if (aCore !== bCore) return aCore ? -1 : 1;
+  return b.score - a.score;
 }
 
 function scoreParsedCandidate(
@@ -707,7 +743,7 @@ async function tryMatchBySearch(
         candidate,
         score: scoreParsedCandidate(candidate, context, episodeInSeason),
       }))
-      .sort((a, b) => b.score - a.score);
+      .sort(compareRankableCandidates);
 
     if (upstreamMode === "official") {
       for (const item of baseScored.slice(0, MAX_DETAIL_CHECKS)) {
@@ -724,7 +760,7 @@ async function tryMatchBySearch(
         score: scoreParsedCandidate(item.candidate, context, episodeInSeason),
         detail: detailChecked.get(item.candidate.animeId) ?? null,
       }))
-      .sort((a, b) => b.score - a.score);
+      .sort(compareRankableCandidates);
   }
 
   for (const keyword of keywords) {
@@ -741,7 +777,17 @@ async function tryMatchBySearch(
     for (const raw of items) {
       if (candidates.size >= MAX_CANDIDATES) break;
       if (!raw.animeId || candidates.has(raw.animeId)) continue;
-      candidates.set(raw.animeId, parseSearchCandidate(raw));
+      const parsedCandidate = parseSearchCandidate(raw);
+      if (
+        upstreamMode === "self_hosted" &&
+        !isDanmakuSourceAllowed(
+          parsedCandidate.source,
+          settings.allowedSources,
+        )
+      ) {
+        continue;
+      }
+      candidates.set(raw.animeId, parsedCandidate);
     }
     if (candidates.size === 0) continue;
 
@@ -916,7 +962,11 @@ export async function matchDanmakuPool(
   try {
     // 策略 A：文件名自动匹配
     try {
-      const fileNameMatch = await tryMatchByFileName(context, episodeInSeason);
+      const fileNameMatch = await tryMatchByFileName(
+        context,
+        settings,
+        episodeInSeason,
+      );
       if (fileNameMatch) {
         if (fileNameMatch.preferred) {
           resolved = fileNameMatch.pool;
@@ -932,7 +982,8 @@ export async function matchDanmakuPool(
     }
 
     // 策略 B：标题搜索 + 评分 + 详情三级找集。
-    // 若策略 A 只命中 migu / 360 等非动漫优先渠道，继续搜索以便优先选到 bilibili / bahamut / dandan 等；
+    // 若策略 A 只命中未在白名单内的渠道（如 migu / 360），已在策略 A 过滤并回退这里；
+    // 若策略 A 命中综合视频站（tencent / iqiyi 等），继续搜索以便优先选到 bilibili / bahamut / dandan；
     // 策略 B 找不到或请求异常时仍回退到策略 A 的有效结果。
     if (!resolved) {
       try {
@@ -1038,7 +1089,14 @@ export async function listDanmakuPoolCandidates(
     for (const raw of results) {
       if (candidates.size >= MAX_CANDIDATES) break;
       if (!raw.animeId || candidates.has(raw.animeId)) continue;
-      candidates.set(raw.animeId, parseSearchCandidate(raw));
+      const parsedCandidate = parseSearchCandidate(raw);
+      if (
+        upstreamMode === "self_hosted" &&
+        !isDanmakuSourceAllowed(parsedCandidate.source, settings.allowedSources)
+      ) {
+        continue;
+      }
+      candidates.set(raw.animeId, parsedCandidate);
     }
     // 有关键词时只搜一次；默认标题搜索时拿到高置信候选即可停止，减少慢查询与限流
     if (trimmedKeyword) break;
@@ -1066,7 +1124,7 @@ export async function listDanmakuPoolCandidates(
         "",
       ),
     }))
-    .sort((a, b) => b.score - a.score);
+    .sort(compareRankableCandidates);
 
   if (upstreamMode === "official") {
     for (const item of baseScored.slice(0, MAX_DETAIL_CHECKS)) {
@@ -1086,7 +1144,7 @@ export async function listDanmakuPoolCandidates(
       candidate: item.candidate,
       score: scoreParsedCandidate(item.candidate, context, ""),
     }))
-    .sort((a, b) => b.score - a.score);
+    .sort(compareRankableCandidates);
 
   const suggestedAnimeId = scored[0]?.candidate.animeId ?? null;
   let matchedAnimeId: string | null = null;
@@ -1115,7 +1173,10 @@ export async function listDanmakuPoolCandidates(
     .sort(
       (a, b) =>
         Number(b.matched) - Number(a.matched) ||
-        b.score - a.score ||
+        compareRankableCandidates(
+          { candidate: a, score: a.score },
+          { candidate: b, score: b.score },
+        ) ||
         a.title.localeCompare(b.title, "zh-CN"),
     );
 

@@ -1,4 +1,8 @@
 import { randomBytes } from "node:crypto";
+import {
+  DEFAULT_DANMAKU_ALLOWED_SOURCES,
+  normalizeDanmakuAllowedSources,
+} from "@lavaanime/shared";
 import type {
   DanmakuSettingsInput,
   DanmakuSettingsView,
@@ -32,6 +36,8 @@ export interface StoredDanmakuSettings {
   appSecret: string;
   chConvert: 0 | 1 | 2;
   cacheTtlMinutes: number;
+  /** 自建 danmu_api 渠道白名单；空数组表示全部允许 */
+  allowedSources: string[];
   /** 服务端内部随机密钥，用于无状态弹幕凭证；永不下发 */
   tokenSecret: string;
   lastTestAt: string | null;
@@ -46,6 +52,7 @@ export const DEFAULT_DANMAKU_SETTINGS: StoredDanmakuSettings = {
   appSecret: "",
   chConvert: 0,
   cacheTtlMinutes: 30,
+  allowedSources: [...DEFAULT_DANMAKU_ALLOWED_SOURCES],
   tokenSecret: "",
   lastTestAt: null,
   lastTestOk: null,
@@ -104,6 +111,7 @@ export function normalizeSettings(raw: unknown): StoredDanmakuSettings {
         : "",
     chConvert: normalizeChConvert(input.chConvert),
     cacheTtlMinutes: clampTtl(input.cacheTtlMinutes),
+    allowedSources: normalizeDanmakuAllowedSources(input.allowedSources),
     tokenSecret: readString(input.tokenSecret, 256),
     lastTestAt:
       typeof input.lastTestAt === "string" && input.lastTestAt
@@ -147,6 +155,7 @@ export function toAdminDanmakuSettings(
     hasAppSecret: settings.appSecret !== "",
     chConvert: settings.chConvert,
     cacheTtlMinutes: settings.cacheTtlMinutes,
+    allowedSources: [...settings.allowedSources],
     configured: isDanmakuConfigured(settings),
     upstreamMode: getDanmakuUpstreamMode(settings),
     authMode: hasSignature ? "signature" : "none",
@@ -252,6 +261,9 @@ export async function updateDanmakuSettings(
   }
   if (input.cacheTtlMinutes !== undefined) {
     next.cacheTtlMinutes = clampTtl(input.cacheTtlMinutes);
+  }
+  if (Array.isArray(input.allowedSources)) {
+    next.allowedSources = normalizeDanmakuAllowedSources(input.allowedSources);
   }
 
   const ensured = ensureTokenSecret(next);
