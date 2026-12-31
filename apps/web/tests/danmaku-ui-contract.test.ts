@@ -14,23 +14,44 @@ describe("弹幕播放器与设置面板源码契约", () => {
   const control = readSource("components/Anime/Danmaku/Control.vue");
   const panel = readSource("components/Anime/Danmaku/SettingsPanel.vue");
 
-  it("手机竖屏非全屏底栏只保留播放、音量/静音、时间、设置与单个全屏按钮，且恢复原版左右内边距", () => {
+  it("手机竖屏非全屏底栏保留播放、下一集、音量/静音、时间、设置、画中画与单个全屏按钮，并加大左右内边距对齐页面", () => {
     expect(player).toContain("@media (max-width: 480px)");
+    expect(player).toContain("@media (max-width: 360px)");
     expect(player).toMatch(
-      /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) > \.art-bottom \{\s*padding-right: 4px !important;\s*padding-left: 4px !important;/,
+      /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) > \.art-bottom \{\s*padding-right: 12px !important;\s*padding-left: 12px !important;/,
     );
     expect(player).toMatch(
       /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) > \.art-bottom > \.art-controls \{\s*padding-right: 0 !important;\s*padding-left: 0 !important;/,
     );
-    // 竖屏非全屏隐藏下一话、画中画、字幕按钮与插件所在中栏，但保留音量（静音切换）按钮
+    expect(player).toMatch(
+      /@media \(max-width: 360px\) \{[\s\S]*?\.art-controls \.art-control \{\s*min-width: 32px;/,
+    );
+    expect(player).toMatch(
+      /@media \(max-width: 360px\) \{[\s\S]*?\.art-controls \.art-control-time \{\s*padding: 0 2px !important;\s*font-size: 10px !important;/,
+    );
+    // 竖屏非全屏只隐藏字幕、弹幕插件中栏与重复全屏，保留 7 项核心控件
     const hideBlock = player.match(
-      /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) \.art-control-next,[\s\S]*?display: none !important;/,
+      /\.art-video-player:not\(\.art-fullscreen\):not\(\.art-fullscreen-web\) \.art-control-subtitle,[\s\S]*?display: none !important;/,
     )?.[0];
-    expect(hideBlock).toContain(".art-control-next");
-    expect(hideBlock).toContain(".art-control-pip");
     expect(hideBlock).toContain(".art-control-subtitle");
     expect(hideBlock).toContain(".art-controls-center");
-    expect(hideBlock).not.toContain(".art-control-volume");
+    for (const keep of [
+      ".art-control-playAndPause",
+      ".art-control-next",
+      ".art-control-volume",
+      ".art-control-time",
+      ".art-control-setting",
+      ".art-control-pip",
+      ".art-control-fullscreen",
+    ]) {
+      expect(hideBlock).not.toContain(keep);
+    }
+    expect(player).not.toMatch(
+      /\.art-control-next,[\s\S]{0,300}display: none !important/,
+    );
+    expect(player).not.toMatch(
+      /\.art-control-pip,[\s\S]{0,300}display: none !important/,
+    );
   });
 
   it("按能力只渲染一个全屏按钮：支持元素全屏走原生全屏，否则回退网页全屏", () => {
