@@ -139,6 +139,40 @@
       </div>
     </section>
 
+    <!-- 行间距 -->
+    <section class="rounded-card bg-[#F4F5F7] p-3.5 dark:bg-zinc-800/70">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-medium text-gray-800 dark:text-zinc-100">行间距</span>
+        <span class="text-xs text-gray-500 dark:text-zinc-400">
+          {{ lineSpacingMeta.ratio }}× 行高
+        </span>
+      </div>
+      <div
+        class="mt-2.5 grid grid-cols-3 gap-1 rounded-control bg-white/70 p-1 dark:bg-zinc-900/50"
+        role="group"
+        aria-label="弹幕行间距"
+      >
+        <button
+          v-for="item in lineSpacingOptions"
+          :key="item.value"
+          type="button"
+          class="h-9 min-w-0 rounded-xs px-1 text-xs font-medium transition-colors"
+          :class="
+            danmaku.settings.lineSpacing === item.value
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-gray-600 hover:bg-black/5 active:bg-black/10 dark:text-zinc-300 dark:hover:bg-white/10'
+          "
+          :aria-pressed="danmaku.settings.lineSpacing === item.value"
+          @click="danmaku.settings.lineSpacing = item.value"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+      <p class="mt-2 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
+        {{ lineSpacingMeta.description }}，防重叠轨道按行高自动拉开上下间距。
+      </p>
+    </section>
+
     <!-- 速度 + 显示类型 -->
     <section class="rounded-card bg-[#F4F5F7] p-3.5 dark:bg-zinc-800/70">
       <div class="flex items-center justify-between gap-2">
@@ -238,16 +272,21 @@
 </template>
 
 <script setup lang="ts">
-import type { DanmakuStore, DanmakuArea } from "~/composables/danmaku";
-import {
-  DANMAKU_FONT_SIZE_MAX,
-  DANMAKU_FONT_SIZE_MIN,
-} from "~/composables/danmaku";
+import type { DanmakuStore } from "~/composables/danmaku";
+import type { DanmakuArea } from "~/utils/danmaku-preferences";
 import {
   DANMAKU_DENSITY_META,
   DANMAKU_DENSITY_OPTIONS,
   type DanmakuDensity,
 } from "~/utils/danmaku-density";
+import {
+  DANMAKU_AUTO_FONT_SIZE_FALLBACK,
+  DANMAKU_FONT_SIZE_MAX,
+  DANMAKU_FONT_SIZE_MIN,
+  DANMAKU_LINE_SPACING_META,
+  DANMAKU_LINE_SPACING_VALUES,
+  type DanmakuLineSpacing,
+} from "~/utils/danmaku-typography";
 
 const props = defineProps<{
   danmaku: DanmakuStore;
@@ -271,6 +310,16 @@ const speedOptions: ReadonlyArray<{ value: number; label: string }> =
     { value: 10, label: "慢" },
   ]);
 
+const lineSpacingOptions: ReadonlyArray<{
+  value: DanmakuLineSpacing;
+  label: string;
+}> = Object.freeze(
+  DANMAKU_LINE_SPACING_VALUES.map((value) => ({
+    value,
+    label: DANMAKU_LINE_SPACING_META[value].label,
+  })),
+);
+
 const numberFormatter = new Intl.NumberFormat("zh-CN");
 
 const displayedCountText = computed(() =>
@@ -290,8 +339,13 @@ const effectiveFontSize = computed(() =>
   Math.round(
     props.danmaku.settings.fontSize ??
       props.danmaku.effectiveFontSize ??
-      DANMAKU_FONT_SIZE_MIN + 4,
+      DANMAKU_AUTO_FONT_SIZE_FALLBACK,
   ),
+);
+const lineSpacingMeta = computed(
+  () =>
+    DANMAKU_LINE_SPACING_META[props.danmaku.settings.lineSpacing] ??
+    DANMAKU_LINE_SPACING_META.standard,
 );
 const speedDescription = computed(() => {
   switch (props.danmaku.settings.speed) {

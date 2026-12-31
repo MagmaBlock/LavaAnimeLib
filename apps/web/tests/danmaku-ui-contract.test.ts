@@ -120,6 +120,73 @@ describe("弹幕播放器与设置面板源码契约", () => {
     expect(player).not.toContain("bgmid");
   });
 
+  it("弹幕排版对标 B 站：字号自适应 + 1.5× 行高 + 黑体 600 + 四向细黑边", () => {
+    const block = player.match(
+      /\.art-video-player \.art-danmuku > div \{[\s\S]*?\n\}/,
+    )?.[0];
+    expect(block).toBeTruthy();
+    expect(block).toContain(
+      'font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "SimHei", sans-serif !important;',
+    );
+    expect(block).toContain(
+      "font-size: var(--lava-danmaku-font-size, 16px) !important;",
+    );
+    expect(block).toContain("font-weight: 600 !important;");
+    expect(block).toContain(
+      "line-height: var(--lava-danmaku-line-height, 1.5) !important;",
+    );
+    expect(block).toContain(
+      "text-shadow: 1px 0 1px rgba(0, 0, 0, 0.8), 0 1px 1px rgba(0, 0, 0, 0.8), 0 -1px 1px rgba(0, 0, 0, 0.8), -1px 0 1px rgba(0, 0, 0, 0.8) !important;",
+    );
+    expect(block).not.toContain("Microsoft JhengHei");
+    // 字号/行高由 CSS 变量下发，覆盖插件每条弹幕节点的内联样式
+    expect(player).toContain(
+      'root.style.setProperty("--lava-danmaku-font-size", `${targetFontSize}px`)',
+    );
+    expect(player).toContain(
+      'root.style.setProperty("--lava-danmaku-line-height", String(lineHeight))',
+    );
+    expect(player).toContain("computeAutoDanmakuFontSize(height)");
+    expect(player).toContain("danmakuLineHeightForSpacing(lineSpacing)");
+    expect(player).toContain("props.danmaku.settings.lineSpacing");
+    expect(player).toContain("reapplyDensity()");
+
+    const typography = readSource("utils/danmaku-typography.ts");
+    expect(typography).toContain("export const DANMAKU_FONT_SIZE_MIN = 10;");
+    expect(typography).toContain("export const DANMAKU_FONT_SIZE_MAX = 32;");
+    expect(typography).toContain("8 + height * 0.02");
+    expect(typography).toContain("DANMAKU_LINE_SPACING_VALUES");
+    expect(typography).toMatch(/compact:[\s\S]*?ratio: 1\.3,/);
+    expect(typography).toMatch(/standard:[\s\S]*?ratio: 1\.5,/);
+    expect(typography).toMatch(/loose:[\s\S]*?ratio: 1\.75,/);
+    expect(typography).toContain("对标 B 站");
+    expect(typography).toContain("danmakuLineHeightForSpacing");
+
+    const preferences = readSource("utils/danmaku-preferences.ts");
+    expect(preferences).toContain("lineSpacing: DanmakuLineSpacing");
+    expect(preferences).toContain("lineSpacing: DANMAKU_DEFAULT_LINE_SPACING");
+    expect(preferences).toContain("isDanmakuLineSpacing(");
+    expect(preferences).toContain("DANMAKU_FONT_SIZE_MAX");
+    expect(preferences).toContain("DANMAKU_FONT_SIZE_MIN");
+  });
+
+  it("行间距设置面板三档可选且持久化到 localStorage", () => {
+    expect(panel).toContain("行间距");
+    expect(panel).toContain('aria-label="弹幕行间距"');
+    expect(panel).toContain("lineSpacingOptions");
+    expect(panel).toContain("lineSpacingMeta");
+    expect(panel).toContain("danmaku.settings.lineSpacing = item.value");
+    expect(panel).toContain('role="group"');
+    expect(panel).toContain("{{ lineSpacingMeta.ratio }}× 行高");
+    expect(panel).not.toContain("12–32px");
+    const composable = readSource("composables/danmaku.ts");
+    expect(composable).toContain("useLocalStorage<Record<string, unknown>>");
+    expect(composable).toContain("DANMAKU_PREFERENCES_KEY");
+    expect(composable).toContain("normalizeDanmakuPreferences");
+    expect(composable).toContain("storedPreferences.value = { ...value };");
+    expect(composable).toContain("{ deep: true }");
+  });
+
   it("后台 /admin/danmaku 提供 3 个渠道预设与 13 个中文多选标签", () => {
     const admin = readSource("pages/admin/danmaku.vue");
     expect(admin).toContain("DANMAKU_CHANNEL_OPTIONS");

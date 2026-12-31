@@ -97,6 +97,13 @@ import type {
 import { convertSubtitleToAss } from "~/composables/subtitle-format";
 import { decodeSubtitleBuffer } from "~/composables/subtitle-encoding";
 import type { DanmakuStore } from "~/composables/danmaku";
+import {
+  DANMAKU_FONT_SIZE_MAX,
+  DANMAKU_FONT_SIZE_MIN,
+  computeAutoDanmakuFontSize,
+  danmakuLineHeightForSpacing,
+  type DanmakuLineSpacing,
+} from "~/utils/danmaku-typography";
 
 const props = defineProps<{
   activeFile?: (FileData[number] & { parseResult: ParseResult }) | null;
@@ -165,9 +172,8 @@ interface DanmakuPluginLike {
 let danmakuFontTimer: ReturnType<typeof setTimeout> | null = null;
 let danmakuFontBound = false;
 let appliedDanmakuFontSize: number | null = null;
+let appliedDanmakuLineSpacing: DanmakuLineSpacing | null = null;
 let danmakuConfigClickHandler: ((event: Event) => void) | null = null;
-const DANMAKU_FONT_SIZE_MIN = 12;
-const DANMAKU_FONT_SIZE_MAX = 32;
 
 const canElementFullscreen =
   typeof document !== "undefined" &&
@@ -502,27 +508,16 @@ function getDanmakuPlugin(): DanmakuPluginLike | null {
 }
 
 /**
- * 弹幕字号：用户手动设置优先；否则随播放器尺寸/全屏状态自适应
- * （非全屏小窗约 13–15px，桌面 17–19px，全屏 22–25px）。
+ * 弹幕字号：用户手动设置优先；否则对标 B 站随播放器渲染高度平滑自适应。
+ * f(h) = clamp(round(8 + 0.02 × h), 11, 25)：
+ * 211px 手机竖屏 → 12px；180px 极窄竖屏 → 12px；375px 手机横屏全屏 → 16px；
+ * 460–540px 桌面窗口 → 17–19px；720–1080px 桌面全屏 → 22–25px。
  */
 function computeDefaultDanmakuFontSize(): number {
   const root = getPlayerRootEl();
-  if (!artInstance || !root) return 16;
-  const width = root.clientWidth || artInstance.width || 0;
-  const height = root.clientHeight || artInstance.height || 0;
-  if (!width || !height) return 16;
-  const isFullscreen = Boolean(
-    artInstance.fullscreen || artInstance.fullscreenWeb,
-  );
-  if (isFullscreen) {
-    return Math.min(25, Math.max(22, Math.round(height * 0.03)));
-  }
-  const isPhoneLayout =
-    (typeof window !== "undefined" && window.innerWidth < 768) || width < 560;
-  if (isPhoneLayout) {
-    return Math.min(15, Math.max(13, Math.round(height * 0.065)));
-  }
-  return Math.min(19, Math.max(17, Math.round(height * 0.038)));
+  if (!root) return 16;
+  const height = root.clientHeight || artInstance?.height || 0;
+  return computeAutoDanmakuFontSize(height);
 }
 
 function syncDanmakuPresentation() {
@@ -543,19 +538,28 @@ function syncDanmakuPresentation() {
         )
       : computeDefaultDanmakuFontSize();
   props.danmaku.reportEffectiveFontSize(targetFontSize);
+  // 字号与行高通过 CSS 变量下发给 .art-danmuku 弹幕节点（!important 覆盖插件内联样式）：
+  // 行高直接放大节点 clientHeight，插件的防重叠排轨引擎（getDanmuTop）读取的正是该高度，
+  // 从而自动把上下轨道拉开到 1.5× 字号间距（12px→18px、18px→27px、24px→36px）。
+  const lineSpacing = props.danmaku.settings.lineSpacing;
+  const lineHeight = danmakuLineHeightForSpacing(lineSpacing);
+  root.style.setProperty("--lava-danmaku-font-size", `${targetFontSize}px`);
+  root.style.setProperty("--lava-danmaku-line-height", String(lineHeight));
 
   const plugin = getDanmakuPlugin();
   if (!plugin?.config) return;
   const current = plugin.option?.fontSize;
-  const changed =
+  const fontChanged =
     appliedDanmakuFontSize !== targetFontSize ||
     (typeof current === "number" &&
       Math.abs(current - targetFontSize) > 0.01);
-  if (!changed) return;
+  const spacingChanged = appliedDanmakuLineSpacing !== lineSpacing;
+  if (!fontChanged && !spacingChanged) return;
   appliedDanmakuFontSize = targetFontSize;
+  appliedDanmakuLineSpacing = lineSpacing;
   try {
-    plugin.config({ fontSize: targetFontSize });
-    // 字号变化后插件只重置等待队列；用当前原始弹幕与密度重载，让新字号立即生效
+    if (fontChanged) plugin.config({ fontSize: targetFontSize });
+    // 字号/行间距变化后插件只重置等待队列；用当前原始弹幕与密度重载，让新排版立即生效
     props.danmaku.reapplyDensity();
   } catch {
     // 播放器销毁/插件异常不阻塞播放
@@ -597,7 +601,8 @@ function bindDanmakuPresentation() {
 }
 
 watch(
-  () => props.danmaku.settings.fontSize,
+  () =>
+    [props.danmaku.settings.fontSize, props.danmaku.settings.lineSpacing] as const,
   () => scheduleDanmakuPresentation(0),
   { flush: "post" },
 );
@@ -644,7 +649,7 @@ onMounted(() => {
         // 插件 speed 语义为「划过屏幕的秒数」，数值越大越慢；默认 8 秒更贴近主流番剧 App
         speed: 8,
         modes: [0, 1, 2],
-        // 字号滑块范围 12–32px，避免插件默认 12–120px 过于粗糙
+        // 字号滑块范围 10–32px，支持小屏用户继续调小；实际渲染字号由 --lava-danmaku-font-size 统一下发
         FONT_SIZE: {
           min: DANMAKU_FONT_SIZE_MIN,
           max: DANMAKU_FONT_SIZE_MAX,
@@ -1120,6 +1125,22 @@ onBeforeUnmount(() => {
     padding: 0 2px !important;
     font-size: 10px !important;
   }
+}
+
+/*
+ * 弹幕排版对标 B 站（字号自适应 × 1.5× 行高 × 清晰黑体 + 四向细黑边）：
+ * 插件把 font-family: SimHei / font-weight: normal / line-height: 1.125 / 四向 1px 内联
+ * 写在每条弹幕节点上，必须用 !important 覆盖；font-size 用 CSS 变量统一覆盖，
+ * 这样手动字号 10–11px（低于插件内置 12px 下限）也能真实生效。
+ * 插件防重叠排轨（getDanmuTop）按节点 clientHeight 计算轨道，line-height 拉开后
+ * 轨道间距自动等于「字号 × 行高倍数」，无需修改插件源码，也不会上下行碰撞或半屏越界。
+ */
+.art-video-player .art-danmuku > div {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "SimHei", sans-serif !important;
+  font-size: var(--lava-danmaku-font-size, 16px) !important;
+  font-weight: 600 !important;
+  line-height: var(--lava-danmaku-line-height, 1.5) !important;
+  text-shadow: 1px 0 1px rgba(0, 0, 0, 0.8), 0 1px 1px rgba(0, 0, 0, 0.8), 0 -1px 1px rgba(0, 0, 0, 0.8), -1px 0 1px rgba(0, 0, 0, 0.8) !important;
 }
 
 /*
