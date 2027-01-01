@@ -412,3 +412,133 @@ export interface PresenceHistoryData {
   peak24h: PresencePeak | null;
   allTimePeak: PresencePeak | null;
 }
+
+/** 弹幕模式：0 滚动 / 1 顶部 / 2 底部（与 artplayer-plugin-danmuku 一致） */
+export type DanmakuMode = 0 | 1 | 2;
+
+export interface DanmakuComment {
+  /** 相对视频开头的出现时间（秒） */
+  time: number;
+  mode: DanmakuMode;
+  /** #rrggbb */
+  color: string;
+  text: string;
+}
+
+export type DanmakuUpstreamMode = "official" | "self_hosted";
+export type DanmakuAuthMode = "signature" | "none";
+
+/** 后台弹幕源设置视图：永不包含 appSecret / tokenSecret 明文 */
+export interface DanmakuSettingsView {
+  enabled: boolean;
+  baseUrl: string;
+  appId: string;
+  hasAppSecret: boolean;
+  chConvert: DanmakuMode;
+  cacheTtlMinutes: number;
+  /** 自建 danmu_api 允许的渠道白名单；空数组代表不限制（全部渠道） */
+  allowedSources: string[];
+  configured: boolean;
+  upstreamMode: DanmakuUpstreamMode;
+  authMode: DanmakuAuthMode;
+  lastTestAt: string | null;
+  lastTestOk: boolean | null;
+  lastTestMessage: string | null;
+}
+
+export interface DanmakuSettingsInput {
+  enabled?: boolean;
+  baseUrl?: string;
+  appId?: string;
+  appSecret?: string;
+  clearAppSecret?: boolean;
+  chConvert?: DanmakuMode;
+  cacheTtlMinutes?: number;
+  /** 自建 danmu_api 渠道白名单；传空数组表示全部渠道 */
+  allowedSources?: string[];
+}
+
+export interface DanmakuTestResult {
+  ok: boolean;
+  message: string;
+  latencyMs: number;
+  upstreamMode?: DanmakuUpstreamMode;
+  /** 仅当使用已保存配置测试并写回 lastTest* 时返回 */
+  lastTestAt?: string;
+}
+
+export type DanmakuUnavailableReason =
+  | "not_configured"
+  | "disabled"
+  | "no_bangumi"
+  | "not_matched"
+  | "episode_not_found"
+  | "rate_limited"
+  | "upstream_error";
+
+export interface DanmakuPoolRef {
+  animeId: string;
+  animeTitle: string;
+  /** 上游渠道标识（如 bilibili / bahamut / migu），无渠道信息时为空 */
+  source?: string | null;
+  episodeId: string;
+  episodeNumber: string;
+  episodeTitle: string;
+  token: string;
+}
+
+export interface DanmakuMatchResult {
+  configured: boolean;
+  enabled: boolean;
+  available: boolean;
+  reason?: DanmakuUnavailableReason;
+  errorMessage?: string;
+  bgmID: number | null;
+  pool?: DanmakuPoolRef;
+}
+
+export interface DanmakuPoolCandidate {
+  animeId: string;
+  /** 上游原始标题（含年份/来源后缀） */
+  animeTitle: string;
+  /** 解析后的干净标题 */
+  title: string;
+  year: number | null;
+  source: string | null;
+  typeDescription: string | null;
+  imageUrl: string | null;
+  episodeCount: number | null;
+  bgmSubjectId: number | null;
+  matched: boolean;
+  score: number;
+}
+
+export interface DanmakuPoolListResult {
+  configured: boolean;
+  enabled: boolean;
+  bgmID: number | null;
+  keyword?: string;
+  suggestedAnimeId: string | null;
+  matchedAnimeId: string | null;
+  pools: DanmakuPoolCandidate[];
+}
+
+export interface DanmakuPoolEpisode {
+  episodeId: string;
+  episodeNumber: string;
+  episodeTitle: string;
+  token: string;
+}
+
+export interface DanmakuPoolEpisodesResult {
+  animeId: string;
+  animeTitle: string;
+  matchedEpisodeId: string | null;
+  episodes: DanmakuPoolEpisode[];
+}
+
+export interface DanmakuCommentResult {
+  episodeId: string;
+  count: number;
+  comments: DanmakuComment[];
+}

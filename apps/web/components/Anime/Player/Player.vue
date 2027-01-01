@@ -1,6 +1,7 @@
 <template>
   <div
     class="relative w-full aspect-w-16 aspect-h-9 bg-black overflow-hidden select-none"
+    :class="{ 'lava-danmaku-unavailable': props.danmakuAvailable === false }"
   >
     <div
       id="artContainer"
@@ -29,10 +30,60 @@
       />
     </div>
   </Teleport>
+
+  <!-- 播放器内统一弹幕设置浮层：挂到 .art-video-player 根节点内，原生全屏时同样可见可调 -->
+  <Teleport v-if="danmakuSettingsTarget" :to="danmakuSettingsTarget">
+    <div
+      v-show="playerSettingsOpen"
+      class="lava-player-danmaku-settings"
+      @click.self="playerSettingsOpen = false"
+    >
+      <div
+        class="lava-player-danmaku-settings-card"
+        role="dialog"
+        aria-label="弹幕设置"
+        @click.stop
+      >
+        <header class="lava-player-danmaku-settings-head">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-base font-semibold text-gray-800 dark:text-zinc-100">
+              弹幕设置
+            </h2>
+            <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+              调整密度、透明度与显示效果，自动保存并实时生效
+            </p>
+          </div>
+          <button
+            type="button"
+            class="grid h-8 w-8 shrink-0 place-items-center rounded-pill text-gray-500 transition hover:bg-black/5 active:scale-90 dark:text-gray-400 dark:hover:bg-white/10"
+            aria-label="关闭弹幕设置"
+            @click="playerSettingsOpen = false"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"
+              />
+            </svg>
+          </button>
+        </header>
+        <div class="lava-player-danmaku-settings-body">
+          <AnimeDanmakuSettingsPanel :danmaku="props.danmaku" />
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import Artplayer from "artplayer";
+import artplayerPluginDanmuku from "artplayer-plugin-danmuku";
 import SubtitlesOctopus from "libass-wasm/dist/js/subtitles-octopus.js";
 import type { SubtitlesOctopusInstance } from "libass-wasm/dist/js/subtitles-octopus.js";
 import { useLocalStorage, useThrottleFn, watchDebounced } from "@vueuse/core";
@@ -45,12 +96,24 @@ import type {
 } from "~/composables/subtitle-types";
 import { convertSubtitleToAss } from "~/composables/subtitle-format";
 import { decodeSubtitleBuffer } from "~/composables/subtitle-encoding";
+import type { DanmakuStore } from "~/composables/danmaku";
+import {
+  DANMAKU_FONT_SIZE_MAX,
+  DANMAKU_FONT_SIZE_MIN,
+  computeAutoDanmakuFontSize,
+  danmakuLineHeightForSpacing,
+  type DanmakuLineSpacing,
+} from "~/utils/danmaku-typography";
 
 const props = defineProps<{
   activeFile?: (FileData[number] & { parseResult: ParseResult }) | null;
   subtitle: SubtitleControllerState;
   fileList?: FileData;
   capability?: MediaCapabilityResult | null;
+  /** 是否展示播放器内的弹幕插件控制条（仅已绑定 Bangumi 且弹幕源可用时） */
+  danmakuAvailable?: boolean;
+  /** 弹幕状态与偏好设置（密度、透明度、区域、字号等） */
+  danmaku: DanmakuStore;
 
   findNextEpisode: (ep?: string) => string | undefined;
   changeEpisode: (ep: string) => Promise<string | undefined>;
@@ -84,6 +147,8 @@ const MAX_SUBTITLE_BYTES = 10 * 1024 * 1024;
 
 const subtitlePanelOpen = ref(false);
 const subtitlePanelTarget = shallowRef<HTMLElement | null>(null);
+const playerSettingsOpen = ref(false);
+const danmakuSettingsTarget = shallowRef<HTMLElement | null>(null);
 
 let artInstance: Artplayer | null = null;
 let subtitleInstance: SubtitlesOctopusInstance | null = null;
@@ -99,6 +164,16 @@ let orientationHandler: (() => void) | null = null;
 let pipHandler: (() => void) | null = null;
 let nativeFullscreenHandler: (() => void) | null = null;
 let airplayHandler: (() => void) | null = null;
+
+interface DanmakuPluginLike {
+  option?: { fontSize?: number | string | null };
+  config?: (option: Record<string, unknown>) => unknown;
+}
+let danmakuFontTimer: ReturnType<typeof setTimeout> | null = null;
+let danmakuFontBound = false;
+let appliedDanmakuFontSize: number | null = null;
+let appliedDanmakuLineSpacing: DanmakuLineSpacing | null = null;
+let danmakuConfigClickHandler: ((event: Event) => void) | null = null;
 
 const canElementFullscreen =
   typeof document !== "undefined" &&
@@ -218,7 +293,8 @@ function ensureSubtitleInstance(initialContent: string): SubtitlesOctopusInstanc
   });
 
   // 网页全屏会把 .art-video-player 移到 body，不能再依赖 #artContainer 的 CSS 作用域。
-  instance.canvas.style.zIndex = "20";
+  // 层级高于 .art-danmuku(30)，确保 ASS 字幕永远压在弹幕之上。
+  instance.canvas.style.zIndex = "35";
   instance.canvas.style.pointerEvents = "none";
 
   subtitleInstance = instance;
@@ -369,7 +445,10 @@ function setupSubtitlePanel() {
   // 层叠上下文，放在里面的面板永远盖不过 .art-mask(50) / .art-bottom(60)。
   // Artplayer 未公开 template，这里是唯一稳定的根节点访问方式。
   const player = (artInstance as unknown as ArtplayerInternals).template?.$player;
-  if (player) subtitlePanelTarget.value = player;
+  if (player) {
+    subtitlePanelTarget.value = player;
+    danmakuSettingsTarget.value = player;
+  }
 }
 
 function closeSubtitlePanelOutsideFullscreen() {
@@ -411,6 +490,123 @@ function setupPlatformNotices() {
   );
 }
 
+function getPlayerRootEl(): HTMLElement | null {
+  return (
+    ((artInstance as unknown as { template?: { $player?: HTMLElement } })
+      ?.template?.$player as HTMLElement | undefined) ?? null
+  );
+}
+
+function getDanmakuPlugin(): DanmakuPluginLike | null {
+  // Artplayer 会把插件返回对象直接挂到实例自身（art.artplayerPluginDanmuku），
+  // 兼容部分版本挂在 art.plugins 下的情况。
+  const instance = artInstance as unknown as {
+    artplayerPluginDanmuku?: DanmakuPluginLike;
+    plugins?: { artplayerPluginDanmuku?: DanmakuPluginLike };
+  } | null;
+  return instance?.artplayerPluginDanmuku ?? instance?.plugins?.artplayerPluginDanmuku ?? null;
+}
+
+/**
+ * 弹幕字号：用户手动设置优先；否则对标 B 站随播放器渲染高度平滑自适应。
+ * f(h) = clamp(round(8 + 0.02 × h), 11, 25)：
+ * 211px 手机竖屏 → 12px；180px 极窄竖屏 → 12px；375px 手机横屏全屏 → 16px；
+ * 460–540px 桌面窗口 → 17–19px；720–1080px 桌面全屏 → 22–25px。
+ */
+function computeDefaultDanmakuFontSize(): number {
+  const root = getPlayerRootEl();
+  if (!root) return 16;
+  const height = root.clientHeight || artInstance?.height || 0;
+  return computeAutoDanmakuFontSize(height);
+}
+
+function syncDanmakuPresentation() {
+  const root = getPlayerRootEl();
+  if (!root) return;
+  const height = root.clientHeight || artInstance?.height || 0;
+  if (height > 0) {
+    root.style.setProperty("--lava-danmaku-player-height", `${height}px`);
+    root.classList.toggle("lava-danmaku-short", height < 320);
+  }
+  const configuredFontSize = props.danmaku.settings.fontSize;
+  const targetFontSize =
+    typeof configuredFontSize === "number" &&
+    Number.isFinite(configuredFontSize)
+      ? Math.min(
+          DANMAKU_FONT_SIZE_MAX,
+          Math.max(DANMAKU_FONT_SIZE_MIN, Math.round(configuredFontSize)),
+        )
+      : computeDefaultDanmakuFontSize();
+  props.danmaku.reportEffectiveFontSize(targetFontSize);
+  // 字号与行高通过 CSS 变量下发给 .art-danmuku 弹幕节点（!important 覆盖插件内联样式）：
+  // 行高直接放大节点 clientHeight，插件的防重叠排轨引擎（getDanmuTop）读取的正是该高度，
+  // 从而自动把上下轨道拉开到 1.5× 字号间距（12px→18px、18px→27px、24px→36px）。
+  const lineSpacing = props.danmaku.settings.lineSpacing;
+  const lineHeight = danmakuLineHeightForSpacing(lineSpacing);
+  root.style.setProperty("--lava-danmaku-font-size", `${targetFontSize}px`);
+  root.style.setProperty("--lava-danmaku-line-height", String(lineHeight));
+
+  const plugin = getDanmakuPlugin();
+  if (!plugin?.config) return;
+  const current = plugin.option?.fontSize;
+  const fontChanged =
+    appliedDanmakuFontSize !== targetFontSize ||
+    (typeof current === "number" &&
+      Math.abs(current - targetFontSize) > 0.01);
+  const spacingChanged = appliedDanmakuLineSpacing !== lineSpacing;
+  if (!fontChanged && !spacingChanged) return;
+  appliedDanmakuFontSize = targetFontSize;
+  appliedDanmakuLineSpacing = lineSpacing;
+  try {
+    if (fontChanged) plugin.config({ fontSize: targetFontSize });
+    // 字号/行间距变化后插件只重置等待队列；用当前原始弹幕与密度重载，让新排版立即生效
+    props.danmaku.reapplyDensity();
+  } catch {
+    // 播放器销毁/插件异常不阻塞播放
+  }
+}
+
+function scheduleDanmakuPresentation(delay = 100) {
+  if (danmakuFontTimer) clearTimeout(danmakuFontTimer);
+  danmakuFontTimer = setTimeout(() => {
+    danmakuFontTimer = null;
+    syncDanmakuPresentation();
+  }, delay);
+}
+
+function bindDanmakuPresentation() {
+  if (!artInstance || danmakuFontBound) return;
+  danmakuFontBound = true;
+  const root = getPlayerRootEl();
+  if (root) {
+    // 原生插件设置气泡在手机矮框/全屏内会被裁切或难以操作；
+    // 改为拦截 .apd-config 点击，打开播放器根节点内的统一设置浮层。
+    danmakuConfigClickHandler = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest?.(".apd-config")) return;
+      if (target.closest(".apd-config-panel")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      playerSettingsOpen.value = true;
+    };
+    root.addEventListener("click", danmakuConfigClickHandler, true);
+  }
+  artInstance.on("resize", () => scheduleDanmakuPresentation(80));
+  artInstance.on("fullscreen", () => scheduleDanmakuPresentation(160));
+  artInstance.on("fullscreenWeb", () => scheduleDanmakuPresentation(160));
+  artInstance.on("aspectRatio", () => scheduleDanmakuPresentation(80));
+  syncDanmakuPresentation();
+  scheduleDanmakuPresentation(120);
+}
+
+watch(
+  () =>
+    [props.danmaku.settings.fontSize, props.danmaku.settings.lineSpacing] as const,
+  () => scheduleDanmakuPresentation(0),
+  { flush: "post" },
+);
+
 onMounted(() => {
   // 关闭 Artplayer 内置的盲目重连，改由 video:error 按错误码处理
   Artplayer.RECONNECT_TIME_MAX = 0;
@@ -425,8 +621,10 @@ onMounted(() => {
     volume: 1,
     pip: true,
     mutex: true,
+    // 按能力只保留一个全屏按钮：支持元素全屏走原生全屏，否则回退网页全屏，
+    // 避免底栏同时出现两个重复的全屏图标。
     fullscreen: canElementFullscreen,
-    fullscreenWeb: true,
+    fullscreenWeb: !canElementFullscreen,
     lock: true,
     autoOrientation: true,
     airplay: true,
@@ -436,6 +634,39 @@ onMounted(() => {
     flip: true,
     playbackRate: true,
     aspectRatio: true,
+    plugins: [
+      artplayerPluginDanmuku({
+        danmuku: [],
+        emitter: false,
+        antiOverlap: props.danmaku.settings.antiOverlap,
+        synchronousPlayback: props.danmaku.settings.synchronousPlayback,
+        // 始终留在底栏控制条内，绝不因窄屏脱离控制栏漂浮到画面上挡屏
+        width: 0,
+        fontSize: 16,
+        // 默认只占上半屏、80% 不透明度、8 秒舒缓划过，贴近主流二次元播放器
+        margin: [10, "50%"],
+        opacity: 0.8,
+        // 插件 speed 语义为「划过屏幕的秒数」，数值越大越慢；默认 8 秒更贴近主流番剧 App
+        speed: 8,
+        modes: [0, 1, 2],
+        // 字号滑块范围 10–32px，支持小屏用户继续调小；实际渲染字号由 --lava-danmaku-font-size 统一下发
+        FONT_SIZE: {
+          min: DANMAKU_FONT_SIZE_MIN,
+          max: DANMAKU_FONT_SIZE_MAX,
+        },
+        SPEED: {
+          min: 0,
+          max: 4,
+          steps: [
+            { name: "极慢", value: 10 },
+            { name: "舒缓", value: 8 },
+            { name: "适中", value: 6 },
+            { name: "较快", value: 4 },
+            { name: "极快", value: 2 },
+          ],
+        },
+      }),
+    ],
     settings: [
       {
         html: "记住播放倍速",
@@ -483,6 +714,7 @@ onMounted(() => {
 
   setupSubtitlePanel();
   setupPlatformNotices();
+  bindDanmakuPresentation();
 
   let networkRetries = 0;
   let fatalErrorUrl: string | null = null;
@@ -723,6 +955,16 @@ onBeforeUnmount(() => {
   playerReady = false;
   if (retryTimer) clearTimeout(retryTimer);
   if (resizeTimer) clearTimeout(resizeTimer);
+  if (danmakuFontTimer) {
+    clearTimeout(danmakuFontTimer);
+    danmakuFontTimer = null;
+  }
+  const playerRoot = getPlayerRootEl();
+  if (playerRoot && danmakuConfigClickHandler) {
+    playerRoot.removeEventListener("click", danmakuConfigClickHandler, true);
+  }
+  danmakuConfigClickHandler = null;
+  playerSettingsOpen.value = false;
   disposeSubtitleInstance();
 
   if (windowResizeHandler) {
@@ -755,6 +997,7 @@ onBeforeUnmount(() => {
   }
 
   subtitlePanelTarget.value = null;
+  danmakuSettingsTarget.value = null;
   artInstance?.destroy();
   artInstance = null;
 });
@@ -833,27 +1076,71 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 480px) {
-  .art-video-player > .art-bottom {
-    padding-right: 4px !important;
-    padding-left: 4px !important;
+  /* 手机竖屏非全屏：底栏 7 项 [播放/暂停] [下一集] [音量/静音] [时间] [设置] [小窗口] [单个全屏]，
+     只收掉字幕按钮、重复全屏与底栏弹幕插件；左右 12px 内边距让进度条与按钮外缘对齐，
+     图标视觉边缘自然贴近上方 16px 返回圆钮与下方 16px 卡片边缘。 */
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) > .art-bottom {
+    padding-right: 12px !important;
+    padding-left: 12px !important;
   }
-  .art-video-player > .art-bottom > .art-controls {
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) > .art-bottom > .art-controls {
     padding-right: 0 !important;
     padding-left: 0 !important;
   }
-  .art-video-player.art-mobile > .art-bottom > .art-controls > .art-controls-left {
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web).art-mobile
+    > .art-bottom
+    > .art-controls
+    > .art-controls-left {
     margin-left: 0 !important;
   }
-  .art-video-player.art-mobile > .art-bottom > .art-controls > .art-controls-right {
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web).art-mobile
+    > .art-bottom
+    > .art-controls
+    > .art-controls-right {
     margin-right: 0 !important;
   }
-  .art-video-player .art-controls .art-control {
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-controls .art-control {
     min-width: 36px;
   }
-  .art-video-player .art-controls .art-control-time {
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-controls .art-control-time {
     padding: 0 3px !important;
     font-size: 11px !important;
   }
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-control-subtitle,
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-controls-center {
+    display: none !important;
+  }
+}
+
+@media (max-width: 360px) {
+  /* ≤360px 极窄屏（如 320px）：图标与按钮宽微收到 32px，时间字号略收，
+     保持 12px 左右内边距与 7 项零溢出。 */
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) {
+    --art-control-icon-size: 30px;
+  }
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-controls .art-control {
+    min-width: 32px;
+  }
+  .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .art-controls .art-control-time {
+    padding: 0 2px !important;
+    font-size: 10px !important;
+  }
+}
+
+/*
+ * 弹幕排版对标 B 站（字号自适应 × 1.5× 行高 × 清晰黑体 + 四向细黑边）：
+ * 插件把 font-family: SimHei / font-weight: normal / line-height: 1.125 / 四向 1px 内联
+ * 写在每条弹幕节点上，必须用 !important 覆盖；font-size 用 CSS 变量统一覆盖，
+ * 这样手动字号 10–11px（低于插件内置 12px 下限）也能真实生效。
+ * 插件防重叠排轨（getDanmuTop）按节点 clientHeight 计算轨道，line-height 拉开后
+ * 轨道间距自动等于「字号 × 行高倍数」，无需修改插件源码，也不会上下行碰撞或半屏越界。
+ */
+.art-video-player .art-danmuku > div {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "SimHei", sans-serif !important;
+  font-size: var(--lava-danmaku-font-size, 16px) !important;
+  font-weight: 600 !important;
+  line-height: var(--lava-danmaku-line-height, 1.5) !important;
+  text-shadow: 1px 0 1px rgba(0, 0, 0, 0.8), 0 1px 1px rgba(0, 0, 0, 0.8), 0 -1px 1px rgba(0, 0, 0, 0.8), -1px 0 1px rgba(0, 0, 0, 0.8) !important;
 }
 
 /*
@@ -861,9 +1148,152 @@ onBeforeUnmount(() => {
  * 不能写成 #artContainer canvas：Artplayer 的网页全屏会把 .art-video-player
  * 移到 document.body，届时 #artContainer 不再是祖先，z-index 会失效。
  */
+/*
+ * 层级顺序：视频 < 弹幕层 .art-danmuku(30) < ASS 字幕 .libassjs-canvas(35)
+ * < .art-layers(40) < .art-mask(50) < .art-bottom(60) < 字幕面板(80)。
+ * ASS 字幕永远压在弹幕之上，且仍低于控制栏与字幕面板。
+ */
 .libassjs-canvas {
-  z-index: 20;
+  z-index: 35;
   pointer-events: none;
+}
+
+/*
+ * artplayer-plugin-danmuku 适配：
+ * 1) 插件 width=0：无论窄屏还是全屏都留在 .art-controls-center 内，控制栏隐藏（无 .art-control-show/.art-hover）
+ *    时随 .art-bottom 一起隐藏，绝不脱离底栏漂浮在画面上挡屏。
+ * 2) 底栏遵循行业常规分区：左侧播放控制、中间干净留白、右侧观看与显示控制。插件默认把
+ *    [弹幕开关][弹幕设置] 居中挂在 .art-controls-center，这里改为右对齐并清零右侧内边距与按钮间隙，
+ *    两枚按钮与 Artplayer 右侧 .art-control 同为 --art-control-height 方形触控区（桌面 46px、
+ *    移动/全屏随 --art-control-height 自适应），紧贴 [字幕/设置][画中画][全屏] 左侧形成连续控件组。
+ * 3) 设置面板以 .art-controls 为定位基准（插件与 .apd-config 设为 static），水平居中、底边贴在控制栏上方，
+ *    高度由播放器实际高度限制；矮播放器（.lava-danmaku-short）下内部改为紧凑双列网格，四个滑块全部完整可见可滑。
+ * 4) 锁屏（.art-lock）由 .art-bottom 整块隐藏兜底；不可用态隐藏插件按钮。
+ */
+.art-video-player.art-lock > .art-bottom .artplayer-plugin-danmuku,
+.art-video-player.art-lock > .artplayer-plugin-danmuku,
+.lava-danmaku-unavailable .artplayer-plugin-danmuku {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.art-video-player:has(> .artplayer-plugin-danmuku) {
+  margin-bottom: 0 !important;
+}
+
+/* 弹幕双按钮归组到右侧观看控件区：中栏只负责把插件推到最右端，不再居中漂浮 */
+.art-video-player .art-controls-center {
+  justify-content: flex-end !important;
+  min-width: 0;
+  padding-right: 0 !important;
+  padding-left: 0 !important;
+}
+
+.art-video-player .art-controls-center .artplayer-plugin-danmuku {
+  position: static !important;
+  width: auto !important;
+  height: 100% !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  pointer-events: auto;
+}
+
+.art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-config {
+  position: static !important;
+}
+
+.art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-config,
+.art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--art-control-height);
+  min-width: var(--art-control-height);
+  height: 100% !important;
+}
+
+.art-video-player .artplayer-plugin-danmuku .apd-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* 控制栏隐藏时插件按钮与面板彻底不可见/不可点 */
+.art-video-player:not(.art-control-show):not(.art-hover) .art-controls-center .artplayer-plugin-danmuku {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 统一设置面板替代原生 hover 气泡：隐藏原生面板，避免在矮播放器/全屏中被裁切 */
+.art-video-player .artplayer-plugin-danmuku .apd-config .apd-config-panel,
+.art-video-player .artplayer-plugin-danmuku .apd-style .apd-style-panel {
+  display: none !important;
+}
+
+.art-video-player.art-fullscreen .art-controls-center .artplayer-plugin-danmuku .apd-icon,
+.art-video-player.art-fullscreen-web .art-controls-center .artplayer-plugin-danmuku .apd-icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* 播放器内统一弹幕设置浮层：挂在 .art-video-player 根节点内，原生全屏同样可见可调 */
+.lava-player-danmaku-settings {
+  position: absolute;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.58);
+  pointer-events: auto;
+}
+
+.lava-player-danmaku-settings-card {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: calc(100% - 8px);
+  overflow: hidden;
+  border-radius: var(--radius-modal, 16px);
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+}
+
+html.dark .lava-player-danmaku-settings-card {
+  background: #18181c;
+}
+
+.lava-player-danmaku-settings-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px 8px;
+}
+
+.lava-player-danmaku-settings-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 16px;
+}
+
+@media (max-height: 480px) {
+  .lava-player-danmaku-settings {
+    padding: 8px;
+  }
+
+  .lava-player-danmaku-settings-head {
+    padding: 10px 14px 4px;
+  }
+
+  .lava-player-danmaku-settings-body {
+    padding: 2px 14px 12px;
+  }
 }
 
 .lava-subtitle-panel {

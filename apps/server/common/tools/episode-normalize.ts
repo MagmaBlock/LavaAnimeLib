@@ -108,6 +108,27 @@ export function normalizeEpisodeNumber(
 }
 
 /**
+ * 反向投影：把绝对编号映射回季内编号，供弹弹play 季内集号匹配与带集号文件名使用。
+ * 例如 episode_start=13 时，"13" -> "1"、"24" -> "12"；小数保留小数部分。
+ * start<=1 或 null 时原样返回；非数字形态原样返回。
+ */
+export function denormalizeEpisodeNumber(
+  episode: string | number | null | undefined,
+  episodeStart: number | null | undefined
+): string | undefined {
+  if (episode == null) return undefined;
+  const text = String(episode).trim();
+  if (text === "") return text;
+  if (episodeStart == null || episodeStart <= 1) return text;
+  const match = /^(\d+)(\.\d+)?$/.exec(text);
+  if (!match) return text;
+  const intPart = parseInt(match[1], 10);
+  if (!Number.isFinite(intPart) || intPart < episodeStart) return text;
+  const newInt = intPart - (episodeStart - 1);
+  return match[2] != null ? `${newInt}${match[2]}` : String(newInt);
+}
+
+/**
  * 把本篇剧集列表(type=0)的 sort 归一化到绝对编号空间, 用于前端展示与点击高亮对齐。
  * 非本篇 (SP/OP/ED) 不归一化, 保持 Bangumi 原 sort。
  */

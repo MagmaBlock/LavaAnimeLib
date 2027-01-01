@@ -8,6 +8,11 @@ import {
   updateInviteSettingsController,
 } from "../../controllers/v2/admin/invite/settings.js";
 import { getAdminStats } from "../../controllers/v2/admin/stats.js";
+import {
+  getDanmakuSettingsController,
+  testDanmakuSettingsController,
+  updateDanmakuSettingsController,
+} from "../../controllers/v2/admin/danmaku/settings.js";
 import { getPresenceSummaryController } from "../../controllers/v2/admin/presence/summary.js";
 import { getPresenceUsersController } from "../../controllers/v2/admin/presence/users.js";
 import { getPresenceHistoryController } from "../../controllers/v2/admin/presence/history.js";
@@ -162,6 +167,9 @@ router.post("/anime/library/scan", requireAdmin, adminAnimeLibraryScan);
 router.get("/anime/library/scan/status", requireAdmin, adminAnimeLibraryScanStatus);
 router.post("/anime/library/sync", requireAdmin, adminAnimeLibrarySync);
 router.post("/anime/update", requireAdmin, updateAnimeController);
+router.get("/danmaku/settings", requireAdmin, getDanmakuSettingsController);
+router.post("/danmaku/settings", requireAdmin, updateDanmakuSettingsController);
+router.post("/danmaku/test", requireAdmin, testDanmakuSettingsController);
 router.get("/audit/list", requireAdmin, listAdminAuditController);
 
 export default router;

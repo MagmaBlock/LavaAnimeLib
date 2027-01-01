@@ -51,6 +51,8 @@ export type FileData = Array<AnimeFileItem>;
 export type AnimeData = AnimeDetail;
 export type DriveData = DriveListResult;
 
+export type AnimeStore = ReturnType<typeof useAnime>;
+
 export function useAnime() {
   // ========== STATE ==========
   const laID = ref(0);

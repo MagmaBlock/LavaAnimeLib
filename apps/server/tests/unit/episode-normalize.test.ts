@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   normalizeEpisodeNumber,
   normalizeAbsoluteNumber,
+  denormalizeEpisodeNumber,
   normalizeStructuredEpisodes,
   resolveEpisodeNumber,
   resolveFileEpisode,
@@ -214,5 +215,41 @@ describe("resolveFileEpisode", () => {
     expect(
       resolveFileEpisode("", "music", { episode_start: 1, eps: 1 })
     ).toEqual({ episode: undefined, uncertain: false });
+  });
+});
+
+describe("denormalizeEpisodeNumber（绝对编号 → 季内编号）", () => {
+  it("start <= 1 或 null 时原样返回", () => {
+    expect(denormalizeEpisodeNumber("13", 1)).toBe("13");
+    expect(denormalizeEpisodeNumber("13", null)).toBe("13");
+    expect(denormalizeEpisodeNumber("13", undefined)).toBe("13");
+    expect(denormalizeEpisodeNumber("01", 0)).toBe("01");
+  });
+
+  it(">= start 的绝对编号回退到季内编号", () => {
+    expect(denormalizeEpisodeNumber("13", 13)).toBe("1");
+    expect(denormalizeEpisodeNumber(13, 13)).toBe("1");
+    expect(denormalizeEpisodeNumber("24", 13)).toBe("12");
+    expect(denormalizeEpisodeNumber("49", 49)).toBe("1");
+    expect(denormalizeEpisodeNumber("53", 49)).toBe("5");
+  });
+
+  it("低于 start 的正整数原样保留", () => {
+    expect(denormalizeEpisodeNumber("1", 13)).toBe("1");
+    expect(denormalizeEpisodeNumber("12", 13)).toBe("12");
+  });
+
+  it("小数编号保留小数部分", () => {
+    expect(denormalizeEpisodeNumber("13.5", 13)).toBe("1.5");
+    expect(denormalizeEpisodeNumber("24.5", 13)).toBe("12.5");
+    expect(denormalizeEpisodeNumber("1.5", 13)).toBe("1.5");
+  });
+
+  it("非数字形态与空值原样返回", () => {
+    expect(denormalizeEpisodeNumber("SP1", 13)).toBe("SP1");
+    expect(denormalizeEpisodeNumber("OVA", 13)).toBe("OVA");
+    expect(denormalizeEpisodeNumber("", 13)).toBe("");
+    expect(denormalizeEpisodeNumber(null, 13)).toBeUndefined();
+    expect(denormalizeEpisodeNumber(undefined, 13)).toBeUndefined();
   });
 });

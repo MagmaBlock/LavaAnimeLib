@@ -52,7 +52,7 @@ describe("一级 / 二级路由分级与底栏显隐", () => {
       "admin",
     ]);
 
-    // 管理后台全部 16 个板块（含 /admin 与所有 /admin/* 子页）都是一级页，手机端不隐藏底栏
+    // 管理后台全部 17 个板块（含 /admin 与所有 /admin/* 子页）都是一级页，手机端不隐藏底栏
     for (const name of Object.keys(ADMIN_ROUTE_TITLES)) {
       const path = name === "admin" ? "/admin" : `/admin/${name.replace(/^admin-/, "")}`;
       expect(isPrimaryMobileRoute({ name, path })).toBe(true);
@@ -122,8 +122,8 @@ describe("一级 / 二级路由分级与底栏显隐", () => {
     expect(computeActiveTabIndex(tabsWithAdmin, { path: "/admin/vote" })).toBe(4);
   });
 
-  it("后台 16 个子页与个人信息 4 个子页都有明确顶栏标题", () => {
-    expect(Object.keys(ADMIN_ROUTE_TITLES)).toHaveLength(16);
+  it("后台 17 个子页与个人信息 4 个子页都有明确顶栏标题", () => {
+    expect(Object.keys(ADMIN_ROUTE_TITLES)).toHaveLength(17);
     for (const [name, title] of Object.entries(ADMIN_ROUTE_TITLES)) {
       expect(title.length).toBeGreaterThan(0);
       expect(getAdminRouteTitle({ name, path: "/" })).toBe(title);

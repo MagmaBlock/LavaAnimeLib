@@ -46,6 +46,23 @@ export type {
   PresenceHistoryData,
 } from "./models.js";
 export type {
+  DanmakuMode,
+  DanmakuComment,
+  DanmakuUpstreamMode,
+  DanmakuAuthMode,
+  DanmakuSettingsView,
+  DanmakuSettingsInput,
+  DanmakuTestResult,
+  DanmakuUnavailableReason,
+  DanmakuPoolRef,
+  DanmakuMatchResult,
+  DanmakuPoolCandidate,
+  DanmakuPoolListResult,
+  DanmakuPoolEpisode,
+  DanmakuPoolEpisodesResult,
+  DanmakuCommentResult,
+} from "./models.js";
+export type {
   AiringWeekday,
   AiringScheduleItem,
   AiringScheduleDay,
@@ -180,6 +197,20 @@ export {
   pickBannerPosters,
 } from "./vote.js";
 export type { StandardVoteDescriptionInput } from "./vote-templates.js";
+export {
+  DANMAKU_SOURCE_LABELS,
+  DANMAKU_CHANNEL_OPTIONS,
+  DEFAULT_DANMAKU_ALLOWED_SOURCES,
+  DANMAKU_CORE_SOURCES,
+  canonicalDanmakuSource,
+  isAnimeCoreDanmakuSource,
+  normalizeDanmakuAllowedSources,
+  isDanmakuSourceAllowed,
+  getDanmakuSourceLabel,
+  isPreferredDanmakuSource,
+  getDanmakuSourceBonus,
+} from "./danmaku-sources.js";
+
 export {
   buildStandardVoteDescription,
   buildVoteGuideLinks,
