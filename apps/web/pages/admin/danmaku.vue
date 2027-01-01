@@ -10,7 +10,17 @@
     </div>
 
     <NAlert type="info" :bordered="false" class="mb-4">
-      支持官方弹弹play 或自建 huangxd-/danmu_api。配置保存后立即生效，无需重启服务；弹幕仅对已绑定 Bangumi 的番剧开放，未绑定 Bangumi 的番剧不会展示弹幕入口。
+      <div class="flex flex-wrap items-start gap-x-1.5 gap-y-1">
+        <span
+          class="mt-0.5 inline-flex h-4 shrink-0 items-center rounded-xs bg-blue-50 px-1.5 text-[10px] font-medium leading-none text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
+          title="弹幕功能目前处于 Beta 测试阶段"
+        >
+          Beta
+        </span>
+        <span class="min-w-0 flex-1">
+          弹幕功能目前处于 Beta 测试阶段。支持官方弹弹play 或自建 huangxd-/danmu_api。配置保存后立即生效，无需重启服务；弹幕仅对已绑定 Bangumi 的番剧开放，未绑定 Bangumi 的番剧不会展示弹幕入口。
+        </span>
+      </div>
     </NAlert>
 
     <NSpin :show="loading">

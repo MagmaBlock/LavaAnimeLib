@@ -1,6 +1,6 @@
 <template>
-  <div v-if="visible" class="flex min-w-0 items-center gap-2">
-    <div class="flex shrink-0 items-center gap-1.5">
+  <div v-if="visible" class="flex min-w-0 items-center gap-1.5 sm:gap-2">
+    <div class="flex shrink-0 items-center gap-1 sm:gap-1.5">
       <NSwitch
         :value="danmaku.enabled"
         size="small"
@@ -13,7 +13,7 @@
         width="20"
         height="20"
         fill="currentColor"
-        class="text-gray-500 dark:text-zinc-400"
+        class="hidden shrink-0 text-gray-500 min-[360px]:block dark:text-zinc-400"
         aria-hidden="true"
       >
         <path
@@ -23,20 +23,43 @@
       <span class="hidden text-sm text-gray-600 sm:inline dark:text-zinc-300">
         弹幕
       </span>
+      <span
+        class="inline-flex h-4 shrink-0 items-center rounded-xs bg-blue-50 px-1.5 text-[10px] font-medium leading-none text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
+        title="弹幕功能目前处于 Beta 测试阶段"
+      >
+        Beta
+      </span>
     </div>
 
     <button
       type="button"
-      class="surface-control flex min-w-0 flex-1 items-center gap-2 rounded-xs px-2.5 py-1.5 text-left"
+      class="surface-control flex min-w-0 flex-1 items-center gap-1.5 rounded-xs px-2 py-1.5 text-left sm:gap-2 sm:px-2.5"
+      :title="summary"
       aria-haspopup="dialog"
       :aria-expanded="open"
       @click="open = true"
     >
       <span
-        class="h-2 w-2 shrink-0 rounded-pill"
+        class="hidden h-2 w-2 shrink-0 rounded-pill min-[360px]:block"
         :class="statusDotClass"
       ></span>
-      <span class="min-w-0 flex-1 truncate text-sm">{{ summary }}</span>
+      <span
+        v-if="readySummary"
+        class="flex min-w-0 flex-1 items-center gap-0.5 whitespace-nowrap text-sm"
+      >
+        <span class="shrink-0 tabular-nums">{{ readySummary.countText }} 条</span>
+        <template v-if="readySummary.channel">
+          <span class="hidden shrink-0 text-gray-400 sm:inline" aria-hidden="true">·</span>
+          <span class="hidden min-w-0 flex-1 truncate text-gray-500 sm:inline dark:text-zinc-400">
+            {{ readySummary.channel }}
+          </span>
+        </template>
+        <template v-if="readySummary.episode">
+          <span class="shrink-0 text-gray-400" aria-hidden="true">·</span>
+          <span class="shrink-0">{{ readySummary.episode }}</span>
+        </template>
+      </span>
+      <span v-else class="min-w-0 flex-1 truncate text-sm">{{ summary }}</span>
       <Icon
         icon="material-symbols:expand-more"
         class="h-4 w-4 shrink-0 text-gray-400"
@@ -66,9 +89,22 @@
       v-if="!isMobile"
       v-model:show="settingsOpen"
       title="弹幕设置"
-      subtitle="调整密度、透明度与显示效果，自动保存并实时生效"
       :max-width="480"
     >
+      <template #header>
+        <div class="flex min-w-0 items-center gap-1.5">
+          <h3 class="truncate text-base font-semibold">弹幕设置</h3>
+          <span
+            class="inline-flex h-4 shrink-0 items-center rounded-xs bg-blue-50 px-1.5 text-[10px] font-medium leading-none text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
+            title="弹幕功能目前处于 Beta 测试阶段"
+          >
+            Beta
+          </span>
+        </div>
+        <p class="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+          调整密度、透明度与显示效果，自动保存并实时生效
+        </p>
+      </template>
       <div class="max-h-[min(68vh,620px)] overflow-y-auto px-0.5 pb-1">
         <AnimeDanmakuSettingsPanel :danmaku="danmaku" />
       </div>
@@ -88,9 +124,17 @@
         <div class="flex h-full min-h-0 w-full flex-col bg-white dark:bg-[#18181c]">
           <header class="flex shrink-0 items-start gap-3 px-4 pt-4">
             <div class="min-w-0 flex-1">
-              <h2 class="text-base font-semibold text-gray-800 dark:text-zinc-100">
-                弹幕设置
-              </h2>
+              <div class="flex min-w-0 items-center gap-1.5">
+                <h2 class="truncate text-base font-semibold text-gray-800 dark:text-zinc-100">
+                  弹幕设置
+                </h2>
+                <span
+                  class="inline-flex h-4 shrink-0 items-center rounded-xs bg-blue-50 px-1.5 text-[10px] font-medium leading-none text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
+                  title="弹幕功能目前处于 Beta 测试阶段"
+                >
+                  Beta
+                </span>
+              </div>
               <p class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
                 调整密度、透明度与显示效果，自动保存并实时生效
               </p>
@@ -127,9 +171,22 @@
       v-if="!isMobile"
       v-model:show="open"
       title="选择弹幕源"
-      :subtitle="SOURCE_HELP_TEXT"
       :max-width="520"
     >
+      <template #header>
+        <div class="flex min-w-0 items-center gap-1.5">
+          <h3 class="truncate text-base font-semibold">选择弹幕源</h3>
+          <span
+            class="inline-flex h-4 shrink-0 items-center rounded-xs bg-blue-50 px-1.5 text-[10px] font-medium leading-none text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
+            title="弹幕功能目前处于 Beta 测试阶段"
+          >
+            Beta
+          </span>
+        </div>
+        <p class="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+          {{ SOURCE_HELP_TEXT }}
+        </p>
+      </template>
       <div class="flex min-h-0 max-h-[min(68vh,560px)] flex-col">
         <AnimeDanmakuSourcePanel :danmaku="danmaku" @close="open = false" />
       </div>
@@ -150,9 +207,17 @@
         <div class="flex h-full min-h-0 w-full flex-col bg-white dark:bg-[#18181c]">
           <header class="flex shrink-0 items-start gap-3 px-4 pt-4">
             <div class="min-w-0 flex-1">
-              <h2 class="text-base font-semibold text-gray-800 dark:text-zinc-100">
-                选择弹幕源
-              </h2>
+              <div class="flex min-w-0 items-center gap-1.5">
+                <h2 class="truncate text-base font-semibold text-gray-800 dark:text-zinc-100">
+                  选择弹幕源
+                </h2>
+                <span
+                  class="inline-flex h-4 shrink-0 items-center rounded-xs bg-blue-50 px-1.5 text-[10px] font-medium leading-none text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
+                  title="弹幕功能目前处于 Beta 测试阶段"
+                >
+                  Beta
+                </span>
+              </div>
               <p class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
                 {{ SOURCE_HELP_TEXT }}
               </p>
@@ -200,7 +265,7 @@ const props = defineProps<{
 }>();
 
 const SOURCE_HELP_TEXT =
-  "不同视频平台各有自己的弹幕库，优先自动匹配动漫常用平台，也可按需切换（只换弹幕，不影响视频播放）。";
+  "弹幕功能目前处于 Beta 测试阶段，自动匹配不准时可手动切换渠道或剧集，仅换弹幕，不影响视频播放。";
 
 const breakpoints = useBreakpoints(breakpointsTailwind);
 const isMobile = breakpoints.smaller("sm");
@@ -240,21 +305,31 @@ function formatEpisodeLabel(raw: string | null | undefined): string {
 
 const numberFormatter = new Intl.NumberFormat("zh-CN");
 
+const readySummary = computed(() => {
+  const state = props.danmaku.state;
+  if (state.status !== "ready" || !state.pool) return null;
+  const channel = getDanmakuSourceLabel(state.pool.source);
+  const episode = formatEpisodeLabel(state.pool.episodeNumber);
+  const count = Math.max(
+    0,
+    props.danmaku.displayedCount ?? state.commentCount,
+  );
+  return {
+    channel,
+    episode,
+    countText: numberFormatter.format(count),
+  };
+});
+
 const summary = computed(() => {
   const state = props.danmaku.state;
   if (state.status === "matching" || state.loading) return "弹幕匹配中…";
-  if (state.status === "ready" && state.pool) {
-    const channel = getDanmakuSourceLabel(state.pool.source);
-    const episode = formatEpisodeLabel(state.pool.episodeNumber);
-    const meta = [channel, episode].filter(Boolean).join(" ");
-    const count = Math.max(
-      0,
-      props.danmaku.displayedCount ?? state.commentCount,
-    );
-    const countText = numberFormatter.format(count);
+  const ready = readySummary.value;
+  if (ready) {
+    const meta = [ready.channel, ready.episode].filter(Boolean).join(" ");
     return meta
-      ? `弹幕 · ${countText} 条 · ${meta}`
-      : `弹幕 · ${countText} 条`;
+      ? `弹幕 · ${ready.countText} 条 · ${meta}`
+      : `弹幕 · ${ready.countText} 条`;
   }
   if (state.status === "error") return "弹幕加载失败";
   if (state.status === "unavailable") {

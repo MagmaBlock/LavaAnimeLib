@@ -227,4 +227,22 @@ describe("弹幕播放器与设置面板源码契约", () => {
     expect(admin).toContain("弹幕渠道过滤（仅自建 danmu_api 生效）");
     expect(admin).toContain("allowedSources");
   });
+
+  it("播放页弹幕行、选源与设置弹窗/抽屉以及后台弹幕源页均提供克制无边框 Beta 提示", () => {
+    const admin = readSource("pages/admin/danmaku.vue");
+    const betaTagClass =
+      "inline-flex h-4 shrink-0 items-center rounded-xs bg-blue-50 px-1.5 text-[10px] font-medium leading-none text-blue-600 dark:bg-blue-950/40 dark:text-blue-400";
+    expect(control).toContain(betaTagClass);
+    expect(control.match(/>\s*Beta\s*</g)?.length).toBeGreaterThanOrEqual(5);
+    expect(control).toContain("弹幕功能目前处于 Beta 测试阶段");
+    expect(control).toContain("自动匹配不准时可手动切换渠道或剧集");
+    expect(control).toContain("仅换弹幕，不影响视频播放");
+    expect(control).toContain("readySummary");
+    expect(control).toContain("readySummary.countText");
+    expect(control).toContain("readySummary.episode");
+    expect(admin).toContain("Beta");
+    expect(admin).toContain("弹幕功能目前处于 Beta 测试阶段");
+    expect(admin).toContain(betaTagClass);
+    expect(admin).not.toContain("rounded-[");
+  });
 });
