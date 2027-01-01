@@ -310,16 +310,62 @@ export function extractEpisodeNumberFromTitle(
   return null;
 }
 
+const CHINESE_DIGITS: Record<string, number> = {
+  零: 0,
+  〇: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+
+/** 解析阿拉伯数字或常见中文数字（如 十 / 十一 / 二十 / 二十三）。 */
+function parseSeasonNumber(raw: string): number | null {
+  const text = raw.trim();
+  if (!text) return null;
+  if (/^\d+$/.test(text)) {
+    const value = parseInt(text, 10);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  let total = 0;
+  let current = 0;
+  for (const char of text) {
+    if (char === "十") {
+      current = (current || 1) * 10;
+      total += current;
+      current = 0;
+    } else if (char === "百") {
+      current = (current || 1) * 100;
+      total += current;
+      current = 0;
+    } else if (char in CHINESE_DIGITS) {
+      const digit = CHINESE_DIGITS[char];
+      current = current === 0 ? digit : current * 10 + digit;
+    } else {
+      return null;
+    }
+  }
+  const value = total + current;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 /**
- * 从番剧标题提取季号：支持 "第二季"（仅阿拉伯数字）、"第 2 季"、"Season 2"、"S2"、"Part 2"。
- * 未找到返回 null。
+ * 从番剧标题提取季号：
+ * 支持 "第二季"（中文数字或阿拉伯数字）、"第 2 季"、"第3期"、"第3部"、
+ * "Season 2"、"S2"、"Part 2"。未找到返回 null。
  */
 export function parseSeasonFromTitle(
   title: string | null | undefined,
 ): number | null {
   if (typeof title !== "string" || !title.trim()) return null;
   const patterns: RegExp[] = [
-    /第\s*(\d+)\s*季/,
+    /第\s*(\d+|[零〇一二两三四五六七八九十百]+)\s*[季期部]/,
     /\bSeason\s*(\d+)\b/i,
     /\bS(\d{1,2})\b/i,
     /\bPart\s*(\d+)\b/i,
@@ -327,8 +373,8 @@ export function parseSeasonFromTitle(
   for (const pattern of patterns) {
     const match = pattern.exec(title);
     if (!match?.[1]) continue;
-    const season = parseInt(match[1], 10);
-    if (Number.isFinite(season) && season > 0) return season;
+    const season = parseSeasonNumber(match[1]);
+    if (season != null && Number.isInteger(season) && season > 0) return season;
   }
   return null;
 }

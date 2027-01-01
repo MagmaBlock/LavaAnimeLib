@@ -184,7 +184,7 @@ afterAll(async () => {
 });
 
 describe("getDanmakuContext", () => {
-  it("读取 Bangumi 条目、中文/原文标题与年份，清理发布组标签", async () => {
+  it("读取 Bangumi 条目、中文/原文标题与年份，清理发布组标签与尾部 bgmid 编号", async () => {
     const context = await getDanmakuContext(1);
     expect(context.laID).toBe(1);
     expect(context.bgmid).toBe(123456);
@@ -192,7 +192,8 @@ describe("getDanmakuContext", () => {
     expect(context.episodeStart).toBeNull();
     expect(context.titles[0]).toBe("测试番剧A");
     expect(context.titles).toContain("テストA");
-    expect(context.titles).toContain("测试番剧A 123456");
+    expect(context.titles).not.toContain("测试番剧A 123456");
+    expect(context.titles).toEqual(["测试番剧A", "テストA"]);
 
     const tagged = await getDanmakuContext(5);
     expect(tagged.titles).toContain("测试番剧E");
@@ -355,17 +356,21 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
     expect(mocks.match).toHaveBeenCalledTimes(1);
   });
 
-  it("episode_start 偏移时用 denormalize 后季内集号构造文件名并核验集号", async () => {
+  it("episode_start 偏移且有显式季号时用 denormalize 后季内集号与解析季号构造文件名", async () => {
     await db
       .update(anime)
-      .set({ episode_start: 13 })
+      .set({
+        name: "测试番剧A 第2季",
+        title: "测试番剧A 第2季",
+        episode_start: 13,
+      })
       .where(eq(anime.id, 5));
     await configureSelfHosted();
     mockStrategyASuccess("第1话 开始");
 
     const result = await matchDanmakuPool(5, "13");
     expect(result.available).toBe(true);
-    expect(mocks.match).toHaveBeenCalledWith("测试番剧A (2024) S01E01.mkv");
+    expect(mocks.match).toHaveBeenCalledWith("测试番剧A (2024) S02E01.mkv");
     expect(result.pool).toMatchObject({
       animeId: "20",
       episodeId: "2001",
@@ -378,14 +383,18 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
   it("episode_start 偏移较大时，季内集号 >= episode_start 不会被二次换算误判", async () => {
     await db
       .update(anime)
-      .set({ episode_start: 13 })
+      .set({
+        name: "测试番剧A 第2季",
+        title: "测试番剧A 第2季",
+        episode_start: 13,
+      })
       .where(eq(anime.id, 5));
     await configureSelfHosted();
     mockStrategyASuccess("第13话 后半");
 
     const result = await matchDanmakuPool(5, "25");
     expect(result.available).toBe(true);
-    expect(mocks.match).toHaveBeenCalledWith("测试番剧A (2024) S01E13.mkv");
+    expect(mocks.match).toHaveBeenCalledWith("测试番剧A (2024) S02E13.mkv");
     expect(result.pool).toMatchObject({
       animeId: "20",
       episodeId: "2001",
@@ -397,6 +406,69 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
       es: 13,
     });
     expect(mocks.search).not.toHaveBeenCalled();
+  });
+
+  it("中文季号「第三季」+ episode_start=49 时文件名用 S03E08，56→8 直接命中正片", async () => {
+    await db
+      .update(anime)
+      .set({
+        name: "测试番剧A 第三季",
+        title: "测试番剧A 第三季",
+        episode_start: 49,
+      })
+      .where(eq(anime.id, 5));
+    await configureSelfHosted();
+    mockStrategyASuccess("第8话 麻と民間信仰");
+
+    const result = await matchDanmakuPool(5, "56");
+    expect(result.available).toBe(true);
+    expect(mocks.match).toHaveBeenCalledTimes(1);
+    expect(mocks.match).toHaveBeenCalledWith("测试番剧A (2024) S03E08.mkv");
+    expect(result.pool).toMatchObject({
+      animeId: "20",
+      episodeId: "2001",
+      episodeNumber: "8",
+    });
+    expect(verifyEpisodeToken(result.pool!.token)).toMatchObject({
+      lid: 5,
+      ep: "56",
+      es: 49,
+    });
+    expect(mocks.search).not.toHaveBeenCalled();
+  });
+
+  it("无显式季号且 episode_start > 1 时跳过策略 A，交给策略 B 不带 season 搜索", async () => {
+    await db
+      .update(anime)
+      .set({ episode_start: 49 })
+      .where(eq(anime.id, 5));
+    await configureSelfHosted();
+    mocks.search.mockResolvedValue([candidate()]);
+    mocks.bangumi.mockResolvedValue(
+      detail({
+        episodes: Array.from({ length: 12 }, (_, index) => ({
+          episodeId: `20${String(index + 1).padStart(2, "0")}`,
+          episodeNumber: String(index + 1),
+          episodeTitle: `第${index + 1}话`,
+        })),
+      }),
+    );
+
+    const result = await matchDanmakuPool(5, "56");
+    expect(result.available).toBe(true);
+    expect(mocks.match).not.toHaveBeenCalled();
+    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", { episode: 8 });
+    expect(result.pool).toMatchObject({
+      animeId: "20",
+      episodeId: "2008",
+      episodeNumber: "8",
+      episodeTitle: "第8话",
+    });
+    expect(verifyEpisodeToken(result.pool!.token)).toMatchObject({
+      lid: 5,
+      ep: "56",
+      es: 49,
+    });
   });
 
   it("标题带季号时文件名使用解析出的季号；最多尝试 2 个标题候选", async () => {
@@ -417,7 +489,7 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
     expect(fileNames.some((name: string) => name.includes("E BDRip"))).toBe(false);
   });
 
-  it("/match 返回的集号与目标不一致时回退策略 B，自建模式带 season/episode 搜索", async () => {
+  it("/match 返回的集号与目标不一致时回退策略 B，未知季号不传 season", async () => {
     await configureSelfHosted();
     mocks.match.mockResolvedValue({
       isMatched: true,
@@ -436,10 +508,7 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
     const result = await matchDanmakuPool(1, "1");
     expect(result.available).toBe(true);
     expect(result.pool).toMatchObject({ animeId: "20", episodeId: "2001" });
-    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", {
-      season: 1,
-      episode: 1,
-    });
+    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", { episode: 1 });
     expect(mocks.bangumi).toHaveBeenCalledWith("20");
   });
 
@@ -510,10 +579,7 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
       source: "bilibili",
       episodeId: "2001",
     });
-    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", {
-      season: 1,
-      episode: 1,
-    });
+    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", { episode: 1 });
   });
 
   it("默认白名单下策略 A 仅命中 migu 会被跳过，策略 B 失败返回上游错误而不回退 migu", async () => {
@@ -569,10 +635,7 @@ describe("matchDanmakuPool 策略 A（文件名匹配）", () => {
       source: "bahamut",
       episodeId: "2001",
     });
-    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", {
-      season: 1,
-      episode: 1,
-    });
+    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", { episode: 1 });
   });
 
   it("策略 A 仅命中未允许渠道且策略 B 无匹配时返回 not_matched", async () => {
@@ -667,10 +730,65 @@ describe("matchDanmakuPool 策略 B（搜索 + 打分 + 详情）", () => {
       episodeNumber: "03",
       episodeTitle: "第3话 开始",
     });
-    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", {
-      season: 1,
-      episode: 3,
+    expect(mocks.search).toHaveBeenCalledWith("测试番剧A", { episode: 3 });
+  });
+
+  it("显式季号传 season；带 season 搜到 0 个有效候选时自动降级不带 season 重搜并命中改译名", async () => {
+    await db
+      .update(anime)
+      .set({
+        name: "测试番剧A 第三季",
+        title: "测试番剧A 第三季",
+        episode_start: 49,
+      })
+      .where(eq(anime.id, 5));
+    await configureSelfHosted();
+    mocks.search.mockImplementation(
+      async (
+        _keyword: string,
+        options: { season?: number; episode?: number },
+      ) => {
+        if (options.season != null) return [];
+        return [
+          candidate({
+            animeId: "77",
+            animeTitle: "测试番剧A 第三季 (2024)【动画】from dandan",
+            startDate: "2024-01-01T00:00:00+08:00",
+            episodeCount: 12,
+          }),
+        ];
+      },
+    );
+    mocks.bangumi.mockResolvedValue(
+      detail({
+        animeId: "77",
+        animeTitle: "测试番剧A 第三季 (2024)【动画】from dandan",
+        episodes: Array.from({ length: 12 }, (_, index) => ({
+          episodeId: `77${String(index + 1).padStart(2, "0")}`,
+          episodeNumber: String(index + 1),
+          episodeTitle: `第${index + 1}话`,
+        })),
+      }),
+    );
+
+    const result = await matchDanmakuPool(5, "56");
+    expect(result.available).toBe(true);
+    expect(result.pool).toMatchObject({
+      animeId: "77",
+      animeTitle: "测试番剧A 第三季",
+      source: "dandan",
+      episodeId: "7708",
+      episodeNumber: "8",
     });
+    expect(mocks.match).toHaveBeenCalledWith("测试番剧A (2024) S03E08.mkv");
+    expect(mocks.search).toHaveBeenNthCalledWith(1, "测试番剧A", {
+      season: 3,
+      episode: 8,
+    });
+    expect(mocks.search).toHaveBeenNthCalledWith(2, "测试番剧A", {
+      episode: 8,
+    });
+    expect(mocks.search).toHaveBeenCalledTimes(2);
   });
 
   it("策略 B 核心源绝对优先：即使影视站点数更高，也优先 bilibili 而非 tencent", async () => {
@@ -851,6 +969,56 @@ describe("matchDanmakuPool 策略 B（搜索 + 打分 + 详情）", () => {
     expect(findEpisodeInDetail(nonSequential, "2", null)).toBeNull();
     expect(findEpisodeInDetail(nonSequential, "2.5", null)).toBeNull();
     expect(findEpisodeInDetail([], "1", null)).toBeNull();
+  });
+
+  it("真实弹弹play 19444 结构：绝对 56 / episode_start=49 命中正片第8话 194440008，不被 S8 Episode 56 误抢", () => {
+    const regularTitles = [
+      "第1话 蝗",
+      "第2话 火鼠の皮衣",
+      "第3话 麺麭[パン]がなければ",
+      "第4话 最後の一冊",
+      "第5话 白蛇仙女",
+      "第6话 紙の村",
+      "第7话 賭け",
+      "第8话 麻と民間信仰",
+      "第9话 積み重なる問題",
+      "第10话 西都",
+      "第11话",
+      "第12话",
+    ];
+    const dandanEpisodes: DdpEpisode[] = [
+      ...regularTitles.map((episodeTitle, index) => ({
+        episodeId: `19444${String(index + 1).padStart(4, "0")}`,
+        episodeNumber: String(index + 1),
+        episodeTitle,
+      })),
+      ...Array.from({ length: 8 }, (_, index) => {
+        const number = index + 1;
+        return {
+          episodeId: `19444${String(9000 + number)}`,
+          episodeNumber: `S${number}`,
+          episodeTitle: `S${number} Maomao no Hitorigoto Episode ${48 + number}`,
+        };
+      }),
+    ];
+
+    expect(findEpisodeInDetail(dandanEpisodes, "56", 49)).toMatchObject({
+      episodeId: "194440008",
+      episodeNumber: "8",
+      episodeTitle: "第8话 麻と民間信仰",
+    });
+    expect(findEpisodeInDetail(dandanEpisodes, "8", null)?.episodeId).toBe(
+      "194440008",
+    );
+
+    // 即使特别篇排在前面，标题含 Episode 56 的 S8 也不能抢在正片第8话之前
+    const specialFirst = [
+      ...dandanEpisodes.filter((item) => item.episodeNumber.startsWith("S")),
+      ...dandanEpisodes.filter((item) => !item.episodeNumber.startsWith("S")),
+    ];
+    expect(findEpisodeInDetail(specialFirst, "56", 49)?.episodeId).toBe(
+      "194440008",
+    );
   });
 
   it("策略 B 服务链路支持 episodeTitle 提取集号与顺序下标兜底", async () => {

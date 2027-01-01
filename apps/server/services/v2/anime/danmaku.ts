@@ -115,6 +115,15 @@ function parseYearFromText(value: unknown): number | null {
   return Number.isFinite(year) ? year : null;
 }
 
+/** 去掉 anime.name 尾部与 bgmid 相同的站点编号后缀（如 "标题 568244" → "标题"） */
+function stripSiteIdSuffix(raw: string, bgmID: number | null): string {
+  const text = raw.trim();
+  if (bgmID == null) return text;
+  const match = /\s+(\d+)\s*$/.exec(text);
+  if (!match || match[1] !== String(bgmID)) return text;
+  return text.slice(0, match.index).trim();
+}
+
 /** 读取 laID 对应的 Bangumi ID、集数偏移、年份与搜索标题 */
 export async function getDanmakuContext(laID: number): Promise<DanmakuContext> {
   if (!Number.isFinite(laID)) throw new Error("ID 无法解析为数字或不存在");
@@ -152,7 +161,7 @@ export async function getDanmakuContext(laID: number): Promise<DanmakuContext> {
     if (subject?.name) rawTitles.push(subject.name);
     subjectYear = parseYearFromText(subject?.date ?? null);
   }
-  if (row.name) rawTitles.push(row.name);
+  if (row.name) rawTitles.push(stripSiteIdSuffix(row.name, bgmID));
   if (row.title) rawTitles.push(row.title);
 
   const titles: string[] = [];
@@ -358,28 +367,52 @@ function canonicalEpisodeToken(value: string | number | null | undefined): strin
   return String(parseInt(match[1], 10));
 }
 
-function episodeNumberCandidates(
-  episode: string,
-  episodeStart: number | null,
+function canonicalEpisodeCandidates(
+  values: Array<string | number | null | undefined>,
 ): Set<string> {
   const result = new Set<string>();
-  const add = (value: string | number | undefined) => {
-    if (value == null) return;
+  for (const value of values) {
+    if (value == null) continue;
     const text = String(value).trim();
-    if (!text) return;
+    if (!text) continue;
     result.add(text);
     const canonical = canonicalEpisodeToken(text);
     if (canonical) result.add(canonical);
-  };
-  add(episode);
-  add(denormalizeEpisodeNumber(episode, episodeStart));
+  }
   return result;
+}
+
+function findEpisodeByNumber(
+  episodes: DdpEpisode[],
+  candidates: Set<string>,
+): DdpEpisode | null {
+  if (candidates.size === 0) return null;
+  for (const item of episodes) {
+    const canonical = canonicalEpisodeToken(item.episodeNumber);
+    if (canonical && candidates.has(canonical)) return item;
+  }
+  return null;
+}
+
+function findEpisodeByTitleNumber(
+  episodes: DdpEpisode[],
+  candidates: Set<string>,
+): DdpEpisode | null {
+  if (candidates.size === 0) return null;
+  for (const item of episodes) {
+    const extracted = extractEpisodeNumberFromTitle(item.episodeTitle);
+    if (!extracted) continue;
+    const canonical = canonicalEpisodeToken(extracted);
+    if (canonical && candidates.has(canonical)) return item;
+  }
+  return null;
 }
 
 /**
  * 三级找集：
- * 1. episodeNumber 精确匹配（episode 与季内换算值，03 与 3 归一）；
- * 2. episodeTitle 中 extractEpisodeNumberFromTitle 命中；
+ * 1. episodeNumber 精确匹配（优先季内换算值，再绝对集号；03 与 3 归一）；
+ * 2. episodeTitle 中 extractEpisodeNumberFromTitle 命中（同样优先季内换算值，
+ *    避免把标题含绝对集号的特别篇误当正片）；
  * 3. 顺序回退：仅当 episodeNumber 全为空或全为顺序数字时按季内集号下标取。
  */
 export function findEpisodeInDetail(
@@ -388,27 +421,21 @@ export function findEpisodeInDetail(
   episodeStart: number | null,
 ): DdpEpisode | null {
   if (!Array.isArray(episodes) || episodes.length === 0) return null;
-  const candidates = new Set<string>();
-  for (const value of episodeNumberCandidates(episode, episodeStart)) {
-    const canonical = canonicalEpisodeToken(value);
-    candidates.add(value);
-    if (canonical) candidates.add(canonical);
-  }
+  const rawCandidates = canonicalEpisodeCandidates([episode]);
+  const inSeason = denormalizeEpisodeNumber(episode, episodeStart);
+  const inSeasonCandidates = canonicalEpisodeCandidates([inSeason]);
 
-  for (const item of episodes) {
-    const canonical = canonicalEpisodeToken(item.episodeNumber);
-    if (canonical && candidates.has(canonical)) return item;
-  }
+  const byNumbers =
+    findEpisodeByNumber(episodes, inSeasonCandidates) ??
+    findEpisodeByNumber(episodes, rawCandidates);
+  if (byNumbers) return byNumbers;
 
-  for (const item of episodes) {
-    const extracted = extractEpisodeNumberFromTitle(item.episodeTitle);
-    if (!extracted) continue;
-    const canonical = canonicalEpisodeToken(extracted);
-    if (canonical && candidates.has(canonical)) return item;
-  }
+  const byTitles =
+    findEpisodeByTitleNumber(episodes, inSeasonCandidates) ??
+    findEpisodeByTitleNumber(episodes, rawCandidates);
+  if (byTitles) return byTitles;
 
-  const episodeInSeason =
-    denormalizeEpisodeNumber(episode, episodeStart) ?? episode.trim();
+  const episodeInSeason = inSeason ?? episode.trim();
   const target = Number(episodeInSeason);
   if (!Number.isFinite(target) || target < 1 || !Number.isInteger(target)) {
     return null;
@@ -457,19 +484,30 @@ function padTwo(value: string): string {
   return /^\d+$/.test(text) ? text.padStart(2, "0") : text;
 }
 
-function detectSeason(context: DanmakuContext): number {
+/** 仅返回标题里显式出现的季号；未知季号返回 null，绝不默认成第 1 季 */
+function detectSeason(context: DanmakuContext): number | null {
   for (const title of context.titles) {
     const season = parseSeasonFromTitle(title);
     if (season != null) return season;
   }
-  return 1;
+  return null;
 }
 
 function buildMatchFileNames(
   context: DanmakuContext,
   episodeInSeason: string,
 ): string[] {
-  const season = detectSeason(context);
+  const explicitSeason = detectSeason(context);
+  // 无显式季号但 episode_start > 1：明显不是第一季（续篇/最终季/反击篇等），
+  // 不强行拼 S01 误导 danmu_api 的 S1 校验，交给策略 B 搜索 + 打分校准。
+  if (
+    explicitSeason == null &&
+    context.episodeStart != null &&
+    context.episodeStart > 1
+  ) {
+    return [];
+  }
+  const season = explicitSeason ?? 1;
   const episodeText = padTwo(episodeInSeason);
   const fileNames: string[] = [];
   for (const title of context.titles.slice(0, 2)) {
@@ -709,18 +747,43 @@ async function tryMatchBySearch(
   if (keywords.length === 0) return { pool: null, episodeNotFound: false };
 
   const numericEpisode = Number(episodeInSeason);
-  const searchOptions =
-    upstreamMode === "self_hosted"
-      ? {
-          season: detectSeason(context),
-          episode: Number.isFinite(numericEpisode) ? numericEpisode : undefined,
-        }
-      : {};
+  const explicitSeason = detectSeason(context);
+  const selfHostedOptions: { season?: number; episode?: number } = {};
+  if (explicitSeason != null) selfHostedOptions.season = explicitSeason;
+  if (Number.isFinite(numericEpisode)) selfHostedOptions.episode = numericEpisode;
+  const searchOptions: { season?: number; episode?: number } =
+    upstreamMode === "self_hosted" ? selfHostedOptions : {};
+  const noSeasonOptions: { episode?: number } = Number.isFinite(numericEpisode)
+    ? { episode: numericEpisode }
+    : {};
 
   const candidates = new Map<string, ParsedCandidate>();
   const detailChecked = new Map<string, DdpBangumiDetail | null>();
   let searchedAtLeastOnce = false;
   let lastError: unknown = null;
+
+  function collectCandidates(items: DdpSearchAnime[]): number {
+    let accepted = 0;
+    for (const raw of items) {
+      if (!raw.animeId) continue;
+      const parsedCandidate = parseSearchCandidate(raw);
+      if (
+        upstreamMode === "self_hosted" &&
+        !isDanmakuSourceAllowed(
+          parsedCandidate.source,
+          settings.allowedSources,
+        )
+      ) {
+        continue;
+      }
+      accepted++;
+      if (candidates.size >= MAX_CANDIDATES || candidates.has(raw.animeId)) {
+        continue;
+      }
+      candidates.set(raw.animeId, parsedCandidate);
+    }
+    return accepted;
+  }
 
   async function detailFor(candidateId: string): Promise<DdpBangumiDetail | null> {
     if (detailChecked.has(candidateId)) return detailChecked.get(candidateId) ?? null;
@@ -774,20 +837,22 @@ async function tryMatchBySearch(
       lastError = error;
       continue;
     }
-    for (const raw of items) {
-      if (candidates.size >= MAX_CANDIDATES) break;
-      if (!raw.animeId || candidates.has(raw.animeId)) continue;
-      const parsedCandidate = parseSearchCandidate(raw);
-      if (
-        upstreamMode === "self_hosted" &&
-        !isDanmakuSourceAllowed(
-          parsedCandidate.source,
-          settings.allowedSources,
-        )
-      ) {
-        continue;
+    let accepted = collectCandidates(items);
+
+    // 带 season 过滤可能误杀改译名/无季号的候选（如《药屋少女的呢喃 续篇》）：
+    // 当前关键词有效候选为 0 时自动降级为不带 season 再搜一次，交给本地打分器。
+    if (
+      upstreamMode === "self_hosted" &&
+      searchOptions.season != null &&
+      accepted === 0
+    ) {
+      try {
+        items = await searchCached(keyword, noSeasonOptions);
+        collectCandidates(items);
+      } catch (error) {
+        if (error instanceof DanmakuRateLimitError) throw error;
+        lastError = error;
       }
-      candidates.set(raw.animeId, parsedCandidate);
     }
     if (candidates.size === 0) continue;
 

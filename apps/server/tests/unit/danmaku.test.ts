@@ -368,17 +368,39 @@ describe("extractEpisodeNumberFromTitle", () => {
 
 describe("parseSeasonFromTitle", () => {
   it("识别阿拉伯数字季号与英文季号", () => {
-    expect(parseSeasonFromTitle("测试番剧 第二季".replace("二", "2"))).toBe(2);
+    expect(parseSeasonFromTitle("测试番剧 第2季")).toBe(2);
     expect(parseSeasonFromTitle("第 2 季")).toBe(2);
+    expect(parseSeasonFromTitle("测试番剧 第3期")).toBe(3);
+    expect(parseSeasonFromTitle("测试番剧 第2部")).toBe(2);
     expect(parseSeasonFromTitle("测试番剧 Season 3")).toBe(3);
     expect(parseSeasonFromTitle("测试番剧 S2")).toBe(2);
+    expect(parseSeasonFromTitle("测试番剧 S03")).toBe(3);
     expect(parseSeasonFromTitle("测试番剧 Part 2")).toBe(2);
   });
 
-  it("无季号或中文数字季号返回 null，S01E03 不误判为季号", () => {
-    expect(parseSeasonFromTitle("测试番剧 第二季")).toBeNull();
+  it("识别中文数字季/期/部，覆盖日文第3期与真实季名", () => {
+    expect(parseSeasonFromTitle("药屋少女的呢喃 第三季")).toBe(3);
+    expect(parseSeasonFromTitle("薬屋のひとりごと 第3期")).toBe(3);
+    expect(parseSeasonFromTitle("测试番剧 第一季")).toBe(1);
+    expect(parseSeasonFromTitle("测试番剧 第二季")).toBe(2);
+    expect(parseSeasonFromTitle("测试番剧 第三期")).toBe(3);
+    expect(parseSeasonFromTitle("测试番剧 第一部")).toBe(1);
+    expect(parseSeasonFromTitle("测试番剧 第二部")).toBe(2);
+    expect(parseSeasonFromTitle("测试番剧 第十季")).toBe(10);
+    expect(parseSeasonFromTitle("测试番剧 第十一季")).toBe(11);
+    expect(parseSeasonFromTitle("测试番剧 第十二季")).toBe(12);
+    expect(parseSeasonFromTitle("测试番剧 第二十季")).toBe(20);
+    expect(parseSeasonFromTitle("测试番剧 第二十三季")).toBe(23);
+  });
+
+  it("无季号、零季号、非季号集数标记返回 null，S01E03 不误判为季号", () => {
     expect(parseSeasonFromTitle("测试番剧")).toBeNull();
+    expect(parseSeasonFromTitle("第0季")).toBeNull();
+    expect(parseSeasonFromTitle("第零季")).toBeNull();
+    expect(parseSeasonFromTitle("第一话")).toBeNull();
+    expect(parseSeasonFromTitle("第3话剧")).toBeNull();
     expect(parseSeasonFromTitle("S01E03")).toBeNull();
+    expect(parseSeasonFromTitle("")).toBeNull();
     expect(parseSeasonFromTitle(null)).toBeNull();
   });
 });
