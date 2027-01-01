@@ -1162,9 +1162,13 @@ onBeforeUnmount(() => {
  * artplayer-plugin-danmuku 适配：
  * 1) 插件 width=0：无论窄屏还是全屏都留在 .art-controls-center 内，控制栏隐藏（无 .art-control-show/.art-hover）
  *    时随 .art-bottom 一起隐藏，绝不脱离底栏漂浮在画面上挡屏。
- * 2) 设置面板以 .art-controls 为定位基准（插件与 .apd-config 设为 static），水平居中、底边贴在控制栏上方，
+ * 2) 底栏遵循行业常规分区：左侧播放控制、中间干净留白、右侧观看与显示控制。插件默认把
+ *    [弹幕开关][弹幕设置] 居中挂在 .art-controls-center，这里改为右对齐并清零右侧内边距与按钮间隙，
+ *    两枚按钮与 Artplayer 右侧 .art-control 同为 --art-control-height 方形触控区（桌面 46px、
+ *    移动/全屏随 --art-control-height 自适应），紧贴 [字幕/设置][画中画][全屏] 左侧形成连续控件组。
+ * 3) 设置面板以 .art-controls 为定位基准（插件与 .apd-config 设为 static），水平居中、底边贴在控制栏上方，
  *    高度由播放器实际高度限制；矮播放器（.lava-danmaku-short）下内部改为紧凑双列网格，四个滑块全部完整可见可滑。
- * 3) 锁屏（.art-lock）由 .art-bottom 整块隐藏兜底；不可用态隐藏插件按钮。
+ * 4) 锁屏（.art-lock）由 .art-bottom 整块隐藏兜底；不可用态隐藏插件按钮。
  */
 .art-video-player.art-lock > .art-bottom .artplayer-plugin-danmuku,
 .art-video-player.art-lock > .artplayer-plugin-danmuku,
@@ -1177,12 +1181,20 @@ onBeforeUnmount(() => {
   margin-bottom: 0 !important;
 }
 
+/* 弹幕双按钮归组到右侧观看控件区：中栏只负责把插件推到最右端，不再居中漂浮 */
+.art-video-player .art-controls-center {
+  justify-content: flex-end !important;
+  min-width: 0;
+  padding-right: 0 !important;
+  padding-left: 0 !important;
+}
+
 .art-video-player .art-controls-center .artplayer-plugin-danmuku {
   position: static !important;
   width: auto !important;
   height: 100% !important;
   padding: 0 !important;
-  gap: 10px !important;
+  gap: 0 !important;
   background: transparent !important;
   border-radius: 0 !important;
   pointer-events: auto;
@@ -1190,19 +1202,17 @@ onBeforeUnmount(() => {
 
 .art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-config {
   position: static !important;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  height: 32px;
 }
 
+.art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-config,
 .art-video-player .art-controls-center .artplayer-plugin-danmuku .apd-toggle {
-  min-width: 32px;
-  height: 32px;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
+  width: var(--art-control-height);
+  min-width: var(--art-control-height);
+  height: 100% !important;
 }
 
 .art-video-player .artplayer-plugin-danmuku .apd-icon {

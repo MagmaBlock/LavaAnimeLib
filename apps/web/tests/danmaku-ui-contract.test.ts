@@ -54,6 +54,34 @@ describe("弹幕播放器与设置面板源码契约", () => {
     );
   });
 
+  it("底栏弹幕开关与设置归组到右侧观看控件区，中栏右对齐且按钮尺寸/间距与右侧 .art-control 一致", () => {
+    const centerBlock = player.match(
+      /\/\* 弹幕双按钮归组到右侧观看控件区[\s\S]*?\.art-video-player \.art-controls-center \{[\s\S]*?\n\}/,
+    )?.[0];
+    expect(centerBlock).toBeTruthy();
+    expect(centerBlock).toContain("justify-content: flex-end !important;");
+    expect(centerBlock).toContain("padding-right: 0 !important;");
+    expect(centerBlock).toContain("padding-left: 0 !important;");
+    expect(centerBlock).not.toContain("justify-content: center");
+
+    const pluginBlock = player.match(
+      /\.art-video-player \.art-controls-center \.artplayer-plugin-danmuku \{[\s\S]*?\n\}/,
+    )?.[0];
+    expect(pluginBlock).toBeTruthy();
+    expect(pluginBlock).toContain("gap: 0 !important;");
+    expect(pluginBlock).toContain("height: 100% !important;");
+    expect(pluginBlock).toContain("width: auto !important;");
+
+    const buttonBlock = player.match(
+      /\.art-video-player \.art-controls-center \.artplayer-plugin-danmuku \.apd-config,\s*\.art-video-player \.art-controls-center \.artplayer-plugin-danmuku \.apd-toggle \{[\s\S]*?\n\}/,
+    )?.[0];
+    expect(buttonBlock).toBeTruthy();
+    expect(buttonBlock).toContain("width: var(--art-control-height);");
+    expect(buttonBlock).toContain("min-width: var(--art-control-height);");
+    expect(buttonBlock).toContain("height: 100% !important;");
+    expect(buttonBlock).toContain("flex: 0 0 auto;");
+  });
+
   it("按能力只渲染一个全屏按钮：支持元素全屏走原生全屏，否则回退网页全屏", () => {
     expect(player).toContain("fullscreen: canElementFullscreen");
     expect(player).toContain("fullscreenWeb: !canElementFullscreen");
