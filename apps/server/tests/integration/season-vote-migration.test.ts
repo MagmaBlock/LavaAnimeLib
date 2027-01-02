@@ -147,7 +147,7 @@ afterAll(async () => {
 
 describe("投票系统数据库迁移", () => {
   it(
-    "空库 0000→0020 全量迁移创建 4 张表与唯一索引",
+    "空库 0000→最新 全量迁移创建 4 张表与唯一索引",
     async () => {
       await createDatabase(freshDb);
       const conn = createRootConnection(freshDb);
@@ -202,14 +202,15 @@ describe("投票系统数据库迁移", () => {
   );
 
   it(
-    "已有 0019 库升级 0019→0020 后新增管理员备注并允许 bgmid 为空",
+    "已有 0019 库升级到最新 后新增管理员备注并允许 bgmid 为空",
     async () => {
       await createDatabase(upgradeDb);
       const conn = createRootConnection(upgradeDb);
       try {
         await runMigrations(conn, copyMigrations(19));
         const before = await getVoteMigrationState(conn, upgradeDb);
-        expect(before.migrationCount).toBe(TOTAL_MIGRATIONS - 1);
+        // 截断到 idx <= 19 即 0000..0019 共 20 条迁移。
+        expect(before.migrationCount).toBe(20);
         expect(before.tables).toEqual(EXPECTED_TABLES);
 
         await conn

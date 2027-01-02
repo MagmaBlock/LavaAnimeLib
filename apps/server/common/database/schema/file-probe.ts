@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   mysqlTable,
   int,
@@ -33,6 +34,15 @@ export const fileProbe = mysqlTable(
   },
   (table) => ({
     drivePathUk: uniqueIndex("uk_file_probe_drive_path").on(table.driveId, table.path),
+    /**
+     * 与 file_index 同理：uk_file_probe_drive_path 因 4496B > 3072B 被 MariaDB 降级为
+     * USING HASH，无法用于 JOIN/点查；额外维护 255 字符 BTREE 前缀索引（1420B < 3072B）。
+     * Drizzle 无独立前缀长度参数，这里以 SQL 表达式声明，迁移 0021 使用 IF NOT EXISTS 幂等创建。
+     */
+    drivePathPrefixIdx: index("idx_file_probe_drive_path").on(
+      table.driveId,
+      sql`${table.path}(255)`,
+    ),
     statusIdx: index("idx_file_probe_status").on(table.status),
   }),
 );
